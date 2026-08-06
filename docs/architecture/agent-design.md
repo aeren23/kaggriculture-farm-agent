@@ -149,9 +149,40 @@ economic layer (§2.1), not hard constants.
 | **Wheat tiles** | **~15–17** | Feed | ~1.2 units/tile/day (6 units per ~5-day cycle). Sized to cover goose feed + a sellable surplus. |
 | **Melon tiles** | **~10–15** | Bounded prize | See §1.7. |
 | **Sheep + pasture** | **1–2** | Bounded prize | 2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor. |
+| **Fertilizer** | byproduct | **Third bounded prize** | Free — 1/animal/day, collected on a visit the unit is already making. ~$20k–$25k/season. See §1.6a. |
 | **Cow** | **0** | — | Milk floors at 76 units, costs $400, and yields 39/season — strictly worse than a goose per dollar and per action. Only consider if a cow tile would otherwise sit empty. |
 | **Tomato / strawberry** | **0** | Excluded | 4 units of *lifetime* production for a 12–16 day tile occupancy. Filler only if tiles genuinely have no better use. |
 | **Carrot** | **0–filler** | Filler | 842 units of headroom but only $10.6k at N=800. Low value density; use to fill idle tiles late.|
+
+### 1.6a Fertilizer is a third bounded prize, and it is nearly free
+
+*Added 2026-08-06, after `docs/project_plan.md` was drafted. Verified against the engine.*
+
+`_daily_refresh_animals` sets `tile["fertilizer_available"] = True` **unconditionally for
+every surviving animal at the end of every day** (`kaggriculture.py:809`) — no `CARE`
+required, contrary to the tile-schema note in `kaggriculture-how-to-play.md`.
+`COLLECT_FERTILIZER` moves 1 unit into the **acting unit's inventory** for one action
+while that unit is already standing on the animal for `FEED` / `CARE` / `HARVEST`
+(`kaggriculture.py:492-499`).
+
+| Units sold | 50 | 100 | 200 | 300 | 400 | 500 |
+|---|---|---|---|---|---|---|
+| Cumulative revenue | $4,755 | $9,010 | $16,020 | **$21,030** | $24,040 | $25,052 |
+| Marginal price | $90 | $80 | $60 | $40 | $20 | **$1** |
+
+A 20-animal farm generates ~20 units/day, ~500 across the season. **493 units reach the
+$1 floor**, and **nothing ever drains fertilizer inventory** — `TOWN_CENTER_PRODUCTS`
+excludes it and no `SHOPS` entry demands it — so the glut is permanent within a season and
+the 493-unit headroom is **shared with the opponent**, exactly like melon.
+
+**Treat it as melon's structural twin:** collect on every animal visit, sell continuously
+and early, and stop caring once the price nears the floor. The cost is ~20 actions/day out
+of the ~240 that 10 hands provide, on visits already being made — roughly a tenth of the
+action budget for revenue comparable to the entire melon position.
+
+Note the same item is also an input: `FERTILIZE` doubles a plant's per-day yield bonus for
+3 days on days the plant is also watered. Whether applying beats selling is unanalysed and
+is deferred to a Phase 6 rollout experiment (`docs/project_plan.md` backlog).
 
 ### 1.7 Melon sizing — why a bounded position, not an all-in
 
@@ -206,6 +237,7 @@ as v1 runs.
 | Eggs — 20 geese × ~45 units (placed staggered, not day 0) ≈ 900 units | **+$36,000** |
 | Melon — ~90 units, contested | **+$15,000 – $21,700** |
 | Wool — 2 sheep, sold early | **+$6,000 – $7,700** |
+| **Fertilizer — ~20/day from 20 animals, ~400 units sold, contested (§1.6a)** | **+$15,000 – $24,000** |
 | Surplus wheat sales | +$1,000 – $3,000 |
 | Geese (20 × $300) | −$6,000 |
 | Sheep (2 × $500) | −$1,000 |
@@ -213,9 +245,16 @@ as v1 runs.
 | Farm hands (~$143/day × ~28 days) | −$4,000 |
 | Land (all three quadrants) | −$7,000 |
 | Starting money | +$3,000 |
-| **Net** | **≈ $40,000 – $49,000** |
+| **Net** | **≈ $55,000 – $73,000** |
 
 For calibration: `starter` finishes a full season at **$3,504** (critique §4.2).
+
+> **The tier targets in §5.3 have deliberately *not* been raised to match.** The $25,000
+> v1 gate is recorded in `docs/spec.md` and `CLAUDE.md` and has been the project's stated
+> bar since before this model existed; moving a gate upward on the strength of arithmetic
+> that has never been checked against a played episode would be moving it on a guess.
+> Revisit both the model and the tiers together after `docs/project_plan.md` Phase 4
+> produces measured results over ≥20 episodes.
 
 ---
 
@@ -697,10 +736,13 @@ Kaggriculture and has no analogue in those games (critique §4.9). Also noted th
 "best ML bot ranked #11" statistic belongs to Halite III (halite.io, 2018), not Kaggle's
 Halite IV, and the 1st-place Lux S2 method could not be independently confirmed.
 
-### 6.7 Not under version control
+### 6.7 Version control — resolved (this entry was wrong)
 
-The project has no git repository, so the implementation about to start has no history and
-no rollback safety. Initialize before writing code.
+~~The project has no git repository.~~ **Corrected 2026-08-06:** the repository does
+exist — branch `master`, three commits (`a08838b`, `8712c6c`, `c38caaa`), clean working
+tree, GitHub remote at `aeren23/kaggriculture-farm-agent`. No `git init` is needed. What
+is genuinely missing is a `.gitignore` (for `replays/`, `.venv/`, `__pycache__/`) and a
+branch convention; both are covered by `docs/project_plan.md` Phase 0.
 
 ---
 

@@ -7,11 +7,16 @@
 
 ## Current Phase
 
-**Architecture design complete; implementation is the next phase.** The strategy is
-decided, the mechanics are verified against the reference engine, and
-`docs/architecture/agent-design.md` now fixes the portfolio, the three-layer module
-design, and the v1/v2/v3 escalation path in enough detail to code against. **The next
-action is writing code**, starting with the project scaffold and `agent/constants.py`.
+### **Phase 0 — Foundation. Not yet started.**
+
+Planning is complete. `docs/project_plan.md` is now the running source of truth for
+which phase the project is in and is updated **in place** as boxes are checked; this
+file summarizes status, that file tracks progress.
+
+Architecture design is complete: `docs/architecture/agent-design.md` fixes the portfolio,
+the three-layer module design, and the v1/v2/v3 escalation path in enough detail to code
+against. `docs/project_plan.md` schedules it as nine review-gated phases. **The next
+action is Phase 0** — `uv` environment, `.gitignore`, and the `agent/` package skeleton.
 
 **Time remaining to deadline: ~7 weeks** (deadline September 23, 2026).
 
@@ -48,10 +53,20 @@ action is writing code**, starting with the project scaffold and `agent/constant
   three-layer module design (economic portfolio / routing-execution / planning-search)
   with the module dependency order; "done" definitions and evidence gates for v1, v2 and
   v3; the explicit non-goals; the success criteria; and the open risks.
-- Two additions beyond the critique, both derived from the engine during this pass:
-  buying goose feed costs **~$19,958 per 500 wheat** versus ~$850 to grow it, and the
-  opponent's per-item market volume is **exactly reconstructible** from public state
-  (market inventory delta + deterministic town consumption − our own orders).
+- Three additions beyond the critique, all derived from the engine: buying goose feed
+  costs **~$19,958 per 500 wheat** versus ~$850 to grow it; the opponent's per-item market
+  volume is **exactly reconstructible** from public state (market inventory delta +
+  deterministic town consumption − our own orders); and **fertilizer is a free third
+  bounded prize worth ~$20k–$25k/season** — every surviving animal makes 1 unit available
+  daily regardless of `CARE`, 493 units reach the $1 floor, and nothing ever drains that
+  inventory (§1.6a).
+
+**Build sequence — planned**
+- `docs/project_plan.md` — nine review-gated phases (0 Foundation → 8 conditional v3),
+  each with scope, explicit non-scope, checkbox "done" definitions, and a stop-and-review
+  point. Observability is Phase 1, **before** any decision logic, so later phases produce
+  usable telemetry from their first test run. First live submission is Phase 5 and
+  doubles as the hardware canary. **This file tracks status; that file tracks progress.**
 
 **Project infrastructure**
 - `CLAUDE.md` updated to match all of the above; stale doc paths fixed (they had caused
@@ -67,8 +82,13 @@ action is writing code**, starting with the project scaffold and `agent/constant
 
 - **No code exists yet.** `main.py`, `agent/` (`constants.py`, `state.py`, `market.py`,
   `portfolio.py`, `routing.py`, `actions.py`, `planner.py`, `telemetry.py`),
-  `tests/test_local.py`, and `requirements.txt` are all target layout per
-  `agent-design.md` §2.6 — none have been created.
+  `tests/test_local.py`, and `pyproject.toml` are all target layout per
+  `agent-design.md` §2.6 — none have been created. Phase 0 of `docs/project_plan.md`
+  creates the skeleton.
+- **No `.gitignore`.** The repo itself exists (branch `master`, three commits, GitHub
+  remote) — an earlier claim that the project had no version control was wrong and has
+  been corrected in `agent-design.md` §6.7. What is missing is `.gitignore` coverage for
+  `replays/`, `.venv/` and `__pycache__/`, handled in Phase 0.
 - **`docs/architecture/observability.md` not written.** `CLAUDE.md`'s Observability
   section is the current authority until it is; `agent-design.md` §5.4 lists the health
   metrics it needs to cover.
@@ -77,28 +97,30 @@ action is writing code**, starting with the project scaffold and `agent/constant
 
 ## Next Steps
 
-1. **Initialize a git repository** before any code is written (see Blockers).
-2. **Scaffold the project** per `agent-design.md` §2.6 — `main.py`, the `agent/` modules,
-   `tests/test_local.py`, `requirements.txt`, `.gitignore` for `replays/`.
-3. **Write `agent/constants.py`** — `agent-design.md` §1.2 is directly transcribable.
-4. **Build v1** — Layer A (portfolio) + Layer B (routing/execution) per §2.1–2.2, with
-   the defensive-check guard table and the no-op telemetry counter built in from the
-   start, not retrofitted.
-5. **Validate v1** against the §3.1 "done" checklist — in particular final money
-   ≥ $25,000 and silent-no-op count < 5/episode.
-6. **Submit a timing canary early** (§6.1) to measure real Kaggle `actTimeout` headroom
-   before committing engineering time to v2's rollout budget.
-7. **Write `docs/architecture/observability.md`** — the `replays/run_log.jsonl` schema
-   and the no-op harness, covering the metrics in `agent-design.md` §5.4.
+**See `docs/project_plan.md` for the full phased sequence.** In short:
+
+1. **Phase 0 — Foundation.** `uv` venv + `pyproject.toml`, `.gitignore`, `agent/` package
+   skeleton, `main.py` stub returning `PASS`, `tests/test_local.py` running a full episode.
+2. **Phase 1 — Observability.** `agent/telemetry.py`, the `run_log.jsonl` schema, the
+   two-source no-op detector, per-turn wall-clock, board inspector — all built and
+   validated against `pass`/`random` before any decision logic exists.
+3. **Phase 2 — State and guards.** `constants.py`, `state.py` (including the engine-format
+   round-trip that v2 depends on), `market.py`, `actions.py`.
+4. **Phases 3–4 — v1.** Routing (Layer B) then portfolio (Layer A), ending at the
+   ≥ $25,000 gate.
+5. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
+   is running and no submission exists.
+6. **Phases 6–8 — v2 planner, second submission, conditional v3.**
 
 ## Blockers / Open Questions
 
-- **No git repository.** The project is not under version control, so the implementation
-  work about to start has no history or rollback safety. **Resolve before step 2 above.**
+- **Kaggle CLI not installed and competition rules not accepted.** Both block Phase 5
+  entirely, and "Join Competition" is a manual browser step. Do them early rather than
+  discovering them on submission day.
 - **Unverified assumption: the 8x hardware derate.** All search-feasibility numbers come
   from this 12-core dev machine, extrapolated to Kaggle's 1.6 vCPU by assuming an 8x
   slowdown. This has not been measured on real Kaggle hardware. It gates the v2 rollout
-  budget — resolve with the canary submission (Next Step 6).
+  budget — resolve with the Phase 5 canary submission.
 - **Day 0–10 build order is undesigned.** Starting money is $3,000, enough for 10 geese
   and nothing else. How much early carrot/wheat cash-cropping is needed to fund the goose
   fleet, and in what order to buy land, hands and animals, is not derivable from the

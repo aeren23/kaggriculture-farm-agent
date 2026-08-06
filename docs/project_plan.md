@@ -1,0 +1,710 @@
+# Project Plan — kaggriculture-farm-agent
+
+> **This document is the running source of truth for what phase the project is in.**
+> It is updated **in place** — check boxes as work completes, never regenerate it.
+>
+> It **schedules** the architecture in `docs/architecture/agent-design.md`; it does not
+> restate it. Every phase cites the design sections it implements. If this plan and
+> `agent-design.md` disagree on *what* to build, `agent-design.md` wins; if they disagree
+> on *when*, this plan wins.
+>
+> **Phases are review checkpoints, not a calendar.** Each phase is handed to an agent as
+> one unit of work, reviewed by the developer, and only then is the next phase
+> authorized. No phase may begin work belonging to a later phase — each has an explicit
+> **Non-scope** list for exactly that reason.
+
+**Companion documents:** `docs/spec.md` (goals, scoring, hardware — source of truth) ·
+`docs/architecture/agent-design.md` (the design) · `CLAUDE.md` (project rules) ·
+`docs/state.md` (current status) · `docs/project_log.md` (history).
+
+---
+
+## Status Board
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Foundation | **Not started** |
+| 1 | Observability infrastructure | Not started |
+| 2 | Core state and defensive action layer | Not started |
+| 3 | Routing and execution (Layer B) | Not started |
+| 4 | Portfolio layer (Layer A) and v1 completion | Not started |
+| 5 | First live submission + hardware canary | Not started |
+| 6 | Planning/search layer (Layer C, v2) | Not started |
+| 7 | Second submission and monitoring | Not started |
+| 8 | Conditional v3 | Conditional — not scheduled |
+
+**Current phase: Phase 0, not yet started.**
+
+Update this table *and* the phase checkboxes below as work completes. Also update
+`docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
+`docs/rules/logging-standards.md`.
+
+---
+
+## Corrections to Source Documents Applied Here
+
+Two facts in the source documents were verified against reality while writing this plan
+and are **wrong**. The plan reflects the corrected version; the source documents are
+being amended.
+
+1. **The project *is* under version control.** `agent-design.md` §6.7 and `docs/state.md`
+   both list "no git repository" as a blocker. In fact the repo exists on branch
+   `master` with three commits (`a08838b`, `8712c6c`, `c38caaa`), a clean working tree,
+   and a GitHub remote at `aeren23/kaggriculture-farm-agent`. **`git init` is not needed.**
+   Phase 0 covers the parts that genuinely are missing: `.gitignore` and a branch
+   convention.
+
+2. **Free fertilizer from animals is a material revenue stream that `agent-design.md`
+   omits entirely.** See Phase 4 and the design amendment noted there. Roughly $20k–$25k
+   of season revenue, comparable to the melon prize, at close to zero marginal action
+   cost.
+
+---
+
+## Global Constraints Every Phase Must Respect
+
+- [ ] **The submitted agent must be standard-library-only.** Kaggle's runtime provides
+      `kaggle_environments`, but nothing in `pyproject.toml`'s dev dependencies is
+      available at inference time. Anything under `agent/` that runs in a submission
+      imports only stdlib (plus, from Phase 6, a **vendored** copy of the engine — see
+      Phase 5 done-item on import verification). Dev-only tooling (pytest, formatters)
+      never appears in an import path reachable from `main.py`.
+- [ ] **No magic numbers** — all thresholds in `agent/constants.py` (CLAUDE.md rule 4).
+- [ ] **Concrete classes, direct imports** — the OCP/DIP exception in CLAUDE.md applies;
+      do not build ABCs or an injection container. Everything else in
+      `docs/rules/coding-standards.md` applies in full.
+- [ ] **One-way dependency direction** (`agent-design.md` §2.6):
+      `main.py → planner → portfolio → routing → actions → market → state → constants`,
+      with `telemetry` importable from anywhere. No cycles.
+- [ ] **Never commit without a local test pass** (CLAUDE.md rule 1).
+
+---
+
+## - [ ] Phase 0 — Foundation
+
+**Goal:** a working, reproducible, version-controlled skeleton where every import
+resolves and `env.run()` executes end-to-end against a do-nothing agent.
+
+### Scope
+
+- `uv`-managed single virtualenv for the whole project, driven by one `pyproject.toml`.
+  `uv 0.12.0` and Python 3.13.14 are already present on this machine.
+- Pinned dependencies. Split them explicitly:
+  - **runtime (must stay stdlib-only):** none.
+  - **dev:** `kaggle-environments` (the reference engine), `kaggle` (CLI — **not
+    currently installed**), `pytest`.
+- `.gitignore` — `replays/`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`,
+  `submission.tar.gz`, `~/.kaggle` artifacts if any land in-tree.
+- `agent/` package skeleton: empty-but-importable modules exactly matching
+  `agent-design.md` §2.6 — `__init__.py`, `constants.py`, `state.py`, `market.py`,
+  `portfolio.py`, `routing.py`, `actions.py`, `planner.py`, `telemetry.py`.
+- `main.py` stub: resolves the bundle-relative import path, imports `agent`, returns
+  `{"farmer": ["PASS"], "hands": [], "market": []}` every turn.
+- `tests/test_local.py` stub that runs one full episode via `env.run(["main.py", "pass"])`.
+- Confirm the `docs/` tree matches CLAUDE.md's Project Structure diagram.
+
+### Non-scope
+
+- No telemetry, no counters, no logging schema — that is Phase 1.
+- No constants transcription, no obs parsing, no guards — that is Phase 2.
+- **No decision logic of any kind.** `main.py` returns `PASS` and nothing else.
+- No Kaggle authentication or competition join — that is Phase 5.
+
+### Done means
+
+- [ ] `uv sync` creates `.venv` from `pyproject.toml` with pinned versions, from a clean
+      checkout, with no manual steps.
+- [ ] `uv run python -c "import agent"` succeeds, and every module in §2.6 imports.
+- [ ] `uv run python tests/test_local.py` completes a full 720-turn episode against
+      `pass` with no exceptions and both players finishing at $3,000.
+- [ ] `main.py` uses the bundle-safe import prelude
+      (`sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`) so the same file
+      works locally and from `/kaggle_simulations/agent/`.
+- [ ] `.gitignore` exists and `git status` is clean after a test run (no `replays/` or
+      `__pycache__` noise).
+- [ ] Committed on a branch, not directly on `master`, per the branch convention chosen
+      in this phase.
+- [ ] `docs/` structure verified against CLAUDE.md; any drift fixed or flagged.
+
+### Resolves
+
+None. This phase closes out `agent-design.md` §6.7 as **already resolved** (see
+Corrections above) rather than resolving it.
+
+### Review before authorizing Phase 1
+
+Confirm `uv sync` reproduces the environment from scratch and that `main.py`'s import
+prelude is bundle-safe — getting this wrong surfaces as a submission-time `ImportError`
+in Phase 5, which is the most expensive place to find it.
+
+---
+
+## - [ ] Phase 1 — Observability Infrastructure
+
+**Goal:** every later phase produces usable telemetry from its very first test run.
+Nothing here depends on decision logic, so all of it is testable against `pass` and
+`random` today.
+
+### Scope
+
+- `agent/telemetry.py` — an episode-scoped collector, written to
+  `replays/run_log.jsonl` (one JSON object per episode) covering every metric named in
+  `agent-design.md` §5.4:
+
+  | Field | Meaning |
+  |---|---|
+  | `timestamp`, `strategy_tag`, `opponent` | run identity |
+  | `result`, `final_money` | win/loss/tie and both players' banked totals |
+  | `silent_no_ops` | see the two-source design below |
+  | `plants_lost_unwatered`, `animals_lost_unfed` | target **0** |
+  | `shed_discard_events`, `shed_peak_occupancy` | end-of-day overflow detection |
+  | `idle_turns` | `PASS` count per unit per day |
+  | `turn_ms_p50`, `turn_ms_p95`, `turn_ms_max` | `time.perf_counter()` per `agent()` call |
+  | `realized_price_by_product` | mean sell price vs. base, per product |
+
+- **The no-op counter needs two independent sources, and this is the whole reason the
+  phase exists.**
+  1. **Guard trips** — every defensive guard in Phase 2's `actions.py` that rejects an
+     action increments a named counter. This counts what we *knew* was illegal.
+  2. **Postcondition verification** — record `(turn, unit, action, expected postcondition)`
+     and check it against the *next* observation: after `WATER`, that tile's
+     `watered_today` must be `True`; after `PLANT`, the tile must be a `PLANT` dict;
+     after `FEED`, `fed_today` must be `True`; after `HARVEST`, `yield_units` must have
+     dropped. **This is what catches the no-ops our guards missed**, which is exactly the
+     failure mode `agent-design.md` §2.2 and CLAUDE.md rule 3 name as the realistic way
+     this project loses. A guard-trip counter alone only measures what we already knew.
+- **Board inspector** — a function that renders a farm's `tiles` grid as a character map
+  for a given step, plus a per-day summary line (tiles planted / watered / weeded /
+  coops occupied / animals fed / shed occupancy). Plain text is sufficient; it must
+  exist before Phase 3 needs it to debug routing.
+- Replay saving: `env.render(mode="html")` → `replays/YYYY-MM-DD-vX.html` at milestones
+  only (the files are large), and `env.toJSON()` → `replays/*.json` for offline analysis.
+- Extend `tests/test_local.py` into a real harness: run N episodes against a named
+  opponent, emit one `run_log.jsonl` row each, print a summary table.
+
+### Non-scope
+
+- **No agent decision logic whatsoever.** This phase is validated against the built-in
+  `pass` and `random` agents.
+- No `constants.py` content, no obs parsing beyond what telemetry itself reads.
+- No guards — Phase 2 writes them; Phase 1 only provides the counter API they call into.
+
+### Done means
+
+- [ ] `agent/telemetry.py` exists with a documented public API and no dependency on any
+      other `agent/` module except `constants.py`.
+- [ ] `replays/run_log.jsonl` schema is written down (in `docs/architecture/observability.md`
+      or as a module docstring) and one row is emitted per episode.
+- [ ] Running the harness against `random` produces a **non-zero** `silent_no_ops` count
+      via the postcondition path — `random` issues illegal actions constantly, so a zero
+      count here proves the detector is broken, not that `random` is well-behaved.
+- [ ] Running against `pass` produces zero no-ops, zero losses, and 720 idle turns.
+- [ ] Per-turn wall-clock p50/p95/max are captured and printed.
+- [ ] The board inspector renders a mid-episode `random` board and visibly shows weeds,
+      plants and empty tiles distinctly.
+- [ ] `replays/` is gitignored and no replay artifacts are committed.
+
+### Resolves
+
+None directly — but it is the prerequisite for trusting every later phase's evidence.
+
+### Review before authorizing Phase 2
+
+Look at the `random`-opponent no-op count and the rendered board yourself. If the
+postcondition detector cannot catch `random`'s illegal actions, it will not catch ours,
+and Phases 3–4 will generate untraceable failures.
+
+---
+
+## - [ ] Phase 2 — Core State and Defensive Action Layer
+
+**Goal:** prove the plumbing and precondition-checking are correct in isolation, before
+any intelligence sits on top of them.
+
+### Scope
+
+- `agent/constants.py` — transcribe `agent-design.md` §1.2 verbatim: `CROPS`, `ANIMALS`,
+  `LAND_PRICES`, `LAND_ORDER`, `FARM_HAND_COST_MULT`, `shedCapacity`,
+  `maxMarketOrdersPerTurn`, plus every threshold this project introduces. No logic.
+- `agent/state.py` — the **only** module that touches raw `obs` (CLAUDE.md rule 2).
+  Two responsibilities:
+  1. Parse `obs` into a clean internal state for downstream consumers.
+  2. **Build an engine-format state that `interpreter()` can be called on.** This is the
+     v2 enabler from `agent-design.md` §2.3, and it must be proven here — discovering in
+     Phase 6 that the representation cannot round-trip is the single most expensive
+     retrofit in the plan.
+- `agent/market.py` — replicate the engine's price function (`base + sign·amp·f(|inv−I0|)`,
+  floored at $1), marginal and cumulative revenue for *N* units, per-product sell sizing,
+  and the **opponent net-volume reconstruction** from `agent-design.md` §2.3
+  (`Δinventory + town_consumption − our_sells + our_buys`, with the $1-floor ambiguity
+  handled by falling back to zero drift for floored products).
+- `agent/actions.py` — every guard in `agent-design.md` §2.2's table, as guard clauses,
+  each incrementing a named Phase 1 counter on rejection. Returns `PASS` rather than a
+  guessed action when a precondition fails.
+
+### Non-scope
+
+- **No routing, no priority loop, no portfolio decisions.** `main.py` still returns
+  `PASS`; this phase is exercised by unit tests, not by playing well.
+- No planner, no rollouts — only the *capability* to build engine-format state is proven,
+  not used for search.
+
+### Done means
+
+- [ ] Unit tests cover every guard in §2.2's table, each with a passing and a failing
+      fixture — including the `WEED`-is-not-`None` case for `PLANT`, the `FEED`-reads-
+      unit-inventory case, and the full-shed `BUY_PRODUCT`/`BUY_ANIMAL` case.
+- [ ] `market.py`'s price replica matches the engine's `_refresh_prices` output exactly
+      across all 9 products at inventories `I0−2T … I0+3T` — assert equality against the
+      engine, do not eyeball it.
+- [ ] **Round-trip test:** `state.py` builds an engine-format state from a mid-episode
+      observation, `interpreter()` is called on it directly, and it steps without error
+      and produces the same result as the live episode's next step.
+- [ ] Round-trip step cost measured and recorded — the dev-machine baseline for
+      `agent-design.md` §2.3's budget (expected ~0.129 ms/step full board).
+- [ ] Opponent net-volume reconstruction validated in a two-player episode: the
+      reconstructed opponent sell volume matches their actual orders for every non-floored
+      product.
+- [ ] `uv run pytest` passes; no module violates the one-way dependency direction.
+
+### Resolves
+
+None of the numbered Open Questions, but it de-risks Open Question 4 by establishing the
+local step-cost baseline the Phase 5 canary is compared against.
+
+### Review before authorizing Phase 3
+
+The round-trip test is the item to scrutinize. Everything in Phase 6 depends on it, and
+it is cheap now and expensive later.
+
+---
+
+## - [ ] Phase 3 — Routing and Execution (Layer B)
+
+**Goal:** a farm that stays alive and productive. Not yet a farm that chooses well.
+
+### Scope
+
+- `agent/routing.py` — the priority-ordered per-unit loop from `agent-design.md` §2.2:
+  **feed → water → care → harvest → deliver → plant/build → dig weeds → pass**, with
+  loss-avoidance (feed/water/care) strictly outranking value capture.
+- Unit-to-region assignment and pathing. Budget note from §2.4: hands spawn on the four
+  shed-access tiles at board centre, **including tiles in locked quadrants**, and a hand
+  working a far corner loses ~9 of its 24 actions to walking.
+- Batching rules that the mechanics force: one `PICKUP WHEAT n` then *n* `FEED` actions
+  along a walk, because `FEED` reads the **acting unit's** inventory, never the shed.
+- Continuous selling using same-turn `HARVEST → DROP/PLACE → SELL` (§2.2), since
+  `shedCapacity` is 100 across **all** items and end-of-day overflow is silently
+  discarded.
+- **Design and test the Day 0–10 opening build order** (`agent-design.md` §6.5 / Open
+  Question 1). Starting money is $3,000 — ten geese and nothing else, before land, seeds
+  or hands. Decide and record: how much early wheat/carrot cash-cropping funds the goose
+  fleet, in what order land / hands / animals are bought, and when the first coops go up
+  (they cost **no money**, only an action and an empty tile). Write the resulting sequence
+  into `agent-design.md` §6.5 as a resolved decision, not into code comments.
+
+### Non-scope
+
+- **No portfolio targets.** Asset counts are hardcoded fixtures for this phase; choosing
+  them adaptively is Phase 4.
+- No melon posture table, no land-purchase ROI rule, no endgame liquidation — all Phase 4.
+- No search or rollouts.
+
+### Done means
+
+- [ ] A full 720-turn episode runs with **zero plants lost to missed watering** and
+      **zero animals lost to missed feeding**, verified by Phase 1 telemetry, not by
+      inspection.
+- [ ] Silent-no-op count **< 5 per episode**, from *both* counter sources.
+- [ ] Zero end-of-day shed discard events.
+- [ ] Idle-turn count is explainable — the board inspector shows units are walking or
+      acting, not stalled.
+- [ ] Every animal receives `CARE` every day it is alive (the 2.1x–4.2x multiplier in
+      §1.4 is worth more than most other decisions in the game).
+- [ ] Geese are harvested at least every other day — with daily `CARE` they produce
+      2 eggs/day against `max_held = 4`, so a longer gap silently discards production.
+- [ ] The Day 0–10 build order is written into `agent-design.md` §6.5 and its outcome
+      (money and asset count at end of day 10) is recorded in `run_log.jsonl`.
+- [ ] Per-turn p95 wall-clock is well under the 1s `actTimeout` locally.
+
+### Resolves
+
+- **Open Question 1** — Day 0–10 build order.
+- **Open Question 2** (partially) — tile layout: whether clustering coops near the shed
+  for wheat pickup beats spreading them to shorten watering walks. Decide it here with a
+  measured A/B, or explicitly defer it to Phase 6's rollouts and say so.
+
+### Review before authorizing Phase 4
+
+Read the board inspector output for days 1, 10 and 25. Zero plant/animal losses is the
+gate — a farm that loses assets to routing misses cannot be fixed by better portfolio
+choices layered on top.
+
+---
+
+## - [ ] Phase 4 — Portfolio Layer (Layer A) and v1 Completion
+
+**Goal:** v1 is feature-complete per `agent-design.md` §3.1 and clears the absolute
+economic gate.
+
+### Scope
+
+- `agent/portfolio.py` — Layer A per `agent-design.md` §2.1, running once per day at
+  `hour == 0` plus cheap event triggers. **Must be a pure function of state**, with no
+  accumulated history that cannot be reconstructed from an observation — Phase 6 replays
+  it inside rollouts.
+  - Target asset counts from §1.6: ~20 geese, ~15–17 wheat tiles, ~10–15 melon tiles,
+    1–2 sheep, zero cow/tomato/strawberry.
+  - `BUY_LAND` timing — all three quadrants ($7,000) pay for themselves; the question is
+    *when*, gated on having the hands to care for the new tiles.
+  - Hire count (~10/day, $143 for 240 extra actions; the fib curve turns sharply past 12;
+    `HIRE` is a market order so at most 10 fit in one turn).
+  - Melon posture table from §1.8, driven by melon tile counts in `farms[opp]["tiles"]`.
+  - Endgame rules from §2.5: per-crop planting cutoff derived from `first_yield_day`, and
+    premium liquidation front-running from ~day 25. **No money-comparison risk dial** —
+    `farms[opp]["money"]` excludes their hidden shed.
+- **Fertilizer collection — a design amendment, not an optional extra.** Verified against
+  the engine while writing this plan: `_daily_refresh_animals` sets
+  `tile["fertilizer_available"] = True` **unconditionally for every surviving animal,
+  every day** (`kaggriculture.py:809`) — no `CARE` required, contrary to the tile-schema
+  note in `kaggriculture-how-to-play.md`. `COLLECT_FERTILIZER` adds 1 to the acting
+  unit's inventory for one action while the unit is already standing on the animal for
+  `FEED`/`CARE`/`HARVEST`.
+
+  | Fertilizer units sold | 50 | 100 | 200 | 300 | 400 | 500 |
+  |---|---|---|---|---|---|---|
+  | Cumulative revenue | $4,755 | $9,010 | $16,020 | **$21,030** | $24,040 | $25,052 |
+  | Marginal price | $90 | $80 | $60 | $40 | $20 | $1 |
+
+  A 20-animal farm generates ~20/day, ~500/season. **493 units reach the $1 floor**, and
+  no shop or town-center demand ever drains fertilizer inventory (`TOWN_CENTER_PRODUCTS`
+  excludes it; no `SHOPS` entry demands it) — so the glut is permanent within a season
+  and the 493-unit headroom is **shared with the opponent**, exactly like melon. Treat it
+  as a third bounded prize worth ~$20k–$25k: collect on every animal visit, sell
+  continuously and early, and add it to `agent-design.md` §1.6's portfolio table.
+
+### Non-scope
+
+- No search, no rollouts, no `planner.py`.
+- No Kaggle CLI work or submission — Phase 5.
+- Do not tune for the head-to-head-vs-v1 gate; v1 *is* the baseline that gate is measured
+  against.
+
+### Done means
+
+- [ ] **Final money ≥ $25,000** vs. `starter` — the absolute gate from `docs/spec.md` and
+      CLAUDE.md. This is the phase's primary criterion.
+- [ ] `env.run(["main.py", "random"])` runs with no errors.
+- [ ] `env.run(["main.py", "starter"])` beats `starter` (smoke test only — `starter` nets
+      just +$504/season and beating it proves nothing on its own).
+- [ ] No `actTimeout` violations across a full 720-turn episode.
+- [ ] Silent-no-op count near zero; zero plant/animal losses; zero shed discards — all
+      three sustained from Phase 3.
+- [ ] Fertilizer collected on essentially every animal-visit turn and sold before the
+      market floors.
+- [ ] `main.py` (or bundled `.tar.gz`) is under the 100 MiB limit.
+- [ ] Portfolio layer verified pure — same state in, same `DayIntent` out, no hidden
+      history. Assert this in a test; Phase 6 depends on it.
+- [ ] Results across ≥20 episodes recorded in `run_log.jsonl`, and §1.9's estimated
+      economics compared against measured reality (the estimate is arithmetic, not a
+      measurement — update `agent-design.md` §1.9 and §5.3 with real numbers).
+
+### Resolves
+
+- **Open Question 3** — whether a second melon cycle is ever correct, or whether the
+  season-long 158-unit ceiling makes it dead capital.
+
+### Review before authorizing Phase 5
+
+The $25,000 gate, and the gap between measured and estimated season economics. If actual
+finishes land far below §1.9's model, find out which line is wrong *before* submitting —
+but do not let that investigation delay Phase 5 by more than a day (see Phase 5's
+rationale).
+
+---
+
+## - [ ] Phase 5 — First Live Submission + Hardware Canary
+
+**Goal:** get on the ladder, and replace the assumed 8x hardware derate with a measured
+number.
+
+**This phase is not optional and not deferrable.** The competition clock is running
+(deadline **September 23, 2026**) and **no submission has been made**. Submit as soon as
+Phase 4's gate passes, before further polish, for two time-sensitive reasons:
+
+1. **Rating reliability improves with episode count over real time.** Every submission
+   keeps playing episodes until the competition ends, and newer bots play more frequently
+   to establish a rating faster. A bot submitted a week earlier has a week more evidence
+   behind its rating at final evaluation.
+2. **The canary result gates Phase 6's entire design budget.** `agent-design.md` §2.3
+   sizes the planner to ~40 day-rollouts per turn on an *assumed* 8x derate that has
+   never been measured (§6.1). Building Phase 6 against a guess is avoidable.
+
+**Submitting carries no financial risk.** Prizes are decided once, at final evaluation
+after the deadline (`docs/spec.md` §5). The only cost of an early or imperfect submission
+is normal daily-budget usage (5/day, latest 2 active) and some rating noise. There is no
+reason to trade ladder time for polish.
+
+### Scope
+
+- Install and authenticate the Kaggle CLI (**not currently installed** on this machine):
+  `uv add --dev kaggle`, token to `~/.kaggle/access_token`, verify with
+  `kaggle competitions list -s "kaggriculture"`.
+- **Accept the competition rules** — "Join Competition" on
+  https://www.kaggle.com/competitions/kaggriculture, verified with
+  `kaggle competitions list --group entered`. This is a manual browser step and blocks
+  submission entirely.
+- Bundle: `tar -czf submission.tar.gz main.py agent/` with `main.py` at the archive root;
+  files land in `/kaggle_simulations/agent/` at runtime.
+- **Canary instrumentation**, shipped in this submission and removed later:
+  - Per-turn wall-clock (p50/p95/max) printed to the agent log, downloadable via
+    `kaggle competitions logs <EPISODE_ID> 0`.
+  - A fixed-size timing probe — run a known number of `interpreter()` steps on a copied
+    state at a few sampled turns and log the measured ms/step. Compare against Phase 2's
+    dev-machine baseline to get the **actual** derate factor.
+  - **Verify `from kaggle_environments.envs.kaggriculture.kaggriculture import interpreter`
+    actually works inside the submission sandbox.** If it does not, Phase 6 must vendor
+    the ~1,063-line engine file into the bundle. Vendoring is the safer default regardless,
+    since it pins behaviour against upstream engine updates — the file is ~50 KB against a
+    100 MiB limit.
+  - Keep the probe's own cost bounded so it cannot itself cause an `actTimeout`.
+- Submit: `kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1 heuristic + canary"`.
+- Confirm the **Validation Episode** (agent vs. a copy of itself) passes; a failure marks
+  the submission `Error` and the agent logs are downloadable for debugging.
+
+### Non-scope
+
+- No planner work — Phase 6 does not begin until the canary result is in hand.
+- No strategy changes in response to early ladder results; one submission's rating is
+  noise, not signal.
+- Do not burn the 5/day budget on tweaks. Submit meaningful iterations only, and let each
+  settle a day or two so it accumulates episodes (`docs/spec.md` §4).
+
+### Done means
+
+- [ ] Kaggle CLI installed, authenticated, and competition rules accepted (verified via
+      `kaggle competitions list --group entered`).
+- [ ] `submission.tar.gz` builds reproducibly and is under 100 MiB.
+- [ ] Submission accepted and the Validation Episode **passes** (status is not `Error`).
+- [ ] Agent logs downloaded via `kaggle competitions logs`, and the **measured Kaggle
+      hardware derate factor** is recorded in `agent-design.md` §6.1, replacing the
+      assumed 8x.
+- [ ] Recomputed rollout budget written into `agent-design.md` §2.3 — day-rollouts per
+      turn at the *measured* speed, not the assumed one.
+- [ ] `kaggle_environments` import behaviour inside the sandbox is confirmed one way or
+      the other, and the vendor-or-import decision for Phase 6 is recorded.
+- [ ] At least a handful of real episodes played; results and rating noted in
+      `docs/state.md`.
+
+### Resolves
+
+- **Open Question 4** — measured `actTimeout` headroom on Kaggle hardware. This is the
+  phase's second reason to exist.
+
+### Review before authorizing Phase 6
+
+The measured derate number, and whether it changes Phase 6's scope. If the real factor is
+20x rather than 8x, the rollout budget drops from ~41 day-rollouts per turn to ~16 and the
+candidate set must shrink — better to know before writing the planner than after.
+
+---
+
+## - [ ] Phase 6 — Planning / Search Layer (Layer C, v2)
+
+**Goal:** the intended competitive submission. Begins **only** after Phase 5's canary
+result is in hand.
+
+### Scope
+
+- `agent/planner.py` per `agent-design.md` §2.3, sized to the **measured** budget from
+  Phase 5.
+- Candidate **day-intent** enumeration — `{n_hands, plant_mix, buy_land, n_geese_to_buy,
+  melon_posture, fertilizer_sell_schedule, sell_schedule}`. ~10–20 candidates differing
+  along one axis each: coordinate-wise improvement over a sensible default, not exhaustive
+  search.
+- Rollout: `deepcopy` the reconstructed engine state → overwrite Layer A's output with the
+  candidate → roll forward 1–3 days by calling `interpreter()` **directly**, with Layer B
+  as our rollout policy and `PASS` for the opponent → apply exogenous drift → score by
+  Δ(money + shed liquidation value at current marginal prices).
+- Exogenous market drift from the opponent-volume reconstruction built in Phase 2, over a
+  trailing window, with floored products falling back to zero drift.
+- **Never call `env.run()` in the search loop** — it costs 4.7 ms/step against
+  `interpreter()`'s 0.129 ms/step, a 36x overhead that is entirely its per-step deepcopy
+  and JSON logging.
+- Point the first rollouts at the **Day 0–10 opening** (`agent-design.md` §6.5) — the
+  design flags it as the likely largest single improvement over a naive v1.
+
+### Non-scope
+
+- **No minimax, ISMCTS, or determinization** (`agent-design.md` §4.1). Affordable, but
+  there is no adversarial game tree — the farms are physically separate.
+- **No learned policy** (§4.2). The action space is a research-grade encoding problem.
+- **No hand-rolled economic forward model** (§4.4). Use the real `interpreter()`.
+- No general opponent modelling beyond the melon table and the drift reconstruction (§4.3).
+
+### Done means
+
+- [ ] Planner runs within the `actTimeout` on real Kaggle hardware at the measured derate,
+      with the candidate set trimmed until it fits if necessary.
+- [ ] Rollouts-per-decision recorded and compared against the Phase 5 budget.
+- [ ] **v2 beats v1 head-to-head in ≥60% of 50+ self-play episodes** (`agent-design.md`
+      §3.2). This is a meaningful gate — unlike `starter`, v1 is a real opponent.
+- [ ] Final money vs. `starter` **≥ $40,000** per §5.3's tier target.
+- [ ] Layer A purity assertion from Phase 4 still holds (rollouts replay it).
+- [ ] No regression in the Phase 3–4 health metrics: no-ops near zero, zero plant/animal
+      losses, zero shed discards.
+- [ ] Vendored engine (if Phase 5 determined it necessary) is byte-identical to the
+      installed version and pinned in `pyproject.toml`.
+
+### Resolves
+
+Open Question 2 if it was deferred from Phase 3 — tile layout becomes something the
+rollouts can answer empirically rather than by A/B guess.
+
+### Review before authorizing Phase 7
+
+The head-to-head result over ≥50 episodes, not a handful. A 60% gate measured over 10
+games is noise.
+
+---
+
+## - [ ] Phase 7 — Second Submission and Monitoring
+
+**Goal:** v2 on the ladder, and a lightweight routine for watching it.
+
+### Scope
+
+- Submit v2 with the canary instrumentation removed (or reduced to cheap p95 logging).
+- Remember only the **latest 2 submissions** are active in matchmaking *and* final
+  evaluation. Keep v1 as the second active submission until v2's rating is established.
+- A monitoring routine, run periodically rather than continuously
+  (`docs/game/kaggriculture-getting-started.md`):
+
+  ```bash
+  kaggle competitions submissions kaggriculture          # status + submission IDs
+  kaggle competitions episodes <SUBMISSION_ID> -v        # CSV episode list
+  kaggle competitions leaderboard kaggriculture -s       # standing
+  kaggle competitions replay <EPISODE_ID> -p ./replays   # replay JSON
+  kaggle competitions logs <EPISODE_ID> 0 -p ./logs      # agent logs
+  ```
+- Pull replays of **losses** specifically and run them through the Phase 1 board
+  inspector. Losses against real opponents are the only competitive intelligence
+  available — `docs/state.md` records that Kaggle's forum and notebooks are JS-rendered
+  and unreadable by available tooling.
+- Feed anything learned back into `docs/state.md` and `docs/project_log.md`.
+
+### Non-scope
+
+- No v3 work — that is Phase 8 and strictly conditional.
+- No reactive re-submission on single-episode outcomes; ratings need episodes to settle.
+
+### Done means
+
+- [ ] v2 submitted, Validation Episode passes, rating accumulating.
+- [ ] Monitoring routine documented and run at least twice, with results in
+      `docs/project_log.md`.
+- [ ] At least three loss replays pulled and analysed through the board inspector, with
+      findings recorded.
+- [ ] A decision recorded: is v2 holding a **stable top-10 rating**?
+      - **Yes → stop.** All top-10 places pay $5,000 identically (`docs/spec.md` §2) and
+        the rating is indifferent to coin margin. There is no economic return on 1st over
+        10th, and further changes only add regression risk to a working submission.
+      - **No → evaluate Phase 8's three conditions.**
+
+### Review before authorizing Phase 8
+
+Whether v2 is genuinely plateauing below top-10, or simply has not accumulated enough
+episodes yet. These look identical early and lead to opposite decisions.
+
+---
+
+## - [ ] Phase 8 — Conditional v3 (Learned Value Function)
+
+**Not scheduled. Triggered only by Phase 7 results.** No dates apply — if the conditions
+are not met, this phase never happens, which is the expected outcome.
+
+### Trigger — all three must hold (`agent-design.md` §3.3)
+
+- [ ] v2 is submitted and validated on the live ladder.
+- [ ] It demonstrably plateaus **below** a top-10 rating (with enough episodes to
+      distinguish plateau from noise).
+- [ ] Profiling attributes the gap to **evaluation quality** — the rollout scoring is
+      wrong — rather than to plan enumeration being too narrow. **If it is enumeration,
+      widen the candidate set instead; that is far cheaper.**
+
+### Scope (if triggered)
+
+Regress state features → final money on logged rollouts; use the model to truncate Layer C
+rollouts early, evaluating more candidates in the same budget. Scalar output, small model,
+CPU-trivial, **no action-space encoding required** — which is precisely what makes this
+tractable where a learned policy is not.
+
+### Non-scope
+
+- Not a learned policy. Not self-play RL. See `agent-design.md` §4.2.
+
+### Done means
+
+- [ ] Value model trained on logged rollouts, inference cost measured on the Kaggle
+      derate, and v3 beats v2 in **≥55% of 100+ self-play episodes** (§5.3).
+- [ ] Submitted only if that gate passes; otherwise v2 remains the final submission.
+
+---
+
+## Future Ideas / Backlog — Explicitly Out of Scope
+
+Recorded so they are not lost, and **fenced so they are not pulled into an earlier
+phase.** Nothing here is authorized work. Revisit only after Phase 7.
+
+### Market manipulation (deliberate price crashing)
+
+Take a small position in a good the opponent is heavily invested in — melon, wool, or
+fertilizer, all of which have shared headroom in the tens-to-low-hundreds of units — purely
+to crash its price and reduce their banked total. Scoring is **relative**: a dollar denied
+to the opponent is worth as much as a dollar earned, and the rating ignores margin
+entirely, so a cheap denial that flips a close game is worth more than a large gain in a
+game already won.
+
+**Why deferred:** it requires self-play data that does not exist, and it risks weakening
+our own economy — the tiles and actions spent crashing their market are tiles and actions
+not spent on geese — for an unproven payoff. It is also only worth anything in close
+games, which we cannot identify reliably in-episode (`farms[opp]["money"]` excludes their
+hidden shed, up to 100 items). **Revisit only after v2 is stable and only if v2 plateaus
+short of top-10.**
+
+### Fertilizer as a yield multiplier (as distinct from a sale good)
+
+Phase 4 treats collected fertilizer purely as a good to sell. `FERTILIZE` also doubles a
+plant's per-day yield bonus for 3 days (on days the plant is also watered), which could
+raise wheat feed throughput or melon units-per-tile. Unanalysed: whether applying
+fertilizer beats selling it, and whether that answer changes once melon's market ceiling
+binds. **Revisit as a Phase 6 rollout experiment — it is exactly the kind of question the
+planner can answer empirically.**
+
+### Cow / milk reconsideration
+
+Currently zero cows (`agent-design.md` §1.6): milk floors at 76 units, a cow costs $400
+and yields 39/season. But the 3.3x `CARE` multiplier is high and milk's first ~50 units
+are worth $5,430. Worth one rollout experiment once tiles stop being the binding
+constraint.
+
+### Imitation learning from downloaded top replays
+
+`kaggle competitions replay <EPISODE_ID>` makes other agents' replays available. The Kore
+Fleets precedent (~200M state-action tuples from top-5 replays) shows this works — but it
+needs a mature bot pool that does not exist yet, and it has the same action-space encoding
+problem that rules out an RL policy (`agent-design.md` §4.2). **Late-season option at best.**
+
+### Opponent shed estimation
+
+`farms[opp]["money"]` understates the opponent by up to 100 shed items — a five-figure
+blind spot at melon or wool prices. A bounded estimate from their public tile layout and
+observed sell volume is possible. Only matters for endgame decisions that
+`agent-design.md` §2.5 deliberately made *not* depend on a money comparison, so the value
+is low unless a specific decision starts needing it.
+
+### Multi-quadrant layout optimization
+
+Which quadrant hosts which asset type, given hands spawn at board centre and lose ~9 of 24
+actions walking to far corners. Phase 3 makes a reasonable choice; a rollout-driven
+optimization could improve it. Low priority relative to the opening build order.

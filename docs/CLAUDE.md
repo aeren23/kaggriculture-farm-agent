@@ -38,6 +38,7 @@ kaggriculture-farm-agent/
     ├── CLAUDE.md               # this file — read every session (lives HERE, not root)
     ├── spec.md                 # ← SINGLE SOURCE OF TRUTH: goals, scoring, hardware
     ├── state.md                # current status — OVERWRITTEN each update
+    ├── project_plan.md         # phased build sequence — UPDATED IN PLACE (check boxes)
     ├── project_log.md          # chronological history — APPEND-ONLY, never overwrite
     ├── rules/                   # global reusable standards (not project-specific)
     │   ├── coding-standards.md
@@ -434,6 +435,8 @@ file is **overwritten** each time — it reflects current status only, not histo
 - **Goals / scoring / hardware (source of truth):** `docs/spec.md`
 - **Current status:** `docs/state.md` — what's done, what's next, what's blocked
 - **History:** `docs/project_log.md` — append-only decision/event log
+- **Build sequence / current phase:** `docs/project_plan.md` — phased plan, updated in
+  place. Check the Status Board first to see what phase the project is in.
 - **Implementation design (read before coding):** `docs/architecture/agent-design.md`
 - **Strategy decision:** `docs/research/strategy-analysis-critique.md`
 
