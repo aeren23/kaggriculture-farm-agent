@@ -77,7 +77,8 @@ def validate_against_random() -> None:
     """
     env, metrics = _run_and_collect(["random", "random"], player_index=0, strategy_tag="n/a", opponent="random")
     print(f"[random] silent_no_ops={metrics.silent_no_ops} (all from the postcondition path; "
-          f"guard_trips={metrics.guard_trips} since agent/actions.py does not exist until Phase 2) "
+          f"guard_trips={metrics.guard_trips} since the built-in `random_agent` never calls "
+          f"agent/actions.py's guards -- only our own routing code will, from Phase 3 onward) "
           f"turn_ms_p50={metrics.turn_ms_percentile(50):.4f} turn_ms_p95={metrics.turn_ms_percentile(95):.4f} "
           f"turn_ms_max={metrics.turn_ms_max():.4f}")
     assert metrics.postcondition_failures > 0, (

@@ -25,16 +25,16 @@
 |---|---|---|
 | 0 | Foundation | **Done** |
 | 1 | Observability infrastructure | **Done** |
-| 2 | Core state and defensive action layer | **Not started — up next** |
-| 3 | Routing and execution (Layer B) | Not started |
+| 2 | Core state and defensive action layer | **Done** |
+| 3 | Routing and execution (Layer B) | Not started — up next |
 | 4 | Portfolio layer (Layer A) and v1 completion | Not started |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0 and Phase 1 complete, on branch `phase-0-1-foundation-observability`,
-awaiting developer review before Phase 2 begins.**
+**Current phase: Phase 0-1 merged to `master`. Phase 2 complete on branch
+`phase-2-state-and-actions`, awaiting developer review before Phase 3 begins.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -267,7 +267,7 @@ and Phases 3–4 will generate untraceable failures.
 
 ---
 
-## - [ ] Phase 2 — Core State and Defensive Action Layer
+## - [x] Phase 2 — Core State and Defensive Action Layer
 
 **Goal:** prove the plumbing and precondition-checking are correct in isolation, before
 any intelligence sits on top of them.
@@ -302,21 +302,46 @@ any intelligence sits on top of them.
 
 ### Done means
 
-- [ ] Unit tests cover every guard in §2.2's table, each with a passing and a failing
+- [x] Unit tests cover every guard in §2.2's table, each with a passing and a failing
       fixture — including the `WEED`-is-not-`None` case for `PLANT`, the `FEED`-reads-
       unit-inventory case, and the full-shed `BUY_PRODUCT`/`BUY_ANIMAL` case.
-- [ ] `market.py`'s price replica matches the engine's `_refresh_prices` output exactly
-      across all 9 products at inventories `I0−2T … I0+3T` — assert equality against the
-      engine, do not eyeball it.
-- [ ] **Round-trip test:** `state.py` builds an engine-format state from a mid-episode
+      (`tests/test_actions.py`, 28 tests.)
+- [x] `market.py`'s price replica matches the engine's `market_price` output exactly
+      across all 9 products at 13 inventory levels each (`I0-2T … I0+3T`), asserted
+      against the real engine function, not eyeballed. (`tests/test_market.py`.)
+- [x] **Round-trip test:** `state.py` builds an engine-format state from a mid-episode
       observation, `interpreter()` is called on it directly, and it steps without error
-      and produces the same result as the live episode's next step.
-- [ ] Round-trip step cost measured and recorded — the dev-machine baseline for
-      `agent-design.md` §2.3's budget (expected ~0.129 ms/step full board).
-- [ ] Opponent net-volume reconstruction validated in a two-player episode: the
-      reconstructed opponent sell volume matches their actual orders for every non-floored
-      product.
-- [ ] `uv run pytest` passes; no module violates the one-way dependency direction.
+      and produces the same result as the live episode's next step. (`tests/test_state.py
+      ::test_round_trip_matches_live_episode_next_step`.)
+- [x] Round-trip step cost measured and recorded: **~0.047 ms/step** at turn 150 (dev
+      machine) — consistent with, not identical to, the critique's 0.129 ms/step *full*
+      board figure, since turn 150's board isn't fully built out yet. Matches the
+      earlier documented near-empty-board baseline of 0.048 ms/step closely.
+- [x] Opponent net-volume reconstruction validated in a two-player episode: reconstructed
+      volume matches the known-by-construction ground truth for every non-floored turn.
+- [x] `uv run pytest` passes (49 tests); no module violates the one-way dependency
+      direction — `actions.py → telemetry`, `market.py → constants`, `state.py →
+      constants`, no cycles.
+
+> **Correction, found while writing the round-trip test — a real bug, not a documentation
+> slip like Phase 0/1's.** The first version of the round-trip test built its "before"
+> snapshot from a **fully-completed** `env.run()` episode. That silently invalidated the
+> test: `interpreter()`'s very first line is `if env.done: return state`, and `env.done`
+> (`all(s.status != "ACTIVE" for s in self.state)`) is **always True** once `env.run()`
+> has returned. So every call to `interpreter()` on the rebuilt state was short-circuiting
+> to a no-op — money/tiles/market comparisons only "passed" by accident (money often
+> doesn't change turn-to-turn for a `random` agent), and the round-trip step-cost
+> benchmark was silently measuring the guard check, not real computation (it originally
+> reported **0.0024 ms/step**, ~50x faster than the near-empty-board baseline this project
+> had already measured — a red flag that should have been caught immediately and wasn't
+> until the *next* test's failure forced a closer look). Fixed by driving the test episode
+> manually via `env.reset()` + `env.step()` (see `tests/test_state.py`'s `_partial_run`)
+> so the live env is left genuinely mid-episode, matching what Phase 6's planner will
+> actually see when it calls `interpreter()` from inside a live turn. **This has no
+> production implication** — `agent/planner.py` will only ever call `interpreter()` while
+> the real Kaggle episode is still active, i.e. exactly the condition this fix restores —
+> but it was a real correctness gap in how the guarantee was being tested, not a wording
+> issue in a plan document.
 
 ### Resolves
 
@@ -325,8 +350,9 @@ local step-cost baseline the Phase 5 canary is compared against.
 
 ### Review before authorizing Phase 3
 
-The round-trip test is the item to scrutinize. Everything in Phase 6 depends on it, and
-it is cheap now and expensive later.
+The round-trip test is the item to scrutinize — including the `env.done` finding above,
+since it means the *first* version of this test passed for the wrong reason. Everything
+in Phase 6 depends on the mechanism this proves, and it is cheap now and expensive later.
 
 ---
 

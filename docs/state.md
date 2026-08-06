@@ -7,10 +7,10 @@
 
 ## Current Phase
 
-### **Phase 0 (Foundation) and Phase 1 (Observability) complete — awaiting review before Phase 2.**
+### **Phase 0-1 merged to `master`. Phase 2 (Core State and Defensive Action Layer) complete — awaiting review before Phase 3.**
 
-Both phases were implemented on branch `phase-0-1-foundation-observability` (not merged
-to `master` yet — that is the developer's call at the review checkpoint, per
+Phase 2 was implemented on branch `phase-2-state-and-actions` (not merged to `master`
+yet — that is the developer's call at the review checkpoint, per
 `docs/project_plan.md`'s stated workflow). `docs/project_plan.md` is the running source
 of truth for phase progress, updated in place; this file summarizes status.
 
@@ -74,66 +74,86 @@ of truth for phase progress, updated in place; this file summarizes status.
 - `docs/project_log.md` — append-only chronological log.
 - This file.
 
-**Code — Phase 0 and Phase 1 complete**
+**Code — Phase 0, 1 and 2 complete**
 - `pyproject.toml` + `uv.lock` — `uv`-managed venv, dev-only deps `kaggle-environments`,
   `kaggle`, `pytest` (runtime deps intentionally empty; the submitted agent is
   stdlib-only). Reproducibility verified by deleting `.venv` and re-running `uv sync`.
-- `agent/` package skeleton — all eight modules from `agent-design.md` §2.6 exist and
-  import cleanly. `constants.py`, `state.py`, `market.py`, `portfolio.py`, `routing.py`,
-  `actions.py`, `planner.py` are docstring-only stubs describing their future
-  responsibility and target phase; `telemetry.py` has real content (below).
 - `main.py` — stub entry point, returns `PASS` every turn. Its bundle-relative import
   prelude reads `globals().get("__file__")` rather than the bare name, because the
   originally-specified prelude crashes under `kaggle_environments`' local loader (empty
   `exec()` globals never define `__file__`) — see `agent-design.md` §6.1 and the
   correction recorded in `project_plan.md` Phase 0.
-- `agent/telemetry.py` — episode metrics collector, `replays/run_log.jsonl` schema, a
-  two-source no-op counter (guard-trip counter API, ready for Phase 2; plus a working
-  postcondition detector that needs no cooperation from later phases), and a plain-text
-  board inspector. Validated: `random` vs `random` produces 316 postcondition-detected
-  no-ops in one episode (proves the detector catches real illegal actions); `main.py` vs
-  `pass` produces zero no-ops and 719 idle turns (not 720 — see below).
-- `tests/test_local.py` — smoke test plus the Phase 1 validation harness; `uv run python
-  tests/test_local.py` passes end to end.
+- `agent/telemetry.py` (Phase 1) — episode metrics collector, `replays/run_log.jsonl`
+  schema, a two-source no-op counter (guard-trip counter API, now wired to `actions.py`;
+  plus a working postcondition detector that needs no cooperation from later phases), and
+  a plain-text board inspector.
+- `agent/constants.py` (Phase 2) — every `CROPS`/`ANIMALS`/`MARKET_PARAMS`/`SHOPS`/
+  land/hiring constant transcribed from the engine, plus runtime-parameter defaults.
+- `agent/state.py` (Phase 2) — `parse_observation` (raw obs → `ParsedState`) and
+  `build_engine_state`, which reconstructs the per-agent state list the real
+  `interpreter()` can be stepped on directly. Uses a minimal stdlib-only `AttrDict`
+  rather than `kaggle_environments.utils.structify`, so this module stays
+  submission-safe even though `kaggle_environments` may not be importable live
+  (`agent-design.md` §6.1, still unverified). **Round-trip proven**: rebuilt state,
+  stepped through the real `interpreter()`, matches a live episode's next step exactly
+  (money, tiles, market, both players' private state) — see the correction below.
+- `agent/market.py` (Phase 2) — `price()` matches the engine's `market_price()`
+  bit-for-bit across all 9 products; cumulative/marginal sell-sizing helpers; town
+  consumption; and `reconstruct_opponent_volume`, validated against a live episode.
+- `agent/actions.py` (Phase 2) — all seven guard-table rows from `agent-design.md` §2.2
+  as `guarded_*` functions, each recording a rejection via
+  `EpisodeMetrics.record_guard_trip` instead of failing silently.
+- Test suite: `tests/test_market.py`, `tests/test_actions.py`, `tests/test_state.py` —
+  **49 tests total, all passing** (`uv run pytest`). `tests/test_local.py` (Phase 0/1
+  harness) still passes unchanged.
 - `.gitignore` — added; `git status` is clean after a test run.
 - Removed a stray `bash.exe.stackdump` that had been accidentally committed in an earlier
   session (a crash artifact, not project content).
-- All work is on branch `phase-0-1-foundation-observability`, not yet merged to `master`.
+- Phase 0-1 merged to `master` (fast-forward). Phase 2 is on branch
+  `phase-2-state-and-actions`, not yet merged.
 
-**Two things found wrong while implementing, both corrected in place:**
+**Things found wrong while implementing, corrected in place — not swept under the rug:**
 1. `agent-design.md` §6.7 and this file previously claimed the project had no git
    repository. It does (branch `master`, GitHub remote) — corrected before Phase 0 work
    started; see `project_plan.md`'s "Corrections to Source Documents Applied Here".
 2. `project_plan.md` Phase 1's done-item said `pass` produces "720 idle turns." Measured
    behavior is **719**: `kaggle_environments`' run loop never queries the agent for one
-   final action once the state it just produced reaches `episodeSteps - 1`. Corrected in
-   `project_plan.md` and in the test assertion, with the engine-level reasoning recorded
-   in both places.
+   final action once the state it just produced reaches `episodeSteps - 1`.
+3. **A real test bug, not a documentation slip.** The first version of Phase 2's
+   round-trip test built its snapshot from a fully-completed `env.run()` episode.
+   `interpreter()`'s first line is `if env.done: return state`, and `env.done` is always
+   True once `env.run()` has returned — so every "round-trip" call was silently
+   short-circuiting to a no-op. The giveaway was a benchmark reporting 0.0024 ms/step,
+   ~50x faster than this project's own previously-measured near-empty-board baseline,
+   which should have been caught immediately and wasn't until a *different* assertion
+   failed and forced a closer look. Fixed by driving the test episode manually
+   (`env.reset()` + `env.step()`) so `env.done` stays False, matching what Phase 6's
+   planner will actually see mid-episode. Full detail in `project_plan.md` Phase 2.
 
 ## What's In Progress / Unfinished
 
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s module
-  docstring now documents the `run_log.jsonl` schema in the meantime;
+  docstring documents the `run_log.jsonl` schema in the meantime;
   `agent-design.md` §5.4 lists the health metrics the eventual doc needs to cover.
-- **Zero submissions made.** The `kaggle` CLI is now installed (dev dependency, Phase 0)
-  but not authenticated, and the competition rules have not been accepted via
+- **Zero submissions made.** The `kaggle` CLI is installed (dev dependency, Phase 0) but
+  not authenticated, and the competition rules have not been accepted via
   "Join Competition." Both are Phase 5 scope.
-- **Phases 2–8 not started.** `agent/constants.py`, `state.py`, `market.py`, `actions.py`,
-  `routing.py`, `portfolio.py`, `planner.py` are all still docstring-only stubs.
+- **Phases 3–8 not started.** `agent/routing.py`, `portfolio.py`, `planner.py` are still
+  docstring-only stubs. No routing/priority-loop logic exists yet — `main.py` still just
+  returns `PASS`.
 
 ## Next Steps
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Developer review of Phase 0/1** on branch `phase-0-1-foundation-observability` —
-   merge to `master` when satisfied; that merge is a developer action, not something
-   done automatically at phase completion.
-2. **Phase 2 — State and guards.** `constants.py` (transcribe `agent-design.md` §1.2),
-   `state.py` (including the engine-format round-trip that Phase 6 depends on),
-   `market.py`, `actions.py` (the defensive guard table, wired into
-   `telemetry.py`'s `record_guard_trip`).
-3. **Phases 3–4 — v1.** Routing (Layer B) then portfolio (Layer A), ending at the
-   ≥ $25,000 gate.
+1. **Developer review of Phase 2** on branch `phase-2-state-and-actions` — merge to
+   `master` when satisfied; that merge is a developer action, not something done
+   automatically at phase completion.
+2. **Phase 3 — Routing and execution (Layer B).** `routing.py`'s priority-ordered
+   per-unit loop (feed → water → care → harvest → deliver → plant/build → dig weeds →
+   pass), wired to the Phase 2 guards. Also where the Day 0–10 opening build order
+   (Open Question 1, below) gets designed and tested.
+3. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate.
 4. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
 5. **Phases 6–8 — v2 planner, second submission, conditional v3.**
