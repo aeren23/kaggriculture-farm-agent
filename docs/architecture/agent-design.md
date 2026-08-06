@@ -1,0 +1,714 @@
+# Agent Design — kaggriculture-farm-agent
+
+> **This is the implementation document.** It is the design the code follows, not a
+> survey of options. Where a question was already settled by
+> `docs/research/strategy-analysis-critique.md` (which independently read and
+> benchmarked `kaggle_environments/envs/kaggriculture/kaggriculture.py`), the answer is
+> stated here as a decision, with the source finding cited.
+>
+> **Source precedence, applied throughout:** engine source > critique
+> (`strategy-analysis-critique.md`) > corrected mechanics doc
+> (`docs/game/kaggriculture-how-to-play.md`) > first-pass research
+> (`strategy-analysis.md`). The first-pass analysis is superseded on the crop portfolio
+> (§4.1 of the critique), on search feasibility (§2.2), on the sell-latency assumption
+> (§4.7), and on the endgame risk dial (§4.4). Those reversals are not presented as open
+> options below.
+>
+> Companion documents: `docs/spec.md` (goals, scoring, hardware — source of truth),
+> `CLAUDE.md` (project rules incl. the scoped OCP/DIP exception), `docs/state.md`
+> (current status).
+
+---
+
+## 1. Portfolio Strategy
+
+### 1.1 The decision in one paragraph
+
+**Geese are the business.** Eggs are the only product in the game with an
+effectively un-crashable price curve *and* uncapped lifetime production, so egg volume
+is the one thing that converts extra tiles, extra hands and extra days into linearly
+more money. Everything else is a bounded side-bet sized against a fixed market ceiling:
+**melon** is a ~158-unit prize worth ~$21.7k that is raced for against the opponent,
+**wool** is a ~59-unit prize worth ~$7.7k, and **wheat is not a cash crop at all — it is
+goose feed**, grown rather than bought because buying it is catastrophically expensive
+(§1.5). **Tomato and strawberry are excluded**: their `max_yield` is a *lifetime*
+production cap of 4 units, not a rate (critique §4.1a, verified against
+`_daily_refresh_plants`).
+
+### 1.2 Engine constants — mirror these into `agent/constants.py`
+
+Copied from the engine, not from summary tables. These are not configurable per-episode
+except via `marketParams` overrides, which the competition does not use.
+
+```
+CROPS       seed  first_yield_day  max_yield_day  interval  max_yield  ongoing
+WHEAT        10         2                4           0          6       False
+CARROT       20         2                3           0          4       False
+TOMATO       50         8                8           1          4       True
+STRAWBERRY  100        10               10           2          4       True
+MELON        80        10               12           0          6       False
+
+ANIMALS     cost  structure  first_yield_day  interval  max_held  product
+GOOSE        300  COOP             4             1         4      EGG
+COW          400  PASTURE          8             2         6      MILK
+SHEEP        500  PASTURE          6             3         6      WOOL
+
+LAND_PRICES = [1000, 2000, 4000]      LAND_ORDER = ["NE", "SW", "SE"]
+FARM_HAND_COST_MULT = 1               _fib(0)=1 → hire n costs 1,1,2,3,5,8,13,21,34,55,89,144
+shedCapacity = 100 (TOTAL across all items)   maxMarketOrdersPerTurn = 10
+```
+
+`BUILD_COOP` and `BUILD_PASTURE` cost **no money** — only one action and an empty tile
+(`kaggriculture.py:437-447`). The structure, not the animal, is the cheap part; a coop
+can be pre-built long before the $300 goose is affordable.
+
+### 1.3 Market absorption — the number that decides the portfolio
+
+Units of net oversupply required to push each product to the $1 floor, and cumulative
+revenue from selling *N* units into an untouched market (computed from `MARKET_PARAMS`
+via the engine's own `_shape`/price functions):
+
+| Product | Shop demand/day | Units to $1 floor | N=50 | N=100 | N=200 | N=400 | N=800 |
+|---|---|---|---|---|---|---|---|
+| **Egg** | 12 | **un-crashable** (>20M) | $2,244 | $4,371 | $8,510 | $16,559 | **$32,199** |
+| Wheat | 30 | **un-crashable** (>20M) | $1,127 | $2,193 | $4,293 | $8,313 | $16,243 |
+| **Melon** | **0 — no shop demands it** | **158** | $12,098 | **$21,721** | $26,527 | $26,727 | $27,127 |
+| **Wool** | 12 | **59** | **$7,655** | $7,969 | $8,069 | $8,269 | $8,669 |
+| Milk | 18 | 76 | $5,430 | $6,205 | $6,305 | $6,505 | $6,905 |
+| Carrot | 18 | 842 | $1,482 | $2,738 | $4,832 | $7,853 | $10,596 |
+| Tomato | 12 | 529 | — | — | — | — | — |
+| Strawberry | 24 | 62 | — | — | — | — | — |
+
+Marginal price decay tells the same story more sharply:
+
+| Units already sold | 0 | 200 | 400 | 800 | 2000 |
+|---|---|---|---|---|---|
+| **Egg price** | $50 | $41 | $40 | **$38** | **$37** |
+
+| Units already sold | 0 | 25 | 50 | 75 | 100 | 130 | 158 |
+|---|---|---|---|---|---|---|---|
+| **Melon price** | $250 | $244 | $225 | $194 | **$150** | $81 | **$1** |
+
+| Units already sold | 0 | 10 | 25 | 40 | 59 |
+|---|---|---|---|---|---|
+| **Wool price** | $200 | $194 | $164 | $107 | **$1** |
+
+Egg loses 24% of its price across the first 800 units and then essentially stops
+falling — `above_func: "log"` with `above_target: 0.20`. Melon loses 40% by unit 100
+and everything by unit 158 — `above_func: "sq"` with `above_target: 3.60`. **These two
+curves are the entire portfolio argument.**
+
+### 1.4 Animal yields — `CARE` is a 2–4x multiplier, and animals never age out
+
+`_daily_refresh_animals` contains no `production_count` check: a fed animal produces for
+the rest of the season. The `max_yield` column in the mechanics table is `max_held`, a
+concurrent-holding cap, not a lifetime limit. Measured over 30 days (critique §4.1b):
+
+| Animal | Fed only | Fed + daily `CARE` | Multiplier | Cost | Season revenue at listed prices |
+|---|---|---|---|---|---|
+| **Goose** | 27 | **56** | 2.1x | $300 | 56 eggs ≈ $2,100–2,800 |
+| Cow | 12 | **39** | 3.3x | $400 | 39 milk, but milk floors at 76 units |
+| Sheep | 9 | **38** | 4.2x | $500 | 38 wool, wool floors at 59 units |
+
+`CARE` banks `pending_care_bonus += 1` per fed-and-cared day and pays the whole bank out
+on the next scheduled production, which is why longer-interval animals benefit most.
+**`CARE` is mandatory on every animal, every day.** It roughly doubles the return on a
+$300 asset for one action.
+
+The `max_held` cap sets the harvest cadence: a goose with daily `CARE` produces
+1 base + 1 banked = **2 eggs per day**, so with `max_held = 4` it must be harvested at
+least **every other day** or production is silently wasted.
+
+### 1.5 Wheat is feed, and growing it beats buying it by ~$19,000
+
+Each goose eats 1 wheat/day. A 20-goose farm running from day ~5 needs roughly
+**500 wheat across the season**.
+
+| Path | Cost of 500 wheat |
+|---|---|
+| Buy from market (`BUY_PRODUCT WHEAT`) | **$19,958** — marginal price rises $25 → $47 |
+| Grow it (~17 tiles, ~5 cycles, $10/seed) | **~$850 in seeds** + action cost |
+
+Buying drains market inventory, and wheat's scarcity side is steep
+(`below_func: "sqrt"`, `below_target: 0.80`), so every purchase makes the next one worse.
+Growing is not a marginal preference — it is a five-figure decision.
+
+**Corollary worth exploiting:** if the opponent buys feed while we grow it, their buying
+pushes wheat's scarcity curve *up*, and our surplus wheat sells into a market they are
+personally inflating. Selling surplus wheat is therefore strictly better than it looks in
+the base-price table.
+
+### 1.6 The committed portfolio
+
+Target steady-state allocation at full land (100 tiles). Tile counts are targets for the
+economic layer (§2.1), not hard constants.
+
+| Asset | Target count | Role | Sizing logic |
+|---|---|---|---|
+| **Goose + coop** | **~20** | Core revenue engine | Uncapped, un-crashable. Scale limited only by action budget and the $300/head capital cost, not by the market. |
+| **Wheat tiles** | **~15–17** | Feed | ~1.2 units/tile/day (6 units per ~5-day cycle). Sized to cover goose feed + a sellable surplus. |
+| **Melon tiles** | **~10–15** | Bounded prize | See §1.7. |
+| **Sheep + pasture** | **1–2** | Bounded prize | 2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor. |
+| **Cow** | **0** | — | Milk floors at 76 units, costs $400, and yields 39/season — strictly worse than a goose per dollar and per action. Only consider if a cow tile would otherwise sit empty. |
+| **Tomato / strawberry** | **0** | Excluded | 4 units of *lifetime* production for a 12–16 day tile occupancy. Filler only if tiles genuinely have no better use. |
+| **Carrot** | **0–filler** | Filler | 842 units of headroom but only $10.6k at N=800. Low value density; use to fill idle tiles late.|
+
+### 1.7 Melon sizing — why a bounded position, not an all-in
+
+Melon is a one-time crop: `first_yield_day` 10, `max_yield_day` 12, `max_yield` 6 units
+per tile with full watering. So each melon tile returns up to 6 units on a ~12-day cycle,
+allowing at most **two cycles** in a 30-day season (plant ~day 1 → harvest ~day 13;
+replant → harvest ~day 25).
+
+The market ceiling is the binding constraint, not the tile count:
+
+- Total headroom to the $1 floor is **158 units**, and that headroom is **shared with the
+  opponent** — every melon they sell consumes ours.
+- Town center absorption is ~140 units across the whole season (2/day, 4 after day 10,
+  8 after day 20), and **no shop demands melon at all** (`SHOPS` contains no `MELON`
+  entry), so drained inventory recovers only slowly.
+- Marginal price is already down to **$150 at unit 100** and **$81 at unit 130**.
+
+**Sizing rule:** target **~90–100 units delivered across the season**, i.e. **~15 tiles
+in the first cycle** (15 × 6 = 90 units), and make the second cycle *conditional* on
+observed melon depletion (§1.8). Committing 26+ tiles to melon does not double the
+return — units 100→200 are worth ~$4,800 total, versus ~$21,721 for units 0→100.
+
+**Sell melon early and continuously.** A first-mover who delivers 60 units before the
+opponent's crop matures captures the $250→$194 band; the opponent then sells into
+$150→$81. Because melon has a 10–12 day lead time and the opponent's commitment is
+visible in `farms[opp]["tiles"]` the moment they plant, this race is both observable and
+reactable — see §4.
+
+### 1.8 Melon-race response (v1 feature, not opponent modeling)
+
+Once per day, count melon plants on `obs["farms"][opp]["tiles"]` and estimate their
+delivery window from `planted_day + first_yield_day`.
+
+| Observed opponent melon tiles | Response |
+|---|---|
+| 0–5 | Hold ~15 tiles. Sell at a normal cadence. |
+| 6–15 | Hold ~15 tiles but **front-load selling** — deliver ahead of their `planted_day + 10`. |
+| 16+ | **Cut the second cycle.** Do not replant melon; convert those tiles to wheat or coops. Sell the standing crop as it matures. |
+
+This reads public state and applies a table. It is not prediction and it costs
+microseconds — see §4.3.
+
+### 1.9 Estimated season economics
+
+Arithmetic from §1.3's revenue curves against the §1.6 allocation, assuming competent but
+not perfect execution. **This is a model, not a measurement** — it is here to set the
+success thresholds in §5, and should be replaced with measured self-play numbers as soon
+as v1 runs.
+
+| Line | Amount |
+|---|---|
+| Eggs — 20 geese × ~45 units (placed staggered, not day 0) ≈ 900 units | **+$36,000** |
+| Melon — ~90 units, contested | **+$15,000 – $21,700** |
+| Wool — 2 sheep, sold early | **+$6,000 – $7,700** |
+| Surplus wheat sales | +$1,000 – $3,000 |
+| Geese (20 × $300) | −$6,000 |
+| Sheep (2 × $500) | −$1,000 |
+| Seeds (melon ~$2,400, wheat ~$850) | −$3,300 |
+| Farm hands (~$143/day × ~28 days) | −$4,000 |
+| Land (all three quadrants) | −$7,000 |
+| Starting money | +$3,000 |
+| **Net** | **≈ $40,000 – $49,000** |
+
+For calibration: `starter` finishes a full season at **$3,504** (critique §4.2).
+
+---
+
+## 2. Three-Layer Architecture
+
+```
+                        ┌─────────────────────────────────────┐
+                        │  Layer C — PLANNING / SEARCH  (v2)  │
+                        │  agent/planner.py                   │
+                        │  enumerate candidate day-intents,   │
+                        │  roll each forward through the REAL │
+                        │  interpreter() on a copied state,   │
+                        │  score by Δmoney → pick one         │
+                        └──────────────┬──────────────────────┘
+                                       │ selects a DayIntent
+                        ┌──────────────▼──────────────────────┐
+                        │  Layer A — ECONOMIC PORTFOLIO       │
+                        │  agent/portfolio.py                 │
+                        │  slow clock (once/day + events):    │
+                        │  target asset counts, land, hires,  │
+                        │  melon posture, liquidation schedule│
+                        └──────────────┬──────────────────────┘
+                                       │ DayIntent
+                        ┌──────────────▼──────────────────────┐
+                        │  Layer B — ROUTING / EXECUTION      │
+                        │  agent/routing.py, agent/actions.py │
+                        │  every turn: assign each unit an    │
+                        │  action; build the market queue;    │
+                        │  enforce every precondition         │
+                        └─────────────────────────────────────┘
+```
+
+### 2.1 Layer A — economic portfolio (slow clock)
+
+Runs **once per day** (at `hour == 0`) plus on cheap event triggers (money crossed a
+purchase threshold, melon posture changed). Reads state; writes a `DayIntent`. Owns:
+
+- Target asset counts from §1.6, adjusted for current money and unlocked tiles.
+- `BUY_LAND` decisions. All three quadrants ($7,000 total) pay for themselves — 25 extra
+  tiles hosting geese is worth far more — so the real question is only *when*, gated on
+  having enough action capacity (hands) to actually care for the new tiles.
+- Hire count for the day (§2.4).
+- Melon posture from §1.8.
+- Endgame liquidation schedule and per-crop planting cutoffs (§2.5).
+
+**Layer A must be a pure function of state.** No accumulated internal history that cannot
+be reconstructed from an observation, because Layer C replays it inside rollouts.
+
+### 2.2 Layer B — routing and execution (per-turn, owns correctness)
+
+Runs **every turn**. Takes the `DayIntent` and current state; emits
+`{"farmer": [...], "hands": [[...], ...], "market": [[...], ...]}`.
+
+Per-unit priority order, evaluated top-down, first satisfiable action wins:
+
+1. **Feed** any animal with `fed_today == False`. `FEED` reads the **acting unit's
+   inventory**, never the shed — so a unit servicing the coop block does one
+   `PICKUP WHEAT n` and then feeds *n* animals as it walks. Batch the pickup.
+2. **Water** any plant with `watered_today == False`. A plant's `consecutive_unwatered`
+   starts at **1 on its planting day**, so a newly planted tile that is not watered the
+   same day is one missed day from becoming a `WEED`. Never plant a tile a unit cannot
+   also water this turn or the next.
+3. **`CARE`** every animal (2–4x multiplier, §1.4).
+4. **Harvest** any animal at or approaching `max_held`, then any mature plant.
+5. **Deliver** — walk shed-adjacent and `DROP`/`PLACE` when inventory is worth banking.
+6. **Plant / build** into empty tiles per the `DayIntent`, respecting the planting cutoff.
+7. **`DIG`** weeds.
+8. `PASS` — and log it as an idle turn, which is a signal, not a non-event.
+
+Ordering rationale: 1–3 are *loss-avoidance* (a missed feed or water destroys an asset);
+4–7 are *value capture*. Loss-avoidance always outranks value capture. This is why the
+loop is priority-ordered rather than scored — the top three items have effectively
+infinite relative weight.
+
+**Layer B owns every defensive check in CLAUDE.md development rule 3.** Each check is a
+guard clause in the action builder, and every rejected action increments a named counter.
+Concretely, before emitting:
+
+| Action | Must verify |
+|---|---|
+| `PLANT` | `tile is None` (a `WEED` is `{"kind":"WEED"}`, **not** `None`) · seed present in `private["seeds"]` · unit standing on tile · no other unit issuing `PLANT` for the same seed this turn |
+| `WATER` / `HARVEST` / `FERTILIZE` | unit standing on tile · tile is the expected `kind` |
+| `FEED` | wheat in **this unit's** inventory · tile is an occupied animal structure |
+| `PLACE` (animal) | unit on a matching **unoccupied** structure · animal in unit inventory |
+| `BUILD_COOP` / `BUILD_PASTURE` | `tile is None` |
+| `BUY_PRODUCT` / `BUY_ANIMAL` | `sum(shed.values()) < shedCapacity` — both **fail outright** when full |
+| any market order | queue length < `maxMarketOrdersPerTurn` (10); extras are silently dropped |
+
+Every one of these failure modes is a bare `return` in `_apply_unit_action` — no error,
+no log, turn consumed. Per critique §4.10, **leaking production to silent no-ops is the
+realistic way this project loses**, not being out-thought.
+
+**Selling is continuous, not batched.** Two corrections from the critique feed this:
+
+- Same-turn `HARVEST` → `DROP`/`PLACE` → `SELL` works, because all unit actions resolve
+  before `_process_market()` within a turn (§4.7). There is no forced overnight cadence.
+- `shedCapacity` (100) is a cap on `sum(shed.values())` across **all** items, and
+  end-of-day overflow is **silently discarded** (§4.8). A 20-goose farm produces ~40 eggs
+  a day; the shed jams in under three days if selling is deferred.
+
+Sell sizing is per-product, keyed off distance from `I0` on that product's own glut
+curve: unbounded for egg and wheat (flat curves), tightly capped and spread across turns
+for melon and wool.
+
+### 2.3 Layer C — planning / search (v2)
+
+**Why search and not RL, specifically here.** This is not a generic tradeoff. Three
+engine facts decide it:
+
+1. **The farms are physically separate.** `interpreter()` only ever applies player `i`'s
+   actions to `farms[i]`; no branch of `_apply_unit_action` can read or mutate the
+   opponent's tiles, units, shed, or money. The only shared mutable state is
+   `obs.market` and `obs.town`. **There is no adversarial game tree.** The problem is
+   single-agent planning against an exogenous price process (critique §2.1).
+2. **The forward model is cheap.** Calling `interpreter()` directly, measured on the dev
+   machine: **0.129 ms/step on a full board** (7,782 steps/sec); a 24-turn day rollout is
+   3.1 ms; a full 720-turn game is 0.09 s. `deepcopy` of both full farms is 0.39 ms, so
+   branching is nearly free (critique §2.2).
+3. **The action space is hostile to a learned policy.** One farmer action from ~15 op
+   types with arguments, plus one action per hand where the hand count is *variable* and
+   reaches 10–15, plus an **ordered** list of up to 10 parameterized market orders. That
+   is a variable-cardinality, structured, mixed discrete/parametric action space with an
+   order-sensitive component — a research-grade encoding problem (critique §3.2).
+
+So: the thing RL would have to learn, search can simply evaluate — using the *real* game
+rules, with no approximation error, for 0.129 ms a step.
+
+**Performance budget.** Extrapolating to Kaggle's 1.6 vCPU:
+
+| Assumed slowdown | Engine steps per 1s action budget | 24-turn day-rollouts per turn |
+|---|---|---|
+| 3x | 2,594 | 108 |
+| 5x | 1,556 | 65 |
+| **8x (design assumption)** | **973** | **41** |
+
+Design Layer C to **~40 day-rollouts per decision** and treat anything above that as
+headroom. The 8x derate is extrapolated, not measured — see §6.1.
+
+**Critical implementation constraint:** search must call `interpreter()` on a copied
+state **directly**. `env.run()` costs 4.7 ms/step — a **36x** overhead that is entirely
+its per-step deepcopy and JSON logging. This is why `agent/state.py` must keep the
+agent's working state in (or trivially convertible to) the engine's own dict format. It
+is a v1 decision with a v2 payoff, and retrofitting it later is expensive.
+
+**What Layer C actually searches over.** Not raw actions — *day intents*. Each candidate
+is a small struct: `{n_hands, plant_mix, buy_land: bool, n_geese_to_buy, melon_posture,
+sell_schedule}`. For each candidate:
+
+1. `deepcopy` the reconstructed engine state.
+2. Overwrite Layer A's output with the candidate intent.
+3. Roll forward 1–3 days by calling `interpreter()`, using **Layer B as the rollout
+   policy** for our side and `PASS` for the opponent.
+4. Apply the exogenous price drift (below).
+5. Score by Δ(money + liquidation value of shed at current marginal prices).
+
+Enumerate ~10–20 candidates that differ along one axis each (one more hand, one fewer
+melon tile, buy land now vs. tomorrow). This is coordinate-wise improvement over a
+sensible default, not exhaustive search, and it fits the budget with room to spare.
+
+**Modelling the opponent's market impact — it is exactly recoverable, not guessed.**
+Town consumption is fully deterministic given `step` and `obs["town"]["unlocked_shops"]`,
+both public (`_town_consume`, `kaggriculture.py:705-727`); it is never clamped at
+realistic inventory levels. Our own orders are known. Therefore, per item per turn:
+
+```
+opponent_net_volume = Δmarket_inventory + town_consumption − our_sells + our_buys
+```
+
+Track this over a trailing window and inject it into rollouts as a per-day exogenous
+drift on `market["inventory"]`. **Caveat:** units sold at the $1 floor are *not* added to
+market inventory, so the reconstruction is ambiguous for any product sitting on the
+floor. Treat floored products as unrecoverable and fall back to zero drift for them.
+
+### 2.4 Hand hiring — hire ~10, and treat it as near-free
+
+`_hire_cost` is `mult * _fib(n)` with `_fib(0) = 1`, resetting daily.
+
+| Hands | Cumulative daily cost | Extra actions/day |
+|---|---|---|
+| 5 | $12 | 120 |
+| 8 | $54 | 192 |
+| **10** | **$143** | **240** |
+| 12 | $376 | 288 |
+| 15 | $1,596 | 360 |
+
+A 20-goose, 30-crop-tile farm needs ~50 animal actions (feed + care + harvest every other
+day), ~30 waterings, plus planting, harvesting, delivery and movement — comfortably
+200+ actions/day against 24 per unit. **~10 hands is the default**; the curve turns
+sharply past 12. Two constraints Layer B must respect:
+
+- `HIRE` is a **market order**, so at most 10 hires fit in one turn.
+- `_spawn_hand` places hands on the four shed-access tiles at board centre — **including
+  tiles in locked quadrants**, which they must walk out of. A hand working a far corner
+  loses ~9 of its 24 actions to walking, which is the single strongest argument for
+  clustering same-type tiles near the shed.
+
+### 2.5 Endgame — a liquidation race, not a risk dial
+
+The first-pass analysis proposed comparing `farms[opp]["money"]` and shifting risk
+posture. That is deleted (critique §4.4). It keys off a biased signal — banked money
+excludes the opponent's hidden shed, up to 100 items, a five-figure blind spot at melon
+prices — and it inverts the actual incentive.
+
+Replace with two mechanical rules:
+
+1. **Per-crop planting cutoff.** Stop planting crop *c* after
+   `last_day − first_yield_day(c) − delivery_buffer`. This is a deadline computed from
+   `CROPS`, not a risk posture: melon stops around day 18, wheat runs until ~day 27.
+   A crop that can be harvested and sold before the end is pure profit regardless of who
+   is ahead.
+2. **Front-run the forced liquidation.** Unsold inventory scores **zero**
+   (`reward = farms[player]["money"]`), so *both* players must dump before the final turn.
+   For any product with a steep `above_target` — melon (3.60) and wool (3.20) above all —
+   whoever sells second sells into a crashed market. Begin scheduled premium liquidation
+   from roughly **day 25**, spread across turns, ahead of the opponent's dump. Egg and
+   wheat need no such schedule; their curves are flat.
+
+### 2.6 Module layout and dependency direction
+
+Extends the structure in `CLAUDE.md`, preserving its one-way rule:
+
+```
+main.py
+  └─> agent/
+        constants.py    engine mirrors (§1.2) + all thresholds. No logic.
+        state.py        raw obs → internal state; ALSO builds engine-format state
+                        for rollouts. The only module that touches raw obs.
+        market.py       price function replica, marginal/cumulative revenue,
+                        sell sizing, opponent-volume reconstruction (§2.3)
+        portfolio.py    Layer A
+        routing.py      Layer B — unit assignment and pathing
+        actions.py      Layer B — action builders + every defensive guard (§2.2)
+        planner.py      Layer C (v2 only)
+        telemetry.py    no-op counters, run_log.jsonl rows
+```
+
+Dependency direction: `main.py → planner → portfolio → routing → actions → market →
+state → constants`. No cycles. Per the OCP/DIP exception in `CLAUDE.md`, these are
+concrete modules with direct imports — no ABCs, no injection container.
+
+---
+
+## 3. Escalation Path
+
+### 3.1 v1 — heuristic agent, corrected portfolio
+
+**Scope:** Layers A and B. No search.
+
+**Done means:**
+- [ ] Runs a full 720-turn episode with zero exceptions and zero `actTimeout` violations.
+- [ ] Silent-no-op counter (§2.2) is **< 5 per episode**. This is the acceptance gate that
+      actually matters.
+- [ ] Zero plants lost to missed watering, zero animals lost to missed feeding, across a
+      full episode. Both are directly countable from telemetry.
+- [ ] Shed never hits `shedCapacity` at end-of-day (no silent discard events).
+- [ ] Runs the §1.6 portfolio: ~20 geese with daily `CARE`, own-grown wheat feed,
+      ~15 melon tiles with the §1.8 posture table, 1–2 sheep, ~10 hands/day, all three
+      land quadrants purchased.
+- [ ] **Final money ≥ $25,000** vs. `starter` (`docs/spec.md` gate, §5 below).
+
+**Evidence to move on:** v1 is submitted, stable, and rated. Move to v2 **on schedule,
+not on a trigger** — see §3.2.
+
+### 3.2 v2 — single-agent rollout planning (the intended competitive submission)
+
+**This is promoted from a conditional add-on to the planned deliverable.** The original
+gated search behind "v1 beats `starter` ≥60%". That gate is near-vacuous: `starter` is a
+single-tile carrot loop netting **+$504 across an entire 30-day season**, and `pass`
+finishes exactly where it started at $3,000 (critique §4.2). Almost anything that farms
+more than one tile clears it, so passing it is not evidence of competitiveness and
+cannot be a decision boundary.
+
+**Scope:** Layer C — candidate day-intent enumeration, rollout through the real
+`interpreter()`, exogenous drift model.
+
+**Done means:**
+- [ ] Layer C runs within the `actTimeout` **on real Kaggle hardware**, verified by a
+      canary submission (§6.1), not by extrapolation.
+- [ ] ≥40 day-rollouts per decision at the measured hardware speed, or the candidate set
+      is trimmed until it fits.
+- [ ] v2 beats v1 head-to-head in **≥60% of 50+ self-play episodes**. This is a
+      meaningful gate because v1 is a real opponent, unlike `starter`.
+- [ ] Final money vs. `starter` improves materially over v1 — target **≥ $40,000** per
+      the §1.9 model.
+
+**Evidence to stop here:** if v2 holds a stable top-10 rating, **stop**. All top-10 places
+pay $5,000 identically (`docs/spec.md` §2), and the rating is indifferent to coin margin.
+There is no economic return on 1st over 10th, and further work only adds regression risk
+to a working submission.
+
+### 3.3 v3 — learned value function (optional, unlikely to be reached)
+
+**Scope:** regress state features → final money on logged rollouts; use it to truncate
+Layer C rollouts early, evaluating more candidates in the same budget. Scalar output,
+small model, CPU-trivial, no action-space encoding required.
+
+**Only start if all three hold:**
+1. v2 is submitted and validated on the live ladder.
+2. It demonstrably plateaus **below** a top-10 rating.
+3. Profiling attributes the gap to **evaluation quality** — the rollout scoring is wrong —
+   rather than to plan enumeration being too narrow. If it is the latter, widen the
+   candidate set; that is far cheaper.
+
+---
+
+## 4. Explicit Non-Goals
+
+### 4.1 No minimax, ISMCTS, or determinization
+
+**Not a cost decision.** These are affordable: at 0.129 ms/step, ISMCTS with a few
+hundred determinizations per decision fits the budget (critique §2.2). They are excluded
+because **there is nothing adversarial to search.** The farms are physically separate; the
+opponent cannot block, attack, race for a tile, or deny anything except market headroom
+(§2.3, finding 1).
+
+Determinization would sample the opponent's hidden `private` — shed contents, seed counts,
+unit inventories. But the opponent's effect on us is mediated *entirely* through nine
+prices, and we observe those prices exactly, every turn. Sampling what they hold tells us
+almost nothing we need. The one genuine blind spot is their endgame shed inventory, and
+that is better handled by a bounded estimate — the shed holds at most 100 items — than by
+a sampling machine.
+
+### 4.2 No RL policy over the raw action space
+
+Excluded because search **dominates** it on this problem's structure, not because of the
+schedule alone.
+
+Note explicitly: **the environment is not the bottleneck.** A full 720-turn self-play
+episode costs 0.09 s of simulation on one core; on 12 cores that is on the order of
+10⁵–10⁶ episodes/hour of raw throughput, and a CUDA machine is available. Training
+wall-clock was never the problem (critique §3.1). The action space is: variable
+cardinality (one action per hand, hand count 10–15 and changing daily), mixed
+discrete/parametric ops, and an **ordered** 10-slot market queue. Encoding that is
+research-grade work, and the one deep-RL entry that placed well in a comparable
+competition (Lux AI Season 2, FLG at 4th) needed imitation learning, architecture search,
+transfer learning and dedicated performance engineering stacked together (critique §3.2,
+§4.9). Not a 7-week job — and not worth doing when a 0.129 ms exact forward model is
+sitting right there.
+
+**The "train against heuristic v1 as a sparring partner" idea is sound and still
+rejected.** Because the farms are separate, the opponent is not a source of
+non-stationarity in our own state transitions — it only perturbs a price vector — so
+training against a fixed heuristic would transfer to ladder play better than usual. The
+idea is correct on its own terms. But it fixes the wrong bottleneck: cold-start was never
+binding, action-space encoding is, and a sparring partner does nothing about that
+(critique §3.3).
+
+### 4.3 No general predictive opponent modeling
+
+The shared market already aggregates the opponent's behaviour for free —
+`obs["market"]["prices"]` and `["inventory"]` are public every turn, and per §2.3 the
+opponent's per-item net volume is *exactly reconstructible* from public state. A
+live-price-reactive agent is already implicitly opponent-aware without an inference step.
+
+**The one exception is melon-race detection (§1.8), and it belongs in v1, not v2.** It is
+not opponent modeling in any meaningful sense: it counts melon tiles in
+`farms[opp]["tiles"]` — public state — once per day and indexes a three-row table. Melon
+has ~158 units of shared headroom, a 10–12 day lead time, and a commitment that becomes
+visible the instant the opponent plants. If both players commit ~26 tiles they split
+~$26.7k; if one takes the position alone it captures ~$21.7k. That is a genuine,
+observable, high-stakes commitment game (critique §4.5), and the response to it costs
+microseconds.
+
+### 4.4 No hand-rolled economic forward model
+
+The first-pass analysis proposed a "cheap hand-rolled economic projection" instead of
+stepping the real engine, on the assumption that `kaggriculture.py` was too slow for an
+inner loop. That assumption was wrong by 30–100x. A hand-rolled model would be slower to
+write, would need its own tests, and would introduce approximation error the real engine
+does not have. **Use `interpreter()`.**
+
+---
+
+## 5. Success Criteria
+
+### 5.1 The gate
+
+The `starter`-beating threshold is **not** a success criterion — see §3.2 for why. The
+gate is absolute and economic:
+
+> **Final money ≥ $25,000 in an episode against `starter`.**
+
+Retain `env.run(["main.py", "starter"])` as a smoke test only. `starter` vs `starter` is a
+deterministic tie at **$3,502**, which makes it a clean regression baseline — use it that
+way, not as a strength signal.
+
+### 5.2 Full pre-submission checklist (from `CLAUDE.md`)
+
+- [ ] `env.run(["main.py", "random"])` — runs with no errors
+- [ ] `env.run(["main.py", "starter"])` — beats starter (smoke test only)
+- [ ] **Final money ≥ $25,000** vs. `starter` — the real gate
+- [ ] No `actTimeout` violations across a full 720-turn episode
+- [ ] Silent-no-op count per episode is near zero (§2.2 telemetry)
+- [ ] `main.py` (or bundled `.tar.gz`) under the 100 MiB limit
+
+### 5.3 Milestone targets per tier
+
+Derived from the §1.9 model. These are planning targets, not measurements — replace them
+with self-play data as soon as it exists.
+
+| Tier | Final money vs. `starter` | Head-to-head gate | Interpretation |
+|---|---|---|---|
+| Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
+| **v1** | **≥ $25,000** | — | Portfolio and care loop are correct; no production leaking. |
+| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. |
+| v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
+
+### 5.4 Health metrics tracked every run
+
+Logged to `replays/run_log.jsonl` alongside the win/loss row:
+
+- **Silent-no-op count** — the single most important health metric. Target < 5/episode.
+- Plants lost to missed watering; animals lost to missed feeding. **Target: 0.**
+- End-of-day shed discard events. **Target: 0.**
+- Idle (`PASS`) turns per unit per day — high idle means the routing layer is
+  under-utilising hands, or too many hands were hired.
+- Realized average sell price per product vs. that product's base price — detects
+  selling into self-inflicted gluts.
+- Peak per-turn wall-clock, and mean; the tail matters more than the mean for
+  `actTimeout`.
+
+---
+
+## 6. Known Risks and Unresolved Questions
+
+### 6.1 The 8x hardware derate is extrapolated, not measured — and it gates v2
+
+All search-feasibility numbers in §2.3 come from a 12-core dev machine scaled by an
+assumed 8x slowdown to Kaggle's 1.6 vCPU. **This has never been measured on real Kaggle
+hardware.** If the true factor is 20x rather than 8x, the budget falls from ~41
+day-rollouts per turn to ~16 and Layer C's candidate set must shrink accordingly.
+
+**Mitigation — do this before committing engineering time to v2:** submit an early
+**canary** — v1 with an instrumented timing loop that runs a fixed number of `interpreter()`
+steps per turn and logs wall-clock to the downloadable agent log. Submissions are free
+(prizes are decided once, after the deadline; the only cost of over-submitting is rating
+noise, per `docs/spec.md` §4), and 5/day are available. There is no reason to guess at
+this number.
+
+### 6.2 The §1.9 economics are a model, not a measurement
+
+The $40k–$49k season estimate is arithmetic over the revenue curves, assuming near-perfect
+care coverage and uncontested melon. Real routing loses actions to walking, real geese are
+placed late as money accumulates, and the opponent will take some melon. Treat §1.9 as an
+upper-middle bound and §5.3's tiers as provisional until v1 produces self-play numbers.
+
+### 6.3 Melon-race dynamics have never been observed
+
+The §1.8 posture table and the ~15-tile sizing are derived from the price curve alone. No
+game has been played. Specifically unvalidated: whether front-loading melon sales actually
+beats a patient opponent, whether 15 tiles is the right position size against a committed
+opponent, and whether cutting the second cycle at 16+ observed opponent tiles is the right
+threshold. **First self-play experiment once v1 exists.**
+
+### 6.4 No competitive intelligence exists
+
+Kaggle's discussion forum and public notebooks are JS-rendered SPAs and returned only page
+titles through available fetch tooling; the competition is also new enough that little
+community material exists. **We have no visibility into what the field is doing.** If a
+common strategy emerges that we have not anticipated — a melon rush, or heavy wool
+contention — we will find out from ladder results, not in advance. Budget time to react.
+
+### 6.5 The staggered-startup problem is unmodelled
+
+§1.9 assumes ~20 geese at $300 each, but starting money is $3,000 — enough for 10 geese
+and nothing else, before land, seeds or hands. The actual ramp (which assets to buy in
+what order over days 0–10, and how much early carrot/wheat cash-cropping is needed to fund
+the goose fleet) has not been designed and is not derivable from the revenue curves alone.
+**This is the first thing Layer C's rollouts should be pointed at**, and it is likely
+where the largest single improvement over a naive v1 lives.
+
+### 6.6 Precedent has limited transfer
+
+Halite, Lux AI, Kore Fleets and Hungry Geese are all spatially adversarial games where
+units contest shared territory. Kaggriculture is not (§2.3, finding 1). The precedent
+supports "don't over-invest in RL" — which is how it is used here — but must **not** be
+used to reason about search, because the reason search is cheap here is structural to
+Kaggriculture and has no analogue in those games (critique §4.9). Also noted there: the
+"best ML bot ranked #11" statistic belongs to Halite III (halite.io, 2018), not Kaggle's
+Halite IV, and the 1st-place Lux S2 method could not be independently confirmed.
+
+### 6.7 Not under version control
+
+The project has no git repository, so the implementation about to start has no history and
+no rollback safety. Initialize before writing code.
+
+---
+
+## Open Questions Requiring a Decision Before v1 Ships
+
+| # | Question | Blocks |
+|---|---|---|
+| 1 | Day 0–10 build order: how much carrot/wheat cash-cropping funds the goose fleet? (§6.5) | v1 opening |
+| 2 | Tile layout: does clustering coops adjacent to the shed (for wheat pickup) beat spreading them to shorten watering walks? | Layer B routing |
+| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture |
+| 4 | Measured `actTimeout` headroom on Kaggle hardware (§6.1) | v2 scope |

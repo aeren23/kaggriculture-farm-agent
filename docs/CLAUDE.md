@@ -9,13 +9,13 @@ command center. Detailed references live under `docs/`.
 
 Build an autonomous farming/trading agent for the Kaggle "Kaggriculture" competition.
 
-**Target:** Top 10 finish ($5,000 prize — all top-10 places pay equally, not tiered).
-The ranking is Elo-like: only win/loss/tie outcome matters, coin margin is irrelevant.
-**Optimize for consistent win rate, not blowout margins.**
+**Target: consistent top-10 finish, optimized for reliable win rate — not maximum score.**
+The rating is Elo-like and indifferent to coin margin, and all top-10 places pay equally,
+so reducing variance beats chasing the leaderboard top.
 
-**Deadline:** September 23, 2026
-**Submission budget:** 5/day. Only the latest 2 submissions are active in matchmaking
-and count toward final evaluation.
+> **Full detail — deadline, prize structure, scoring mechanics, submission rules, and
+> runtime hardware limits — lives in `docs/spec.md`. That file is the single source of
+> truth; this section is only a pointer.** Do not duplicate those facts here.
 
 ---
 
@@ -36,6 +36,12 @@ kaggriculture-farm-agent/
 ├── requirements.txt
 └── docs/
     ├── CLAUDE.md               # this file — read every session (lives HERE, not root)
+    ├── spec.md                 # ← SINGLE SOURCE OF TRUTH: goals, scoring, hardware
+    ├── state.md                # current status — OVERWRITTEN each update
+    ├── project_log.md          # chronological history — APPEND-ONLY, never overwrite
+    ├── rules/                   # global reusable standards (not project-specific)
+    │   ├── coding-standards.md
+    │   └── logging-standards.md
     ├── game/                   # game mechanics reference — do not edit, only extend
     │   ├── kaggriculture-how-to-play.md      # has a Changelog of engine-verified fixes
     │   ├── kaggriculture-getting-started.md
@@ -44,12 +50,16 @@ kaggriculture-farm-agent/
     ├── research/                # research outputs (strategy, algorithm choice)
     │   ├── strategy-analysis.md              # first pass — superseded where conflicting
     │   └── strategy-analysis-critique.md     # ← authoritative strategy decision
-    ├── architecture/            # design decisions
-    │   ├── agent-design.md
-    │   └── observability.md
-    └── logs/                    # project log, one file per session
-        └── YYYY-MM-DD.md
+    └── architecture/            # design decisions
+        ├── agent-design.md      # ← THE IMPLEMENTATION DOCUMENT — read before coding
+        └── observability.md     # not yet written
 ```
+
+> **Status:** only the `docs/` tree exists today. `main.py`, `agent/`, `tests/`, and
+> `replays/` are the *target* layout, not current reality — see `docs/state.md`. The
+> `agent/` module list above is superseded by `docs/architecture/agent-design.md` §2.6,
+> which splits the decision logic into `portfolio.py` / `routing.py` / `actions.py` /
+> `planner.py` / `telemetry.py`.
 
 ---
 
@@ -172,13 +182,13 @@ tiles at board centre — including tiles in **locked quadrants** they must walk
 
 ## Runtime Constraints
 
-```
-vCPUs:      1.6   (no GPU)
-RAM:        6.5 GiB
-HDD:        8 GiB
-Size limit: 100 MiB per submission
-actTimeout: ~1 second per action
-```
+> **Hardware limits (vCPUs, RAM, HDD, size limit, `actTimeout`) live in `docs/spec.md`
+> §6.** Not repeated here. The short version: **1.6 vCPUs, no GPU, ~1s per action**,
+> across all 720 turns — and those limits bind on *inference only*, not on local
+> development or training.
+
+This section covers what those limits mean **for this codebase** — the measured
+throughput and the architectural conclusion drawn from it.
 
 **Implication — benchmarked, not assumed.** Every action must resolve well under 1s on
 weak CPU for all 720 turns. The earlier assumption that this rules out search was
@@ -205,6 +215,11 @@ i.e. **~41 full-day rollouts per turn**, or a complete 720-turn rollout in ~0.75
 
 ## Architecture — Decided
 
+> **Implementation document: `docs/architecture/agent-design.md`** — the committed
+> portfolio with target asset counts, the three-layer module design, per-tier "done"
+> definitions, and the open risks. **Read it before writing any code.** The summary
+> below is a pointer, not a substitute.
+>
 > Full reasoning: `docs/research/strategy-analysis-critique.md` (which supersedes
 > `strategy-analysis.md` where they conflict).
 
@@ -240,6 +255,47 @@ sells into a crash — **liquidate premium stock early, ahead of the opponent's 
 planting anything whose `first_yield_day` can't complete in time (a deadline rule from
 `CROPS`, not a risk posture). Do **not** gate this on a money comparison:
 `farms[opp]["money"]` excludes their hidden shed and understates them by up to 100 items.
+
+---
+
+## Rules
+
+Global, reusable standards that apply across projects:
+
+- **`docs/rules/coding-standards.md`** — Clean Code + SOLID. Read before writing or
+  modifying any file.
+- **`docs/rules/logging-standards.md`** — logging protocol and template. Governs
+  `docs/project_log.md`.
+
+### Project-scoped exception: OCP and DIP are relaxed
+
+**`docs/rules/coding-standards.md` §2 mandates Open/Closed and Dependency Inversion —
+abstract base classes, interface-per-component, and dependency injection throughout. For
+this project, those two principles are deliberately scoped down.** This is a stated,
+justified exception to the global standard, not an oversight or a silent contradiction.
+
+**Why:** this is a ~7-week, solo-developer, single-competition codebase with a fixed
+deadline (September 23, 2026) and a known, unchanging target — one game, one engine, one
+submission format. The architecture is already decided end-to-end (see above), so the
+extensibility that OCP and DIP buy has no anticipated consumer. There will be no second
+implementer to insulate, no alternative backend to swap, and no long-lived maintenance
+phase to amortize the abstraction cost against. Building ABC hierarchies and injection
+wiring for a codebase with one caller would trade development speed — the genuinely
+scarce resource here — for flexibility that will never be exercised.
+
+**Concretely, for this project:**
+- Concrete classes and plain functions are fine. Do **not** add an ABC or interface
+  purely to satisfy OCP.
+- Direct imports between `agent/` modules are fine, following the one-way dependency
+  direction in rule 2 below. Do **not** build an injection container or pass
+  collaborators through constructors purely to satisfy DIP.
+
+**Everything else in `coding-standards.md` still applies in full** — Single
+Responsibility, Liskov and Interface Segregation where inheritance *is* used, the
+magic-numbers ban (reinforced by rule 4 below), intent-revealing naming, small
+functions, fail-fast input validation, the ban on silent `except: pass`, and docstrings
+on all public functions. If this project later outlives the competition, revisit this
+exception rather than treating it as precedent.
 
 ---
 
@@ -302,7 +358,8 @@ planting anything whose `first_yield_day` can't complete in time (a deadline rul
 
 ## Observability
 
-> Design detail: `docs/architecture/observability.md`
+> Design detail: `docs/architecture/observability.md` — **not yet written.** The spec
+> below is the current authority until it is.
 
 Every local test run appends a JSON record to `replays/run_log.jsonl`:
 
@@ -320,35 +377,34 @@ Every local test run appends a JSON record to `replays/run_log.jsonl`:
 Save an HTML replay (`env.render(mode="html")`) to `replays/YYYY-MM-DD-vX.html` at
 meaningful milestones (not every run — this file is large).
 
-If a trained model is introduced, additionally track:
-- Training curve (reward per episode) → `docs/logs/training/`
+Also track the **silent-no-op count per episode** (development rule 3) — it is the
+single most important health metric, and a healthy agent should be near zero.
+
+If a trained model is introduced (v3 only — unlikely to be reached), additionally track:
+- Training curve (reward per episode) → `replays/training/`
 - Each checkpoint's win rate vs. `random` and vs. `starter`
 
 ---
 
 ## Project Log — Mandatory
 
-At the end of every work session, append to `docs/logs/YYYY-MM-DD.md`:
+**Authoritative protocol: `docs/rules/logging-standards.md`.** Follow that template
+exactly — do not invent a format here.
 
-```markdown
-## [YYYY-MM-DD] — [short title]
+- **Append** entries to `docs/project_log.md`. Never overwrite it.
+- Log on the triggers defined in the protocol: completing a task, making an
+  architectural decision, hitting a significant error, or resolving one.
+- Use `Claude Code` as the agent identity.
 
-### What we did
-- ...
+**Also update `docs/state.md`** when the project's status changes. Unlike the log, that
+file is **overwritten** each time — it reflects current status only, not history.
 
-### What we resolved
-- ...
-
-### Open questions / next steps
-- ...
-
-### Test results
-| Opponent | Result | Final money (us/them) | Notes |
-|---|---|---|---|
-| random | win | 8,420 / 3,210 | |
-```
-
-Do not end a session without completing this log.
+> **`docs/project_log.md` and `replays/run_log.jsonl` are complementary, not
+> duplicates.** The project log is the *qualitative* record — decisions, findings,
+> errors and resolutions, in prose. `run_log.jsonl` is the *quantitative* record — one
+> machine-readable row per test episode (win/loss, final money, strategy tag). A
+> strategy decision belongs in the project log; an episode result belongs in the JSONL.
+> Neither substitutes for the other.
 
 ---
 
@@ -374,11 +430,22 @@ Do not end a session without completing this log.
 
 ## Reference Links
 
-- Competition page: https://www.kaggle.com/competitions/kaggriculture
+**Start here**
+- **Goals / scoring / hardware (source of truth):** `docs/spec.md`
+- **Current status:** `docs/state.md` — what's done, what's next, what's blocked
+- **History:** `docs/project_log.md` — append-only decision/event log
+- **Implementation design (read before coding):** `docs/architecture/agent-design.md`
+- **Strategy decision:** `docs/research/strategy-analysis-critique.md`
+
+**Standards**
+- Coding: `docs/rules/coding-standards.md` (note the OCP/DIP exception above)
+- Logging: `docs/rules/logging-standards.md`
+
+**Game reference**
 - **Reference engine source (ground truth, installed):**
   `kaggle_environments/envs/kaggriculture/kaggriculture.py` — 1,063 lines. Locate with
   `python -c "import kaggle_environments,os;print(os.path.dirname(kaggle_environments.__file__))"`
 - Full game mechanics: `docs/game/kaggriculture-how-to-play.md`
 - Submission workflow: `docs/game/kaggriculture-getting-started.md`
 - Competition mechanics + FAQ: `docs/game/kaggriculture-competition-mechanics-faq.md`
-- Strategy decision: `docs/research/strategy-analysis-critique.md`
+- Competition page: https://www.kaggle.com/competitions/kaggriculture
