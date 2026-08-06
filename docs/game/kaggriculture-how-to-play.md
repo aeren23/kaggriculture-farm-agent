@@ -28,6 +28,21 @@
 | Sheep/Wool | Ongoing | 500 | 200 | 6 days | NA | every three days | 6 | 1 + 1 (build pasture) | 0.67 |
 | Fertilizer | NA | 100 | X | X | X | X | 1 | — | — |
 
+> **"Max Yield" means three different things depending on the row** — read it in
+> context, not as one consistent rule:
+> - **One-time crops (wheat, carrot, melon):** cap on the `yield_units` accumulated on
+>   a single plant via watering bonuses (see Harvest Yields below). Not time-limited.
+> - **Ongoing crops (tomato, strawberry):** a **lifetime cap on the number of
+>   scheduled productions** the plant will ever fire, not a per-day or per-cycle rate.
+>   Once that many productions have occurred, the plant stops producing and starts
+>   decaying (see Harvest Yields → Ongoing crops, and Decay). It does **not** keep
+>   producing "4 per day" or "2 every other day" indefinitely — the "Max yield / tile /
+>   day" column is a nominal early-game rate only, not a sustained one.
+> - **Animals (goose, cow, sheep):** this is `max_held` — a cap on how much unharvested
+>   product (`yield_units`) can stack up on the animal before you must harvest it. It is
+>   **not** a lifetime cap: a fed animal keeps producing indefinitely for the rest of the
+>   season. Don't read animal rows the same way as the ongoing-crop rows above.
+
 **Care rules:**
 - All plants must be watered every day. Two successive unwatered days → turns into a weed.
 - All animals must be fed every day using wheat. Two successive unfed days → animal escapes (unrecoverable).
@@ -48,7 +63,7 @@
 - `DROP` — orthogonally adjacent to the shed, dump the active unit's entire inventory into the shed. Overflow past `shedCapacity` is discarded. No-op if not shed-adjacent.
 
 ### Plants
-- `PLANT` — plant a seed purchased from the market. Seeds are automatically available to all Farmers/Farm Hands. If you try to plant more than you have seeds for in a given turn, **none** are planted (e.g. 1 melon seed but two units both issue `PLANT MELON` → neither succeeds).
+- `PLANT` — plant a seed purchased from the market. Seeds are automatically available to all Farmers/Farm Hands. If you try to plant more than you have seeds for in a given turn, **none** are planted (e.g. 1 melon seed but two units both issue `PLANT MELON` → neither succeeds). `PLANT` silently no-ops (turn wasted, no error) if the target tile isn't empty — this includes a tile holding a `WEED`, an existing plant, or a coop/pasture. A weed-occupied tile must be cleared with `DIG` before it can be replanted; checking `tile is None` is not sufficient to confirm a tile is plantable if a weed may have spawned there.
 - `WATER` — water a plant. Only needs to be done once per day; subsequent waterings same day are a no-op.
 - `HARVEST` — gather produce. If the plant has no subsequent yields, it's removed from the map after harvest. Each harvest yields at least 1 unit, with potential bonus depending on watering/fertilizer (see Harvest Yields). Harvested items go to inventory.
 - `FERTILIZE` — fertilize a plant to increase potential yield. Doubles the per-day yield bonus for the next 3 days; bonus only applies on days the plant is also watered (basic needs first).
@@ -64,9 +79,16 @@
 
 ### Animal Care
 `CARE` banks a yield bonus paid out on the animal's **next scheduled production**:
-- At end of day: if animal was both fed **and** cared for that day → `pending_care_bonus += 2`. Unfed days do not bank a bonus (basic needs first).
-- On a scheduled production day: if animal is fed, the entire banked bonus is added to that production's yield (in addition to the base 1), and the bank resets to 0.
-- If animal is unfed on the production day: no yield produced that day, and bank is also reset.
+- At end of day: if animal was both fed **and** cared for that day → `pending_care_bonus += 1`. Unfed days do not bank a bonus (basic needs first).
+- On a scheduled production day, the **base 1 unit is always produced**, whether or not
+  the animal was fed that day — being fed only controls the bonus, not the base yield.
+  If the animal was fed, the entire banked bonus is added on top of that base 1, and the
+  bank resets to 0. If the animal was unfed, only the base 1 unit is produced, no bonus
+  is added, and the bank still resets to 0.
+- The one case with no production at all is when the unfed day is the animal's
+  **second consecutive** unfed day: the animal escapes before production logic runs (see
+  Care rules above), and the tile is no longer an animal. A single (first) unfed day on
+  a production day still yields the base 1 unit; only two in a row kills it.
 - `pending_care_bonus` is indirectly capped by the per-animal `max_held` cap on `yield_units`.
 
 ### Terrain
@@ -111,6 +133,14 @@ Each turn, up to `maxMarketOrdersPerTurn` (default 10) market actions can be sub
 **Ongoing crops (tomato, strawberry):**
 - Scheduled production at fixed intervals. Base yield = 1 per scheduled production.
 - If fertilized **and** watered that day → yield doubled to 2.
+- **The plant only fires `max_yield` scheduled productions in its entire lifetime, then
+  stops — this is a lifetime cap, not a sustained per-day/per-cycle rate.** Concretely,
+  with `max_yield = 4` for both crops: tomato (`first_yield_day = 8`, produces every day)
+  fires on days `planted_day + 8, +9, +10, +11` and then never again — 4 units total,
+  not 4/day indefinitely. Strawberry (`first_yield_day = 10`, produces every other day)
+  fires on days `planted_day + 10, +12, +14, +16` — 4 units total across the plant's
+  life, not 2/day indefinitely. Once the 4th scheduled production fires, decay begins
+  the following day (see Decay below) — the plant does not sit idle waiting to be dug up.
 
 **Decay:**
 - Once a plant hits max lifespan, total available yield reduces by 1 every other turn until it hits 0, then becomes a weed.
@@ -179,6 +209,13 @@ Each turn, up to `maxMarketOrdersPerTurn` (default 10) market actions can be sub
 - Players can queue any number of sell/buy orders (any quantity) in the market action list.
 - Orders processed **concurrently across players, one unit at a time**. E.g., if both players issue `SELL CARROT 10`: take current carrot price → both players get that price for their first carrot → add 2 carrots to market (1 from each) → price may shift → repeat until both complete.
 - If sell price has been driven to the **$1 floor**, the unit is still purchased but **not added** to market inventory (keeps floor responsive to subsequent buys).
+- **No overnight latency is required to sell something you harvested today.** Per Turn
+  Processing Order below, all farmer/hand actions (including `HARVEST`, `PICKUP`,
+  `DROP`, and `PLACE`) resolve before that same turn's market queue is processed. So a
+  unit can `HARVEST` (goes to inventory), walk to the shed and `DROP`/`PLACE` it into the
+  shed, and a `SELL` order queued in the **same turn** will see it in the shed and
+  succeed — you do not need to wait for the automatic end-of-day inventory→shed
+  transfer before selling.
 
 ### Buying from the Market
 - Only `WHEAT` and `FERTILIZER` can be bought back via `BUY_PRODUCT`.
@@ -364,3 +401,42 @@ env.render(mode="ipython", width=800, height=800)
 | `townShopSellInterval` | 4 | Turns between consumption ticks by every unlocked town shop |
 | `townCenterSellInterval` | 12 | Turns between consumption ticks by the town center |
 | `seed` | null | Optional input seed for deterministic episode generation; cleared from config after read so it stays out of agent observations |
+
+---
+
+## Changelog
+
+All corrections below were verified directly against the installed reference engine,
+`kaggle_environments/envs/kaggriculture/kaggriculture.py`, not inferred from other docs.
+
+- **2026-08-06** — Fixed `CARE` bonus increment: doc said `pending_care_bonus += 2`;
+  engine does `+= 1`. Source: `_daily_refresh_animals`, the line
+  `tile["pending_care_bonus"] = tile.get("pending_care_bonus", 0) + 1`.
+- **2026-08-06** — Fixed unfed-on-production-day behavior: doc said no yield is
+  produced if the animal is unfed on a scheduled production day. The engine always
+  adds the base 1 unit on a production day regardless of `fed_today`; only the banked
+  care bonus is forfeited when unfed. (No yield at all only happens when the animal
+  escapes on its *second* consecutive unfed day, before production logic runs.)
+  Source: `_daily_refresh_animals`, `base = 1` is unconditional, while
+  `bonus = tile.pop("pending_care_bonus", 0) if tile["fed_today"] else 0` is the only
+  fed-gated term.
+- **2026-08-06** — Clarified that `max_yield` for **ongoing crops** (tomato,
+  strawberry) is a **lifetime cap on the number of scheduled productions**, not a
+  sustained per-day/per-cycle rate as the Object Types table's "Max yield / tile / day"
+  column could be misread to imply. Added a table-wide note explaining "Max Yield" means
+  three different things across one-time crops, ongoing crops, and animals — the
+  animal-row values (4/6/6) are `max_held` (concurrent-holding caps), not lifetime
+  production limits; animals produce indefinitely while fed. Source:
+  `_daily_refresh_plants`, `if production_count > cd["max_yield"]: continue` (crops
+  only); `ANIMALS` dict has no equivalent counter, and its `max_held` values match the
+  table's animal-row "Max Yield" entries exactly.
+- **2026-08-06** — Added a note that same-turn `HARVEST` → `DROP`/`PLACE` → `SELL` is
+  valid and does not require waiting for the automatic end-of-day inventory→shed
+  transfer, since unit actions resolve before market actions within a single turn.
+  Source: `interpreter()`, `_apply_unit_action(...)` for all farmer/hand actions runs
+  before `_process_market(state, env)` is called, both within the same turn.
+- **2026-08-06** — Added a gotcha to the `PLANT` action: it silently no-ops on any
+  non-empty tile, including one occupied by a `WEED`, so `tile is None` must be checked
+  before planting (a weed tile must be `DIG`'d first). Source: `_apply_unit_action`,
+  `PLANT` branch: `if tile is not None: return`, and a weed tile is represented as
+  `{"kind": "WEED"}`, which is not `None`.
