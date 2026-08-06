@@ -1,0 +1,12 @@
+[project]
+name = "kaggriculture-farm-agent"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "kaggle>=2.2.4",
+    "kaggle-environments>=1.32.5",
+    "pytest>=9.1.1",
+]

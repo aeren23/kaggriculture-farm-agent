@@ -23,9 +23,9 @@
 
 | Phase | Name | Status |
 |---|---|---|
-| 0 | Foundation | **Not started** |
-| 1 | Observability infrastructure | Not started |
-| 2 | Core state and defensive action layer | Not started |
+| 0 | Foundation | **Done** |
+| 1 | Observability infrastructure | **Done** |
+| 2 | Core state and defensive action layer | **Not started — up next** |
 | 3 | Routing and execution (Layer B) | Not started |
 | 4 | Portfolio layer (Layer A) and v1 completion | Not started |
 | 5 | First live submission + hardware canary | Not started |
@@ -33,7 +33,8 @@
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0, not yet started.**
+**Current phase: Phase 0 and Phase 1 complete, on branch `phase-0-1-foundation-observability`,
+awaiting developer review before Phase 2 begins.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -80,7 +81,7 @@ being amended.
 
 ---
 
-## - [ ] Phase 0 — Foundation
+## - [x] Phase 0 — Foundation
 
 **Goal:** a working, reproducible, version-controlled skeleton where every import
 resolves and `env.run()` executes end-to-end against a do-nothing agent.
@@ -95,6 +96,20 @@ resolves and `env.run()` executes end-to-end against a do-nothing agent.
     currently installed**), `pytest`.
 - `.gitignore` — `replays/`, `.venv/`, `__pycache__/`, `*.pyc`, `.pytest_cache/`,
   `submission.tar.gz`, `~/.kaggle` artifacts if any land in-tree.
+
+> **Dependency footprint, surfaced while running this phase:** `kaggle-environments`
+> unconditionally depends on `pygame`, `jax`, `gymnasium`, `transformers`, `litellm`, and
+> more (~135 packages, ~950 MB `.venv`) — it bundles environments for dozens of Kaggle
+> simulation competitions beyond kaggriculture, and PyPI offers no narrower extra.
+> Confirmed via `uv tree --invert --package pygame`, which shows it as a direct,
+> unconditional dependency of `kaggle-environments` itself, not something added here.
+> **Decision (developer-confirmed): accept it.** It is dev-only — never on `main.py`'s
+> import path, never bundled into the submission — and `kaggle-environments` is the real
+> reference engine the project's local-testing fidelity claims rest on
+> (`docs/spec.md` §7). The alternative (vendoring just `kaggriculture.py` and dropping the
+> dependency) was considered and rejected: it would lose `env.run()`/`env.render()`/the
+> replay tooling this whole phase is built on, and risks drifting from upstream engine
+> updates — a larger deviation than the dependency size itself.
 - `agent/` package skeleton: empty-but-importable modules exactly matching
   `agent-design.md` §2.6 — `__init__.py`, `constants.py`, `state.py`, `market.py`,
   `portfolio.py`, `routing.py`, `actions.py`, `planner.py`, `telemetry.py`.
@@ -112,19 +127,40 @@ resolves and `env.run()` executes end-to-end against a do-nothing agent.
 
 ### Done means
 
-- [ ] `uv sync` creates `.venv` from `pyproject.toml` with pinned versions, from a clean
-      checkout, with no manual steps.
-- [ ] `uv run python -c "import agent"` succeeds, and every module in §2.6 imports.
-- [ ] `uv run python tests/test_local.py` completes a full 720-turn episode against
+- [x] `uv sync` creates `.venv` from `pyproject.toml` with pinned versions, from a clean
+      checkout, with no manual steps. Verified by deleting `.venv` and re-running `uv sync`
+      from `uv.lock` alone.
+- [x] `uv run python -c "import agent"` succeeds, and every module in §2.6 imports.
+- [x] `uv run python tests/test_local.py` completes a full 720-turn episode against
       `pass` with no exceptions and both players finishing at $3,000.
-- [ ] `main.py` uses the bundle-safe import prelude
-      (`sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`) so the same file
-      works locally and from `/kaggle_simulations/agent/`.
-- [ ] `.gitignore` exists and `git status` is clean after a test run (no `replays/` or
+- [x] `main.py` resolves its own bundle-relative directory and inserts it onto `sys.path`
+      before importing `agent` — **corrected from the prelude originally specified here**,
+      see the note below.
+- [x] `.gitignore` exists and `git status` is clean after a test run (no `replays/` or
       `__pycache__` noise).
-- [ ] Committed on a branch, not directly on `master`, per the branch convention chosen
-      in this phase.
-- [ ] `docs/` structure verified against CLAUDE.md; any drift fixed or flagged.
+- [x] Committed on a branch, not directly on `master`: `phase-0-1-foundation-observability`.
+      **Branch convention chosen:** one branch per phase (or per bundle of phases done in
+      one sitting), named `phase-N[-M]-<slug>`, merged to `master` only after developer
+      review — never committed to `master` directly.
+- [x] `docs/` structure verified against CLAUDE.md; `pyproject.toml`, `uv.lock`, and
+      `.gitignore` added to the root listing (CLAUDE.md's diagram predates this phase and
+      is updated alongside this file).
+
+> **Correction, found while implementing this phase:** the prelude this file originally
+> specified —
+> `sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))` as the *first*
+> statement — **crashes** under `kaggle_environments`' own local loader. Local
+> `env.run(["main.py", ...])` loads the file via `exec(compile(source, path, "exec"), {})`
+> with an **empty globals dict**, which never defines `__file__`; referencing the bare
+> name raises `NameError` before `agent` is even reachable. That same loader already
+> appends the file's own directory to `sys.path` itself before executing it (then pops it
+> after), so the insert was redundant for local runs and actively broke them. The fix:
+> read `globals().get("__file__")` instead of the bare name, and only insert when it is
+> present. This degrades gracefully in both directions — locally, the loader's own path
+> setup covers the import; in the live Kaggle sandbox (whose loading mechanism is
+> unverified — see `agent-design.md` §6.1), the insert runs if `__file__` is defined, or
+> the same degrade-gracefully argument applies if it mirrors this same loader. See
+> `main.py`'s module docstring for the full reasoning.
 
 ### Resolves
 
@@ -135,11 +171,13 @@ Corrections above) rather than resolving it.
 
 Confirm `uv sync` reproduces the environment from scratch and that `main.py`'s import
 prelude is bundle-safe — getting this wrong surfaces as a submission-time `ImportError`
-in Phase 5, which is the most expensive place to find it.
+in Phase 5, which is the most expensive place to find it. **Note the prelude shipped is
+not the one originally written here** — see the correction above; worth a deliberate
+look since it was found by an actual crash, not by inspection.
 
 ---
 
-## - [ ] Phase 1 — Observability Infrastructure
+## - [x] Phase 1 — Observability Infrastructure
 
 **Goal:** every later phase produces usable telemetry from its very first test run.
 Nothing here depends on decision logic, so all of it is testable against `pass` and
@@ -191,18 +229,31 @@ Nothing here depends on decision logic, so all of it is testable against `pass` 
 
 ### Done means
 
-- [ ] `agent/telemetry.py` exists with a documented public API and no dependency on any
-      other `agent/` module except `constants.py`.
-- [ ] `replays/run_log.jsonl` schema is written down (in `docs/architecture/observability.md`
-      or as a module docstring) and one row is emitted per episode.
-- [ ] Running the harness against `random` produces a **non-zero** `silent_no_ops` count
+- [x] `agent/telemetry.py` exists with a documented public API and no dependency on any
+      other `agent/` module except `constants.py`. (In practice it currently imports
+      neither — `shedCapacity` is read from `env.configuration` at runtime instead of a
+      constant, which needs nothing from `constants.py` until Phase 2 populates it.)
+- [x] `replays/run_log.jsonl` schema is written down (as the `agent/telemetry.py` module
+      docstring) and one row is emitted per episode.
+- [x] Running the harness against `random` produces a **non-zero** `silent_no_ops` count
       via the postcondition path — `random` issues illegal actions constantly, so a zero
       count here proves the detector is broken, not that `random` is well-behaved.
-- [ ] Running against `pass` produces zero no-ops, zero losses, and 720 idle turns.
-- [ ] Per-turn wall-clock p50/p95/max are captured and printed.
-- [ ] The board inspector renders a mid-episode `random` board and visibly shows weeds,
+      Measured: 316 postcondition failures in one 719-turn episode.
+- [x] Running against `pass` produces zero no-ops, zero losses, and **719** idle turns —
+      corrected from 720, see the note below.
+- [x] Per-turn wall-clock p50/p95/max are captured and printed.
+- [x] The board inspector renders a mid-episode `random` board and visibly shows weeds,
       plants and empty tiles distinctly.
-- [ ] `replays/` is gitignored and no replay artifacts are committed.
+- [x] `replays/` is gitignored and no replay artifacts are committed.
+
+> **Correction, found while implementing this phase:** this done-item originally said
+> "720 idle turns." Measured behavior is **719**. `kaggle_environments`' `Environment.run`
+> loop (`core.py`) stops querying agents the instant the state it just produced reaches
+> `episodeSteps - 1`; it never asks for one more action from that terminal state. So across
+> a 720-step episode the agent is asked to act at `obs.step` 0 through 718 — 719 real
+> decisions, not 720. Verified by direct inspection of `env.steps`' length and each
+> entry's attached `action`, not assumed. `tests/test_local.py`'s assertion was written to
+> match the measured value, not the other way around.
 
 ### Resolves
 

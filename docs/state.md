@@ -3,20 +3,16 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-06
+**Last updated:** 2026-08-07
 
 ## Current Phase
 
-### **Phase 0 — Foundation. Not yet started.**
+### **Phase 0 (Foundation) and Phase 1 (Observability) complete — awaiting review before Phase 2.**
 
-Planning is complete. `docs/project_plan.md` is now the running source of truth for
-which phase the project is in and is updated **in place** as boxes are checked; this
-file summarizes status, that file tracks progress.
-
-Architecture design is complete: `docs/architecture/agent-design.md` fixes the portfolio,
-the three-layer module design, and the v1/v2/v3 escalation path in enough detail to code
-against. `docs/project_plan.md` schedules it as nine review-gated phases. **The next
-action is Phase 0** — `uv` environment, `.gitignore`, and the `agent/` package skeleton.
+Both phases were implemented on branch `phase-0-1-foundation-observability` (not merged
+to `master` yet — that is the developer's call at the review checkpoint, per
+`docs/project_plan.md`'s stated workflow). `docs/project_plan.md` is the running source
+of truth for phase progress, updated in place; this file summarizes status.
 
 **Time remaining to deadline: ~7 weeks** (deadline September 23, 2026).
 
@@ -78,45 +74,75 @@ action is Phase 0** — `uv` environment, `.gitignore`, and the `agent/` package
 - `docs/project_log.md` — append-only chronological log.
 - This file.
 
+**Code — Phase 0 and Phase 1 complete**
+- `pyproject.toml` + `uv.lock` — `uv`-managed venv, dev-only deps `kaggle-environments`,
+  `kaggle`, `pytest` (runtime deps intentionally empty; the submitted agent is
+  stdlib-only). Reproducibility verified by deleting `.venv` and re-running `uv sync`.
+- `agent/` package skeleton — all eight modules from `agent-design.md` §2.6 exist and
+  import cleanly. `constants.py`, `state.py`, `market.py`, `portfolio.py`, `routing.py`,
+  `actions.py`, `planner.py` are docstring-only stubs describing their future
+  responsibility and target phase; `telemetry.py` has real content (below).
+- `main.py` — stub entry point, returns `PASS` every turn. Its bundle-relative import
+  prelude reads `globals().get("__file__")` rather than the bare name, because the
+  originally-specified prelude crashes under `kaggle_environments`' local loader (empty
+  `exec()` globals never define `__file__`) — see `agent-design.md` §6.1 and the
+  correction recorded in `project_plan.md` Phase 0.
+- `agent/telemetry.py` — episode metrics collector, `replays/run_log.jsonl` schema, a
+  two-source no-op counter (guard-trip counter API, ready for Phase 2; plus a working
+  postcondition detector that needs no cooperation from later phases), and a plain-text
+  board inspector. Validated: `random` vs `random` produces 316 postcondition-detected
+  no-ops in one episode (proves the detector catches real illegal actions); `main.py` vs
+  `pass` produces zero no-ops and 719 idle turns (not 720 — see below).
+- `tests/test_local.py` — smoke test plus the Phase 1 validation harness; `uv run python
+  tests/test_local.py` passes end to end.
+- `.gitignore` — added; `git status` is clean after a test run.
+- Removed a stray `bash.exe.stackdump` that had been accidentally committed in an earlier
+  session (a crash artifact, not project content).
+- All work is on branch `phase-0-1-foundation-observability`, not yet merged to `master`.
+
+**Two things found wrong while implementing, both corrected in place:**
+1. `agent-design.md` §6.7 and this file previously claimed the project had no git
+   repository. It does (branch `master`, GitHub remote) — corrected before Phase 0 work
+   started; see `project_plan.md`'s "Corrections to Source Documents Applied Here".
+2. `project_plan.md` Phase 1's done-item said `pass` produces "720 idle turns." Measured
+   behavior is **719**: `kaggle_environments`' run loop never queries the agent for one
+   final action once the state it just produced reaches `episodeSteps - 1`. Corrected in
+   `project_plan.md` and in the test assertion, with the engine-level reasoning recorded
+   in both places.
+
 ## What's In Progress / Unfinished
 
-- **No code exists yet.** `main.py`, `agent/` (`constants.py`, `state.py`, `market.py`,
-  `portfolio.py`, `routing.py`, `actions.py`, `planner.py`, `telemetry.py`),
-  `tests/test_local.py`, and `pyproject.toml` are all target layout per
-  `agent-design.md` §2.6 — none have been created. Phase 0 of `docs/project_plan.md`
-  creates the skeleton.
-- **No `.gitignore`.** The repo itself exists (branch `master`, three commits, GitHub
-  remote) — an earlier claim that the project had no version control was wrong and has
-  been corrected in `agent-design.md` §6.7. What is missing is `.gitignore` coverage for
-  `replays/`, `.venv/` and `__pycache__/`, handled in Phase 0.
-- **`docs/architecture/observability.md` not written.** `CLAUDE.md`'s Observability
-  section is the current authority until it is; `agent-design.md` §5.4 lists the health
-  metrics it needs to cover.
-- **Zero submissions made.** The Kaggle CLI has not been set up or authenticated, and
-  the competition rules have not been accepted via "Join Competition".
+- **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s module
+  docstring now documents the `run_log.jsonl` schema in the meantime;
+  `agent-design.md` §5.4 lists the health metrics the eventual doc needs to cover.
+- **Zero submissions made.** The `kaggle` CLI is now installed (dev dependency, Phase 0)
+  but not authenticated, and the competition rules have not been accepted via
+  "Join Competition." Both are Phase 5 scope.
+- **Phases 2–8 not started.** `agent/constants.py`, `state.py`, `market.py`, `actions.py`,
+  `routing.py`, `portfolio.py`, `planner.py` are all still docstring-only stubs.
 
 ## Next Steps
 
-**See `docs/project_plan.md` for the full phased sequence.** In short:
+**See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Phase 0 — Foundation.** `uv` venv + `pyproject.toml`, `.gitignore`, `agent/` package
-   skeleton, `main.py` stub returning `PASS`, `tests/test_local.py` running a full episode.
-2. **Phase 1 — Observability.** `agent/telemetry.py`, the `run_log.jsonl` schema, the
-   two-source no-op detector, per-turn wall-clock, board inspector — all built and
-   validated against `pass`/`random` before any decision logic exists.
-3. **Phase 2 — State and guards.** `constants.py`, `state.py` (including the engine-format
-   round-trip that v2 depends on), `market.py`, `actions.py`.
-4. **Phases 3–4 — v1.** Routing (Layer B) then portfolio (Layer A), ending at the
+1. **Developer review of Phase 0/1** on branch `phase-0-1-foundation-observability` —
+   merge to `master` when satisfied; that merge is a developer action, not something
+   done automatically at phase completion.
+2. **Phase 2 — State and guards.** `constants.py` (transcribe `agent-design.md` §1.2),
+   `state.py` (including the engine-format round-trip that Phase 6 depends on),
+   `market.py`, `actions.py` (the defensive guard table, wired into
+   `telemetry.py`'s `record_guard_trip`).
+3. **Phases 3–4 — v1.** Routing (Layer B) then portfolio (Layer A), ending at the
    ≥ $25,000 gate.
-5. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
+4. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
-6. **Phases 6–8 — v2 planner, second submission, conditional v3.**
+5. **Phases 6–8 — v2 planner, second submission, conditional v3.**
 
 ## Blockers / Open Questions
 
-- **Kaggle CLI not installed and competition rules not accepted.** Both block Phase 5
-  entirely, and "Join Competition" is a manual browser step. Do them early rather than
-  discovering them on submission day.
+- **Kaggle CLI installed but not authenticated; competition rules not accepted.** Both
+  block Phase 5 entirely, and "Join Competition" is a manual browser step. Do them early
+  rather than discovering them on submission day.
 - **Unverified assumption: the 8x hardware derate.** All search-feasibility numbers come
   from this 12-core dev machine, extrapolated to Kaggle's 1.6 vCPU by assuming an 8x
   slowdown. This has not been measured on real Kaggle hardware. It gates the v2 rollout

@@ -1,0 +1,17 @@
+# Environment
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated at runtime / by local testing (docs/project_plan.md Phase 1)
+replays/
+
+# Submission bundle (docs/project_plan.md Phase 5)
+submission.tar.gz
+
+# Kaggle credentials, if ever staged in-tree instead of ~/.kaggle
+.kaggle/
+
+# Stray crash artifacts from interactive shells
+*.stackdump
