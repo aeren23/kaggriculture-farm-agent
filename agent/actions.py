@@ -108,10 +108,18 @@ def guarded_plant(
 
 
 def guarded_water(metrics: EpisodeMetrics, unit_position: list[int], tile_position: list[int], tile: Any) -> list[str]:
-    """`WATER`."""
+    """`WATER`.
+
+    Rejects an already-watered plant: the engine's `WATER` branch returns
+    silently on `if tile["watered_today"]`, so re-watering burns the turn.
+    Watering is the highest-frequency action in the game, which makes this
+    the costliest idempotence gate to miss.
+    """
     if not unit_is_at(unit_position, tile_position):
         return _reject(metrics, "WATER")
     if not is_plant_tile(tile):
+        return _reject(metrics, "WATER")
+    if tile.get("watered_today"):
         return _reject(metrics, "WATER")
     return ["WATER"]
 
@@ -159,10 +167,17 @@ def guarded_feed(
     inventory: dict[str, int],
 ) -> list[str]:
     """`FEED`. Reads the acting unit's own inventory -- shed wheat does not count,
-    `PICKUP` first (`agent-design.md` section 2.2)."""
+    `PICKUP` first (`agent-design.md` section 2.2).
+
+    Rejects an already-fed animal: the engine returns silently on
+    `if tile["fed_today"]`, *before* it would consume the wheat, so a
+    redundant `FEED` burns the turn.
+    """
     if not unit_is_at(unit_position, tile_position):
         return _reject(metrics, "FEED")
     if not is_occupied_animal_structure(tile):
+        return _reject(metrics, "FEED")
+    if tile.get("fed_today"):
         return _reject(metrics, "FEED")
     if not has_inventory_item(inventory, "WHEAT", 1):
         return _reject(metrics, "FEED")
@@ -210,11 +225,21 @@ def guarded_buy_shed_item(
     n: int,
     shed: dict[str, int],
     shed_capacity: int,
+    money: float,
+    unit_price: float,
 ) -> list[str]:
-    """`BUY_PRODUCT`/`BUY_ANIMAL` market order. Both fail outright when the shed
-    is already at `shedCapacity` -- this is the exact risk
-    `agent-design.md` section 2.2 names."""
+    """`BUY_PRODUCT`/`BUY_ANIMAL` market order.
+
+    Two engine preconditions, both in `_commit_unit`: the shed must have room
+    (both ops fail outright at `shedCapacity`), and `money >= price` for the
+    unit being bought. `unit_price` is the price of a *single* unit -- the
+    engine commits one unit at a time and stops the order when funds run out,
+    so this checks affordability of at least the first unit rather than the
+    whole `n`.
+    """
     if not shed_has_room(shed, shed_capacity):
+        return _reject(metrics, op)
+    if money < unit_price:
         return _reject(metrics, op)
     return [op, item, str(n)]
 

@@ -62,7 +62,7 @@ def test_plant_rejects_unit_not_on_tile():
 
 def test_water_succeeds_on_plant_tile():
     m = _metrics()
-    result = actions.guarded_water(m, HERE, HERE, {"kind": "PLANT", "crop": "WHEAT"})
+    result = actions.guarded_water(m, HERE, HERE, {"kind": "PLANT", "crop": "WHEAT", "watered_today": False})
     assert result == ["WATER"]
     assert m.guard_trips == 0
 
@@ -76,7 +76,18 @@ def test_water_rejects_non_plant_tile():
 
 def test_water_rejects_unit_not_on_tile():
     m = _metrics()
-    result = actions.guarded_water(m, ELSEWHERE, HERE, {"kind": "PLANT", "crop": "WHEAT"})
+    result = actions.guarded_water(m, ELSEWHERE, HERE, {"kind": "PLANT", "crop": "WHEAT", "watered_today": False})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_water_rejects_already_watered_plant():
+    """Merge-gate review finding: the engine's WATER branch returns silently on
+    `if tile["watered_today"]`, so re-watering burns the turn. Watering is the
+    highest-frequency action in the game, making this the costliest
+    idempotence gate to miss."""
+    m = _metrics()
+    result = actions.guarded_water(m, HERE, HERE, {"kind": "PLANT", "crop": "WHEAT", "watered_today": True})
     assert result == ["PASS"]
     assert m.guard_trips == 1
 
@@ -174,7 +185,8 @@ def test_fertilize_rejects_non_plant_tile():
 
 def test_feed_succeeds_with_wheat_in_own_inventory():
     m = _metrics()
-    result = actions.guarded_feed(m, HERE, HERE, {"kind": "COOP", "animal": "GOOSE"}, {"WHEAT": 1})
+    tile = {"kind": "COOP", "animal": "GOOSE", "fed_today": False}
+    result = actions.guarded_feed(m, HERE, HERE, tile, {"WHEAT": 1})
     assert result == ["FEED"]
     assert m.guard_trips == 0
 
@@ -183,7 +195,8 @@ def test_feed_rejects_wheat_in_shed_not_inventory():
     """agent-design.md section 2.2: FEED reads the acting unit's inventory only --
     shed wheat does not count, PICKUP first."""
     m = _metrics()
-    result = actions.guarded_feed(m, HERE, HERE, {"kind": "COOP", "animal": "GOOSE"}, {})
+    tile = {"kind": "COOP", "animal": "GOOSE", "fed_today": False}
+    result = actions.guarded_feed(m, HERE, HERE, tile, {})
     assert result == ["PASS"]
     assert m.guard_trips == 1
 
@@ -191,6 +204,17 @@ def test_feed_rejects_wheat_in_shed_not_inventory():
 def test_feed_rejects_unoccupied_structure():
     m = _metrics()
     result = actions.guarded_feed(m, HERE, HERE, {"kind": "COOP", "animal": None}, {"WHEAT": 1})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_feed_rejects_already_fed_animal():
+    """Merge-gate review finding: the engine returns silently on
+    `if tile["fed_today"]`, *before* it would consume the wheat -- so a
+    redundant FEED burns the turn."""
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": "GOOSE", "fed_today": True}
+    result = actions.guarded_feed(m, HERE, HERE, tile, {"WHEAT": 1})
     assert result == ["PASS"]
     assert m.guard_trips == 1
 
@@ -244,9 +268,11 @@ def test_build_pasture_rejects_non_empty_tile():
 
 # --- BUY_PRODUCT / BUY_ANIMAL -----------------------------------------------------------------
 
-def test_buy_shed_item_succeeds_with_room():
+def test_buy_shed_item_succeeds_with_room_and_funds():
     m = _metrics()
-    result = actions.guarded_buy_shed_item(m, "BUY_PRODUCT", "WHEAT", 5, {"WHEAT": 10}, shed_capacity=100)
+    result = actions.guarded_buy_shed_item(
+        m, "BUY_PRODUCT", "WHEAT", 5, {"WHEAT": 10}, shed_capacity=100, money=3000, unit_price=25
+    )
     assert result == ["BUY_PRODUCT", "WHEAT", "5"]
     assert m.guard_trips == 0
 
@@ -255,7 +281,20 @@ def test_buy_shed_item_rejects_full_shed():
     """Both BUY_PRODUCT and BUY_ANIMAL fail outright at shedCapacity, silently --
     the exact risk agent-design.md section 2.2 names."""
     m = _metrics()
-    result = actions.guarded_buy_shed_item(m, "BUY_ANIMAL", "GOOSE", 1, {"WHEAT": 100}, shed_capacity=100)
+    result = actions.guarded_buy_shed_item(
+        m, "BUY_ANIMAL", "GOOSE", 1, {"WHEAT": 100}, shed_capacity=100, money=3000, unit_price=300
+    )
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_buy_shed_item_rejects_insufficient_funds():
+    """Merge-gate review finding: `_commit_unit` checks `farm["money"] < price`
+    before the shed check. Shed room alone doesn't make an order fillable."""
+    m = _metrics()
+    result = actions.guarded_buy_shed_item(
+        m, "BUY_ANIMAL", "GOOSE", 1, {"WHEAT": 5}, shed_capacity=100, money=10, unit_price=300
+    )
     assert result == ["PASS"]
     assert m.guard_trips == 1
 

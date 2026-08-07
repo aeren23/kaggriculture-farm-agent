@@ -336,13 +336,28 @@ Concretely, before emitting:
 | Action | Must verify |
 |---|---|
 | `PLANT` | `tile is None` (a `WEED` is `{"kind":"WEED"}`, **not** `None`) · seed present in `private["seeds"]` · unit standing on tile · no other unit issuing `PLANT` for the same seed this turn |
-| `WATER` / `FERTILIZE` | unit standing on tile · tile is the expected `kind` |
+| `WATER` | unit standing on tile · tile is a `PLANT` · **`watered_today == False`** — re-watering an already-watered plant is a silent no-op that burns the turn |
+| `FERTILIZE` | unit standing on tile · tile is a `PLANT` · `FERTILIZER` in **this unit's** inventory (not the shed). **No idempotence gate** — unlike `WATER`/`FEED`/`CARE`, re-fertilizing is *not* a no-op: it extends `fertilized_until_day` via `max(current, day + 2)`. Do not add an "already fertilized" check. |
 | `HARVEST` | unit standing on tile · tile is `PLANT` or an occupied animal structure · `yield_units > 0` · **for a one-time crop (wheat/carrot/melon), the plant is also mature: `day - planted_day >= first_yield_day`.** `_new_plant` sets `yield_units = 1` on the planting day itself, so `yield_units > 0` alone approves a guaranteed silent no-op for the entire immature window — 10 days for melon. Ongoing crops and animals have no equivalent gate; they start at `yield_units = 0` and only accumulate once actually harvestable. |
-| `FEED` | wheat in **this unit's** inventory · tile is an occupied animal structure |
+| `FEED` | wheat in **this unit's** inventory · tile is an occupied animal structure · **`fed_today == False`** — re-feeding is a silent no-op *and* wastes the wheat check |
+| `CARE` | tile is an occupied animal structure · **`cared_today == False`** |
+| `COLLECT_FERTILIZER` | tile is an occupied animal structure · **`fertilizer_available == True`** |
 | `PLACE` (animal) | unit on a matching **unoccupied** structure · animal in unit inventory |
+| `PLACE` (shed drop) / `DROP` | unit is **shed-adjacent** (one of the four centre shed-access tiles) · item present in unit inventory · shed has room |
+| `PICKUP` | unit is **shed-adjacent** · `shed[item] > 0`. Seeds are **not** pickup-able — they live in `private["seeds"]` and `PLANT` consumes them directly |
+| `DIG` | `tile is not None` · tile is **not an occupied animal structure** (`DIG` cannot remove a placed animal, only plants, weeds, and empty coops/pastures) |
 | `BUILD_COOP` / `BUILD_PASTURE` | `tile is None` |
-| `BUY_PRODUCT` / `BUY_ANIMAL` | `sum(shed.values()) < shedCapacity` — both **fail outright** when full |
-| any market order | queue length < `maxMarketOrdersPerTurn` (10); extras are silently dropped |
+| `BUY_PRODUCT` / `BUY_ANIMAL` | `sum(shed.values()) < shedCapacity` — both **fail outright** when full · **`money >= price`** |
+| `BUY_SEED` | **`money >= price`** — note this one has **no** shed check; seeds bypass the shed entirely |
+| `SELL` | **`shed[item] > 0`** — `SELL` reads the shed only, never unit inventory |
+| any market order | queue length < `maxMarketOrdersPerTurn` (10); extras are silently dropped · every `BUY_*`/`SELL` order needs 3 elements and `n > 0`, or `_parse_order` drops it |
+
+> **Every row above was re-derived directly from `_apply_unit_action` and `_commit_unit`
+> during the Phase 2 merge-gate review, not transcribed from an earlier summary.** The
+> table previously omitted the `HARVEST` maturity gate, the `WATER`/`FEED` idempotence
+> gates, the `BUY_*` money check, and the `CARE`/`COLLECT_FERTILIZER`/`DIG`/`PICKUP`/
+> `DROP`/`SELL`/`BUY_SEED` rows entirely — and `actions.py` faithfully reproduced those
+> omissions. Treat this table as the contract; when in doubt, re-read the engine branch.
 
 Every one of these failure modes is a bare `return` in `_apply_unit_action` — no error,
 no log, turn consumed. Per critique §4.10, **leaking production to silent no-ops is the

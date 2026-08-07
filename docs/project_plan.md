@@ -25,17 +25,17 @@
 |---|---|---|
 | 0 | Foundation | **Done** |
 | 1 | Observability infrastructure | **Done** |
-| 2 | Core state and defensive action layer | **Done** |
-| 3 | Routing and execution (Layer B) | Not started — up next |
+| 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
+| 3 | Routing and execution (Layer B) | **Authorized, not started — up next** |
 | 4 | Portfolio layer (Layer A) and v1 completion | Not started |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0-1 merged to `master`. Phase 2 complete and reviewed
-(verdict: merge; one defect **F1** carried into Phase 3 as a prerequisite).
-Phase 3 is next.**
+**Current phase: Phase 0-2 complete. Phase 2 passed its merge-gate review
+(2026-08-07) — approved for merge, no blocking issues. Phase 3 is authorized to begin,
+carrying G1–G7 (seven actions still needing guards) into its checklist.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -432,9 +432,80 @@ in Phase 6 depends on the mechanism this proves, and it is cheap now and expensi
 
 **Post-review fix-up (2026-08-07): F1 and F4 fixed, F2 rescheduled into Phase 3's own
 done-means, F3 and F5 left as recorded, non-blocking gaps.** 53 tests pass
-(`uv run pytest`); `tests/test_local.py`'s Phase 0/1 harness still passes unchanged. This
-branch has not been merged to `master` yet — one more review pass was requested before
-that happens.
+(`uv run pytest`); `tests/test_local.py`'s Phase 0/1 harness still passes unchanged.
+
+---
+
+### Merge-gate review (2026-08-07, third and final pass) — **APPROVED FOR MERGE**
+
+Three jobs: confirm the F1/F4/F2 fixes landed, pull F2's exhaustive constants
+verification forward from Phase 3, and systematically re-derive **every** guard's
+preconditions from engine source (since F1 proved the design table itself could be
+wrong, not just under-implemented).
+
+**Fix confirmation — all three landed correctly.**
+- **F1 confirmed.** Re-derived `_apply_unit_action`'s `HARVEST` branch from source
+  independently: the maturity gate is `day - tile["planted_day"] < crop_data
+  ["first_yield_day"] → return`, applied to all `PLANT` tiles, and it sits *after* the
+  `yield_units > 0` check — exactly the condition `is_mature_plant` now enforces. The
+  design table was corrected before the code, as required. Signature change propagated;
+  full suite passes. `is_mature_plant` short-circuits `True` for ongoing crops, which is
+  safe: `_daily_refresh_plants` only raises their `yield_units` above 0 once
+  `next_day - planted_day - first_yield_day >= 0`, so an immature ongoing crop with
+  harvestable units is unreachable (the engine's own code comments say the same).
+- **F4 confirmed.** The new test drives a scripted opponent through a 20-unit
+  `BUY_PRODUCT FERTILIZER` then 20 × `SELL FERTILIZER 1`, validating reconstruction
+  against a **non-zero, non-wheat** volume in both directions.
+- **F2 confirmed present** as a Phase 3 checklist item, and the "verified byte-for-byte"
+  overclaim is corrected in both `project_plan.md` and `project_log.md`. **Then closed
+  early** — see below.
+
+**F2 pulled forward and closed: `tests/test_constants.py`, 147 assertions, all passing.**
+Every value in `agent/constants.py` diffed against engine source — `CROPS` and `ANIMALS`
+field-by-field, `MARKET_PARAMS` field-by-field (re-verified independently rather than
+trusting Phase 2), `SHOPS` per-shop, `PRODUCTS` including order, `LAND_PRICES`/
+`LAND_ORDER` including order, the town-center schedule's day-10/day-20 step-ups
+evaluated the way `_town_consume` evaluates them, the fib hire-cost sequence against the
+engine's own `_hire_cost`, and all nine runtime config defaults read from
+`kaggriculture.json`'s schema. No expected values are copy-pasted — every assertion
+imports the engine object, so a transcription error can't be reproduced into the test.
+**Every constant was already correct.** Added
+`test_no_constants_module_value_is_unverified` so a future constant can't be added
+without a covering assertion.
+
+**Systematic guard re-derivation found three more F1-class gaps — all now fixed.** Built
+a harness that, for each guard, constructs the tile/inventory state, asks the guard, then
+asks the real engine, and reports any case where the guard says GO and the engine
+silently no-ops:
+- **`guarded_water` missed `watered_today`.** The engine returns silently on
+  `if tile["watered_today"]`. Watering is the highest-frequency action in the game, so
+  this was the costliest idempotence gate to be missing.
+- **`guarded_feed` missed `fed_today`.** The engine returns silently *before* consuming
+  the wheat, so a redundant `FEED` burns the turn.
+- **`guarded_buy_shed_item` missed the money check.** `_commit_unit` checks
+  `farm["money"] < price` before the shed check; shed room alone doesn't make an order
+  fillable. Signature gained `money` and `unit_price`.
+
+All three follow F1's exact shape — a second, unrelated field gating an action the guard
+didn't inspect. Fixed in the same order F1 was: design table first, then code, then a
+rejecting test fixture each. **Re-running the harness afterwards reports zero remaining
+gaps** across every guard that exists.
+
+**`FERTILIZE` checked and deliberately left alone.** It has no idempotence gate in the
+engine — re-fertilizing is *not* a no-op, it extends `fertilized_until_day` via
+`max(current, day + 2)`. The design table now says so explicitly, so nobody "fixes" it
+into a wrong rejection later. Its inventory-not-shed check was already correct and
+matches `FEED`'s pattern.
+
+**§2.2's guard table was rewritten from source.** It now has 15 rows instead of 7,
+covering every action the priority loop uses. Seven of those actions still have **no**
+guard implementation (`CARE`, `COLLECT_FERTILIZER`, `DIG`, `PICKUP`, `DROP`/`PLACE`
+shed-drop, `SELL`, `BUY_SEED`) — scheduled as G1–G7 in Phase 3's done-means with their
+preconditions already re-derived. Left unbuilt deliberately: with no caller, their
+signatures would be guesses, and F1 showed the cost of that.
+
+**Verdict: MERGE.** 203 tests pass. No blocking issues remain. Phase 3 is authorized to
+begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 
 ---
 
@@ -489,14 +560,34 @@ that happens.
 - [ ] The Day 0–10 build order is written into `agent-design.md` §6.5 and its outcome
       (money and asset count at end of day 10) is recorded in `run_log.jsonl`.
 - [ ] Per-turn p95 wall-clock is well under the 1s `actTimeout` locally.
-- [ ] **F2, carried from the Phase 2 review.** Every hand-transcribed constant in
-      `agent/constants.py` is verified against the engine source with a dedicated test —
-      `CROPS`, `ANIMALS`, `SHOPS`, `PRODUCTS`, `LAND_PRICES`, `LAND_ORDER`,
-      `TOWN_CENTER_DEMAND_SCHEDULE`, `FARM_HAND_COST_MULT` — the same equality-assertion
-      treatment `MARKET_PARAMS` already got in Phase 2
-      (`tests/test_market.py::test_constants_market_params_match_engine_exactly`). Phase
-      2's own log entry overclaimed "verified byte-for-byte" for all constants when only
-      `MARKET_PARAMS` had that treatment; this item is what makes that claim true.
+- [x] ~~**F2, carried from the Phase 2 review.**~~ **Done early** — pulled forward into
+      the Phase 2 merge-gate review rather than deferred. `tests/test_constants.py`
+      (147 assertions) now verifies every value in `agent/constants.py` against the
+      engine, importing the engine's own objects rather than copy-pasting expectations.
+      Includes a `test_no_constants_module_value_is_unverified` guard that fails if the
+      module grows a new public constant no test covers. **Result: every constant was
+      already correct** — no transcription errors found.
+- [ ] **G1–G7, carried from the Phase 2 merge-gate review: the seven actions that have
+      no guard at all.** `agent/actions.py` covers only the actions §2.2's *original*
+      table listed. The re-derived table now documents these too; Phase 3 must add a
+      `guarded_*` for each as its routing loop starts calling them, with a rejecting
+      test fixture per precondition. Engine preconditions, already re-derived — do not
+      re-derive, just implement:
+      - **`CARE`** — occupied animal structure · `cared_today == False`. Priority-loop
+        step 3, and §1.4 calls it mandatory daily (2.1x–4.2x multiplier).
+      - **`COLLECT_FERTILIZER`** — occupied animal structure · `fertilizer_available
+        == True`. Gates the ~$20k–$25k prize in §1.6a.
+      - **`DIG`** — `tile is not None` · tile is **not** an occupied animal structure
+        (`DIG` cannot remove a placed animal). Priority-loop step 7.
+      - **`PICKUP`** — unit shed-adjacent · `shed[item] > 0`. Required by the
+        `PICKUP WHEAT n` → *n* × `FEED` batching in §2.2.
+      - **`DROP`** / **`PLACE`** (shed-drop mode) — unit shed-adjacent · item in unit
+        inventory · shed has room. Priority-loop step 5.
+      - **`SELL`** — `shed[item] > 0`. Reads the shed only, never unit inventory.
+      - **`BUY_SEED`** — `money >= price`; **no** shed check (seeds bypass the shed).
+      These were left unbuilt in Phase 2 deliberately: with no caller, their signatures
+      would be guesses, and F1 demonstrated the cost of that (`guarded_harvest` needed a
+      `day` parameter that only became obvious once the precondition was known).
 
 ### Resolves
 

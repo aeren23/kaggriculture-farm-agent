@@ -7,39 +7,50 @@
 
 ## Current Phase
 
-### **Phase 0-1 merged to `master`. Phase 2 complete, reviewed, and fixed up — not yet merged, one more review pass requested first.**
+### **Phase 0-2 complete. Phase 2 passed its merge-gate review — approved for merge, Phase 3 authorized.**
 
-Phase 2 is on branch `phase-2-state-and-actions`. A full review against the plan's
-"Done means" checklist, `agent-design.md` §§1.2/2.2/2.3/2.6, and CLAUDE.md's dependency
-rule produced five findings (F1–F5, recorded in `docs/project_plan.md`'s Phase 2 "Review
-outcome"). Non-scope was respected and the dependency direction was clean throughout.
+Phase 2 is on branch `phase-2-state-and-actions` and went through **three** review passes:
+an initial full review (findings F1–F5), a fix-up pass (F1 and F4 fixed), and a
+merge-gate pass that pulled F2's constants verification forward and systematically
+re-derived every guard from engine source. Full detail in `docs/project_plan.md`'s
+Phase 2 section.
 
-**F1 and F4 are now fixed; F2 is rescheduled (not forgotten); F3 and F5 are recorded,
-non-blocking gaps:**
-- **F1 (fixed):** `guarded_harvest` now takes `day` and rejects `HARVEST` on a one-time
-  crop before `day - planted_day >= first_yield_day` — previously it checked only
-  `yield_units > 0`, which is `1` from the planting day itself, approving a guaranteed
-  10-day silent no-op window on every melon tile. `agent-design.md` §2.2's guard table
-  gained the maturity row it was missing. Three new test fixtures in
-  `tests/test_actions.py`.
-- **F4 (fixed):** the opponent-volume reconstruction formula is now validated against a
-  genuinely non-zero, non-wheat opponent (a scripted fertilizer buy-then-sell agent, both
-  directions), not just the original WHEAT-vs-`pass` case where the true volume was
-  always 0. New test in `tests/test_market.py`.
-- **F2 (rescheduled, not closed):** only `MARKET_PARAMS` is verified against the engine.
-  `CROPS`, `ANIMALS`, `SHOPS`, `LAND_PRICES`, etc. remain hand-transcribed and unchecked.
-  Now an explicit Phase 3 done-item rather than an open-ended TODO.
+**Everything blocking is closed. 203 tests pass.**
+- **F1 (fixed, independently re-confirmed):** `guarded_harvest` takes `day` and rejects
+  immature one-time crops. Previously `yield_units > 0` alone approved a guaranteed
+  10-day silent-no-op window on every melon tile.
+- **F4 (fixed):** opponent-volume reconstruction now validated against a genuinely
+  non-zero, non-wheat opponent in both buy and sell directions.
+- **F2 (closed early, not deferred):** `tests/test_constants.py` — **147 assertions**
+  covering every value in `agent/constants.py` against engine source, importing engine
+  objects rather than copy-pasting expectations. **Every constant was already correct**;
+  no transcription errors existed. Includes a guard that fails if a new constant is added
+  without a covering assertion.
+- **Three further F1-class gaps found and fixed during the merge-gate pass:**
+  `guarded_water` missed `watered_today` (highest-frequency action in the game),
+  `guarded_feed` missed `fed_today`, and `guarded_buy_shed_item` missed the engine's
+  money check. All three are F1's exact shape — a second, unrelated field gating an
+  action the guard didn't inspect. A guard-vs-engine audit harness now reports **zero
+  remaining gaps** across every guard that exists.
+- **`agent-design.md` §2.2's guard table was rewritten from engine source** — 15 rows
+  instead of the original 7. This was the actual root cause of F1: the design document
+  was wrong, and `actions.py` faithfully matched it.
 - **F3, F5 (left as-is, informational):** the round-trip benchmark measures a near-empty
-  board, not the full board §2.3's rollout budget is sized against; one deepcopy-isolation
-  test asserts something that can't fail. Neither blocks anything currently built.
+  board rather than the full board §2.3's rollout budget is sized against; one
+  deepcopy-isolation test asserts something that can't fail. Neither blocks anything.
+
+**Carried into Phase 3 — G1–G7:** seven actions still have no guard at all (`CARE`,
+`COLLECT_FERTILIZER`, `DIG`, `PICKUP`, `DROP`/`PLACE` shed-drop, `SELL`, `BUY_SEED`).
+Their engine preconditions are already re-derived and written into Phase 3's checklist.
+Left unbuilt deliberately: with no caller, their signatures would be guesses — F1 showed
+what that costs.
 
 **Correction to a claim made in the Phase 2 commit/log:** "verified byte-for-byte against
-the engine" was true only of `MARKET_PARAMS`, not every constant — the wording overclaimed
-and is corrected here rather than silently edited out of the historical log.
+the engine" was true only of `MARKET_PARAMS` at the time. It is now true of every
+constant, via `tests/test_constants.py`.
 
-53 tests pass (`uv run pytest`, up from 49); `tests/test_local.py`'s Phase 0/1 harness
-still passes unchanged. `docs/project_plan.md` is the running source of truth for phase
-progress, updated in place; this file summarizes status.
+`docs/project_plan.md` is the running source of truth for phase progress, updated in
+place; this file summarizes status.
 
 **Time remaining to deadline: ~7 weeks** (deadline September 23, 2026).
 
@@ -173,13 +184,15 @@ progress, updated in place; this file summarizes status.
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **One more review pass on `phase-2-state-and-actions`, then merge to `master`** — F1
-   and F4 are fixed, F2 is rescheduled into Phase 3; the branch has not been merged yet,
-   a final review was explicitly requested first. The merge itself is a developer action.
-2. **Phase 3 — Routing and execution (Layer B).** `routing.py`'s priority-ordered
-   per-unit loop (feed → water → care → harvest → deliver → plant/build → dig weeds →
-   pass), wired to the Phase 2 guards. Also where the Day 0–10 opening build order
-   (Open Question 1, below) gets designed and tested.
+1. **Merge `phase-2-state-and-actions` to `master`** — the merge-gate review passed with
+   no blocking issues. The merge itself is a developer action.
+2. **Phase 3 — Routing and execution (Layer B), now authorized.** `routing.py`'s
+   priority-ordered per-unit loop (feed → water → care → harvest → deliver →
+   plant/build → dig weeds → pass), wired to the Phase 2 guards. Carries **G1–G7** (add
+   guards for `CARE`, `COLLECT_FERTILIZER`, `DIG`, `PICKUP`, `DROP`/`PLACE` shed-drop,
+   `SELL`, `BUY_SEED` as the loop starts calling them — preconditions already re-derived
+   in the plan). Also where the Day 0–10 opening build order (Open Question 1, below)
+   gets designed and tested.
 3. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate.
 4. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
