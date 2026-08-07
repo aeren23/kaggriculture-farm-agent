@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from agent import constants
 from agent.telemetry import EpisodeMetrics
 
 
@@ -37,6 +38,25 @@ def is_plant_tile(tile: Any) -> bool:
 
 def is_occupied_animal_structure(tile: Any) -> bool:
     return isinstance(tile, dict) and bool(tile.get("animal"))
+
+
+def is_mature_plant(tile: dict[str, Any], day: int) -> bool:
+    """Whether a `PLANT` tile is past its `first_yield_day`.
+
+    `_new_plant` sets `yield_units = 1` for one-time crops (wheat, carrot,
+    melon) on the planting day itself, so `yield_units > 0` alone does not
+    mean `HARVEST` will succeed -- the engine separately gates on
+    `day - planted_day >= first_yield_day` and silently no-ops otherwise.
+    For melon (`first_yield_day = 10`) that's a 10-day window where a
+    yield-only check would approve a guaranteed no-op
+    (`agent-design.md` section 2.2). Ongoing crops (tomato, strawberry) have
+    no equivalent gate: they start at `yield_units = 0` and only accumulate
+    once `_daily_refresh_plants` has already confirmed they're harvestable.
+    """
+    crop_data = constants.CROPS[tile["crop"]]
+    if crop_data["ongoing"]:
+        return True
+    return day - tile["planted_day"] >= crop_data["first_yield_day"]
 
 
 def is_unoccupied_structure(tile: Any, structure_kind: str) -> bool:
@@ -96,12 +116,20 @@ def guarded_water(metrics: EpisodeMetrics, unit_position: list[int], tile_positi
     return ["WATER"]
 
 
-def guarded_harvest(metrics: EpisodeMetrics, unit_position: list[int], tile_position: list[int], tile: Any) -> list[str]:
-    """`HARVEST`, for either a plant or an occupied animal structure."""
+def guarded_harvest(metrics: EpisodeMetrics, unit_position: list[int], tile_position: list[int], tile: Any, day: int) -> list[str]:
+    """`HARVEST`, for either a plant or an occupied animal structure.
+
+    `day` is required to catch immature one-time crops -- see
+    `is_mature_plant`. This is the fix for the Phase 2 review's F1 finding:
+    the previous version checked only `yield_units > 0`, which approves a
+    guaranteed silent no-op for up to 10 days on a freshly-planted melon.
+    """
     if not unit_is_at(unit_position, tile_position):
         return _reject(metrics, "HARVEST")
     is_harvestable_kind = is_plant_tile(tile) or is_occupied_animal_structure(tile)
     if not is_harvestable_kind or tile.get("yield_units", 0) <= 0:
+        return _reject(metrics, "HARVEST")
+    if is_plant_tile(tile) and not is_mature_plant(tile, day):
         return _reject(metrics, "HARVEST")
     return ["HARVEST"]
 

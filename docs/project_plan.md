@@ -33,8 +33,9 @@
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0-1 merged to `master`. Phase 2 complete on branch
-`phase-2-state-and-actions`, awaiting developer review before Phase 3 begins.**
+**Current phase: Phase 0-1 merged to `master`. Phase 2 complete and reviewed
+(verdict: merge; one defect **F1** carried into Phase 3 as a prerequisite).
+Phase 3 is next.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -305,7 +306,10 @@ any intelligence sits on top of them.
 - [x] Unit tests cover every guard in §2.2's table, each with a passing and a failing
       fixture — including the `WEED`-is-not-`None` case for `PLANT`, the `FEED`-reads-
       unit-inventory case, and the full-shed `BUY_PRODUCT`/`BUY_ANIMAL` case.
-      (`tests/test_actions.py`, 28 tests.)
+      (`tests/test_actions.py`, 31 tests.) All seven rows implemented and wired to
+      `record_guard_trip`. **F1 (the `HARVEST` maturity gap) is fixed** — §2.2's table
+      now has the maturity row, and `guarded_harvest` enforces it; see the review outcome
+      below for the fix.
 - [x] `market.py`'s price replica matches the engine's `market_price` output exactly
       across all 9 products at 13 inventory levels each (`I0-2T … I0+3T`), asserted
       against the real engine function, not eyeballed. (`tests/test_market.py`.)
@@ -313,15 +317,20 @@ any intelligence sits on top of them.
       observation, `interpreter()` is called on it directly, and it steps without error
       and produces the same result as the live episode's next step. (`tests/test_state.py
       ::test_round_trip_matches_live_episode_next_step`.)
-- [x] Round-trip step cost measured and recorded: **~0.047 ms/step** at turn 150 (dev
-      machine) — consistent with, not identical to, the critique's 0.129 ms/step *full*
-      board figure, since turn 150's board isn't fully built out yet. Matches the
-      earlier documented near-empty-board baseline of 0.048 ms/step closely.
-- [x] Opponent net-volume reconstruction validated in a two-player episode: reconstructed
-      volume matches the known-by-construction ground truth for every non-floored turn.
-- [x] `uv run pytest` passes (49 tests); no module violates the one-way dependency
-      direction — `actions.py → telemetry`, `market.py → constants`, `state.py →
-      constants`, no cycles.
+- [x] Round-trip step cost measured and recorded: **0.067 ms/step** at turn 150 (dev
+      machine; re-measured during review, post-fix). This is a **near-empty-board**
+      number — the measured board holds 1 plant, 0 animals, 0 hands, 75 locked tiles —
+      so the correct comparison is the recorded 0.048 ms/step near-empty baseline, which
+      it sits just above. It does **not** validate the 0.129 ms/step *full-board* figure
+      that §2.3's ~41-day-rollouts-per-turn budget is actually sized against. See review
+      finding F3.
+- [x] Opponent net-volume reconstruction validated in a two-player episode: the original
+      test covered WHEAT against a `pass` opponent (true volume 0 every turn); **F4 is
+      now fixed** with a second test exercising a genuinely non-zero, non-wheat opponent
+      in both buy and sell directions — see the review outcome below.
+- [x] `uv run pytest` passes (53 tests); no module violates the one-way dependency
+      direction — `actions.py → constants`, `actions.py → telemetry`, `market.py →
+      constants`, `state.py → constants`, no cycles.
 
 > **Correction, found while writing the round-trip test — a real bug, not a documentation
 > slip like Phase 0/1's.** The first version of the round-trip test built its "before"
@@ -348,11 +357,84 @@ any intelligence sits on top of them.
 None of the numbered Open Questions, but it de-risks Open Question 4 by establishing the
 local step-cost baseline the Phase 5 canary is compared against.
 
+### Review outcome (2026-08-07) — **merge, with F1 fixed before Phase 3 writes routing**
+
+Full review performed against this checklist, `agent-design.md` §§1.2/2.2/2.3/2.6,
+CLAUDE.md's dependency rule, and the `AttrDict` decision. **Non-scope was respected** —
+`routing.py`, `portfolio.py`, `planner.py` are still pure docstring stubs (8/9/8 lines,
+zero code). Dependency direction is clean. Five findings:
+
+- **F1 — FIXED.** `guarded_harvest` (`agent/actions.py`) now takes `day` and rejects
+  `HARVEST` on a one-time crop while `day - planted_day < first_yield_day`, via a new
+  `is_mature_plant` helper. `agent-design.md` §2.2's guard table gained the maturity row
+  it was missing, split out of the old combined `WATER`/`HARVEST`/`FERTILIZE` row so the
+  extra `HARVEST` condition doesn't read as applying to `WATER`/`FERTILIZE` too (neither
+  has a maturity gate). Three new fixtures in `tests/test_actions.py`: rejects melon
+  harvested on its planting day (yield_units=1, but 10 days short of maturity), accepts
+  it exactly at `planted_day + first_yield_day`, and confirms ongoing crops (tomato)
+  need no such gate since they start at `yield_units = 0` and only accumulate once
+  `_daily_refresh_plants` has already confirmed they're harvestable. Also added to
+  CLAUDE.md rule 3's defensive-check list, since this is exactly the class of silent
+  no-op that rule exists to catch.
+- **F2 — not closed here; scheduled as an explicit Phase 3 done-item** (see below), since
+  it isn't blocking and the fix belongs alongside whatever Phase 3 code first depends on
+  those constants being correct. Still only `MARKET_PARAMS` is verified against the
+  engine (`tests/test_market.py::test_constants_market_params_match_engine_exactly`).
+  `CROPS`, `ANIMALS`, `SHOPS`, `PRODUCTS`, `LAND_PRICES`, `LAND_ORDER`,
+  `TOWN_CENTER_DEMAND_SCHEDULE`, `FARM_HAND_COST_MULT` remain hand-transcribed and
+  unchecked. **Correction to this section's own earlier wording:** the Phase 2 commit
+  message and `docs/project_log.md` entry said "verified byte-for-byte against the
+  engine" without qualifying that this was true only of `MARKET_PARAMS` — noted as a
+  corrected claim in the next log entry, not silently edited away.
+- **F3 — unchanged, informational.** The round-trip benchmark measures a near-empty board
+  (1 plant, 0 animals, 0 hands, 75 locked tiles at the point it samples) and its printed
+  message invites comparison to the full-board 0.129 ms/step figure, which remains
+  unvalidated by this phase. Not fixed in this pass — no done-item required it, and
+  Phase 6 is where a full-board measurement actually matters. Left as a known gap rather
+  than quietly resolved.
+- **F4 — FIXED.** Added
+  `test_reconstruct_opponent_volume_for_a_genuinely_selling_non_wheat_opponent` to
+  `tests/test_market.py`: a scripted opponent buys 20 FERTILIZER on step 0 (net −20)
+  then sells it down 1/turn until exhausted (net +1/turn for 20 turns, net 0 once the
+  stock runs out), all guaranteed to fill by construction. Validates the reconstruction
+  formula in **both directions**, for a **non-wheat, non-zero** true volume, closing the
+  gap the original "every non-floored product" done-item asked for. Worth noting: the
+  first version of this test asserted net +1 for *every* turn after the buy, which failed
+  at turn 22 once the 20-unit stock was actually exhausted (sells 1–20 fill, sell 21+
+  hits an empty shed and fails) — the test itself caught its own wrong assumption before
+  landing, which is the coverage this gap was supposed to buy in the first place.
+- **F5 — `test_deepcopy_before_build_protects_the_live_observation` asserts something that
+  cannot fail.** It deep-copies `obs0_before.farms` into the snapshot *and* into
+  `build_engine_state`, so nothing holds a reference to the original and no mutation is
+  possible. The `assert not env.done` guard (added in the fix) is doing all the real work;
+  the assertion itself has no discriminating power. Same class of weakness as the money
+  assertions that let the original `env.done` bug through — worth strengthening to assert
+  the rebuilt state actually *changed*, which is what proves the interpreter ran.
+
+**On the `AttrDict` decision (reviewed on its merits, not accepted on assertion):**
+sound. `Struct` mirrors entries into both `dict` storage and `self.__dict__`;
+`AttrDict` reads through `__getattr__` to `dict` storage. Both are `dict` subclasses, so
+cross-type `==` compares contents and the round-trip assertions are valid. `AttrDict` is
+in fact *more* internally consistent — a `Struct` mutated via `obj["k"] = v` does not
+update `__dict__`, while `AttrDict` cannot desync. Two real differences, neither
+currently reachable: `structify` recurses and `AttrDict` does not (harmless — the engine
+uses plain `[]` access below the two wrapped levels, and `build_engine_state` receives
+already-`Struct` nested content deep-copied from a live obs), and `Struct.__init__` drops
+a key literally named `"items"` (no such key exists in this env). The latent risk is a
+future caller passing plain non-`Struct` nested dicts *and* something needing nested
+attribute access; the module docstring already scopes this correctly.
+
 ### Review before authorizing Phase 3
 
 The round-trip test is the item to scrutinize — including the `env.done` finding above,
 since it means the *first* version of this test passed for the wrong reason. Everything
 in Phase 6 depends on the mechanism this proves, and it is cheap now and expensive later.
+
+**Post-review fix-up (2026-08-07): F1 and F4 fixed, F2 rescheduled into Phase 3's own
+done-means, F3 and F5 left as recorded, non-blocking gaps.** 53 tests pass
+(`uv run pytest`); `tests/test_local.py`'s Phase 0/1 harness still passes unchanged. This
+branch has not been merged to `master` yet — one more review pass was requested before
+that happens.
 
 ---
 
@@ -362,6 +444,10 @@ in Phase 6 depends on the mechanism this proves, and it is cheap now and expensi
 
 ### Scope
 
+- ~~Prerequisite, carried from the Phase 2 review — fix F1 first.~~ **Done, ahead of
+  Phase 3, during the Phase 2 review fix-up.** `guarded_harvest` now takes `day` and
+  rejects immature one-time crops; `agent-design.md` §2.2 has the maturity row. Phase 3's
+  routing loop can call it as-is.
 - `agent/routing.py` — the priority-ordered per-unit loop from `agent-design.md` §2.2:
   **feed → water → care → harvest → deliver → plant/build → dig weeds → pass**, with
   loss-avoidance (feed/water/care) strictly outranking value capture.
@@ -403,6 +489,14 @@ in Phase 6 depends on the mechanism this proves, and it is cheap now and expensi
 - [ ] The Day 0–10 build order is written into `agent-design.md` §6.5 and its outcome
       (money and asset count at end of day 10) is recorded in `run_log.jsonl`.
 - [ ] Per-turn p95 wall-clock is well under the 1s `actTimeout` locally.
+- [ ] **F2, carried from the Phase 2 review.** Every hand-transcribed constant in
+      `agent/constants.py` is verified against the engine source with a dedicated test —
+      `CROPS`, `ANIMALS`, `SHOPS`, `PRODUCTS`, `LAND_PRICES`, `LAND_ORDER`,
+      `TOWN_CENTER_DEMAND_SCHEDULE`, `FARM_HAND_COST_MULT` — the same equality-assertion
+      treatment `MARKET_PARAMS` already got in Phase 2
+      (`tests/test_market.py::test_constants_market_params_match_engine_exactly`). Phase
+      2's own log entry overclaimed "verified byte-for-byte" for all constants when only
+      `MARKET_PARAMS` had that treatment; this item is what makes that claim true.
 
 ### Resolves
 

@@ -326,6 +326,13 @@ exception rather than treating it as precedent.
    - **Confirm the shed isn't full** before `BUY_PRODUCT` / `BUY_ANIMAL` (both fail
      outright at `shedCapacity`) and before relying on the end-of-day drop (it
      silently discards overflow).
+   - **Confirm the plant is mature before `HARVEST` — `yield_units > 0` is NOT
+     sufficient.** One-time crops (`WHEAT`, `CARROT`, `MELON`) are created with
+     `yield_units = 1` on their planting day (`_new_plant`), but the engine silently
+     no-ops `HARVEST` while `day - planted_day < first_yield_day`. For melon that is a
+     **10-day window** in which a `yield_units`-only check approves a guaranteed no-op.
+     Check the crop's `first_yield_day` from `agent/constants.py`. Ongoing crops and
+     animals are safe (they start at `yield_units = 0`).
    A failed action silently burns the turn — treat this as a bug, not an acceptable
    outcome. If a precondition isn't met, return `PASS`, never a guessed action.
 
@@ -354,6 +361,28 @@ exception rather than treating it as precedent.
    > farms more than one tile beats it. A competent agent should clear tens of thousands,
    > hence the absolute gate above. Upside: `starter` vs `starter` is a deterministic tie
    > at 3,502, which makes it a clean regression baseline.
+
+6. **A benchmark that deviates >2x from a recorded baseline halts work until explained.**
+   Not "note it and continue." Either the code changed, the measurement is wrong, or the
+   baseline is wrong — all three are worth knowing *before* building on top of the number.
+
+   **This rule exists because ignoring it already cost real time.** Phase 2's round-trip
+   benchmark first reported **0.0024 ms/step** against this project's own recorded
+   near-empty-board baseline of **0.048 ms/step** — a 20x deviation in the *fast*
+   direction. It was logged and worked past. The cause was that `interpreter()` was
+   short-circuiting on `if env.done: return state` and doing nothing at all, which also
+   silently invalidated two correctness tests. It was only caught when an unrelated
+   assertion failed.
+
+   **Applies in both directions.** "Impossibly fast" is the more dangerous signal, because
+   it usually means the work under measurement did not happen. A one-sided
+   `assert ms_per_step < CEILING` does not satisfy this rule — bound benchmarks on both
+   sides, or assert against the recorded baseline with an explicit tolerance.
+
+   Recorded baselines live in `docs/architecture/agent-design.md` §2.3 (0.129 ms/step
+   full board, 0.048 ms/step near-empty, 0.39 ms `deepcopy` of both full farms, 4.7
+   ms/step for `env.run()`). When comparing, **match the board occupancy** — a near-empty
+   board measured against the full-board figure is a false comparison, not a deviation.
 
 ---
 

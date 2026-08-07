@@ -85,30 +85,65 @@ def test_water_rejects_unit_not_on_tile():
 
 def test_harvest_succeeds_on_ripe_plant():
     m = _metrics()
-    result = actions.guarded_harvest(m, HERE, HERE, {"kind": "PLANT", "crop": "WHEAT", "yield_units": 3})
+    tile = {"kind": "PLANT", "crop": "WHEAT", "planted_day": 0, "yield_units": 3}
+    result = actions.guarded_harvest(m, HERE, HERE, tile, day=5)  # WHEAT first_yield_day=2, mature by day 5
     assert result == ["HARVEST"]
     assert m.guard_trips == 0
 
 
 def test_harvest_succeeds_on_ripe_animal():
     m = _metrics()
-    result = actions.guarded_harvest(m, HERE, HERE, {"kind": "COOP", "animal": "GOOSE", "yield_units": 2})
+    result = actions.guarded_harvest(m, HERE, HERE, {"kind": "COOP", "animal": "GOOSE", "yield_units": 2}, day=5)
     assert result == ["HARVEST"]
     assert m.guard_trips == 0
 
 
 def test_harvest_rejects_zero_yield():
     m = _metrics()
-    result = actions.guarded_harvest(m, HERE, HERE, {"kind": "PLANT", "crop": "WHEAT", "yield_units": 0})
+    tile = {"kind": "PLANT", "crop": "WHEAT", "planted_day": 0, "yield_units": 0}
+    result = actions.guarded_harvest(m, HERE, HERE, tile, day=5)  # mature, but nothing to harvest
     assert result == ["PASS"]
     assert m.guard_trips == 1
 
 
 def test_harvest_rejects_unoccupied_structure():
     m = _metrics()
-    result = actions.guarded_harvest(m, HERE, HERE, {"kind": "COOP", "animal": None, "yield_units": 0})
+    result = actions.guarded_harvest(m, HERE, HERE, {"kind": "COOP", "animal": None, "yield_units": 0}, day=5)
     assert result == ["PASS"]
     assert m.guard_trips == 1
+
+
+def test_harvest_rejects_immature_one_time_crop_despite_positive_yield():
+    """The Phase 2 review's F1 finding: `_new_plant` sets `yield_units = 1` for
+    one-time crops on the planting day itself, so a yield-only check would
+    approve harvesting a melon 10 days before it can actually produce
+    anything -- a guaranteed silent no-op in the real engine."""
+    m = _metrics()
+    tile = {"kind": "PLANT", "crop": "MELON", "planted_day": 5, "yield_units": 1}
+    result = actions.guarded_harvest(m, HERE, HERE, tile, day=5)  # planting day itself; first_yield_day=10
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_harvest_succeeds_on_one_time_crop_exactly_at_first_yield_day():
+    m = _metrics()
+    tile = {"kind": "PLANT", "crop": "MELON", "planted_day": 5, "yield_units": 1}
+    result = actions.guarded_harvest(m, HERE, HERE, tile, day=15)  # planted_day + first_yield_day (10)
+    assert result == ["HARVEST"]
+    assert m.guard_trips == 0
+
+
+def test_harvest_succeeds_on_immature_ongoing_crop_is_moot_because_yield_starts_at_zero():
+    """Ongoing crops (tomato, strawberry) have no maturity gate of their own --
+    `_daily_refresh_plants` only ever raises `yield_units` above 0 once the
+    crop is genuinely producible, so `yield_units > 0` is already sufficient
+    for them. This fixture documents that the guard doesn't need (and
+    doesn't apply) the one-time-crop maturity check to ongoing crops."""
+    m = _metrics()
+    tile = {"kind": "PLANT", "crop": "TOMATO", "planted_day": 5, "yield_units": 1}
+    result = actions.guarded_harvest(m, HERE, HERE, tile, day=5)  # same day as planting; TOMATO first_yield_day=8
+    assert result == ["HARVEST"]
+    assert m.guard_trips == 0
 
 
 # --- FERTILIZE -----------------------------------------------------------------

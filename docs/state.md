@@ -7,12 +7,39 @@
 
 ## Current Phase
 
-### **Phase 0-1 merged to `master`. Phase 2 (Core State and Defensive Action Layer) complete — awaiting review before Phase 3.**
+### **Phase 0-1 merged to `master`. Phase 2 complete, reviewed, and fixed up — not yet merged, one more review pass requested first.**
 
-Phase 2 was implemented on branch `phase-2-state-and-actions` (not merged to `master`
-yet — that is the developer's call at the review checkpoint, per
-`docs/project_plan.md`'s stated workflow). `docs/project_plan.md` is the running source
-of truth for phase progress, updated in place; this file summarizes status.
+Phase 2 is on branch `phase-2-state-and-actions`. A full review against the plan's
+"Done means" checklist, `agent-design.md` §§1.2/2.2/2.3/2.6, and CLAUDE.md's dependency
+rule produced five findings (F1–F5, recorded in `docs/project_plan.md`'s Phase 2 "Review
+outcome"). Non-scope was respected and the dependency direction was clean throughout.
+
+**F1 and F4 are now fixed; F2 is rescheduled (not forgotten); F3 and F5 are recorded,
+non-blocking gaps:**
+- **F1 (fixed):** `guarded_harvest` now takes `day` and rejects `HARVEST` on a one-time
+  crop before `day - planted_day >= first_yield_day` — previously it checked only
+  `yield_units > 0`, which is `1` from the planting day itself, approving a guaranteed
+  10-day silent no-op window on every melon tile. `agent-design.md` §2.2's guard table
+  gained the maturity row it was missing. Three new test fixtures in
+  `tests/test_actions.py`.
+- **F4 (fixed):** the opponent-volume reconstruction formula is now validated against a
+  genuinely non-zero, non-wheat opponent (a scripted fertilizer buy-then-sell agent, both
+  directions), not just the original WHEAT-vs-`pass` case where the true volume was
+  always 0. New test in `tests/test_market.py`.
+- **F2 (rescheduled, not closed):** only `MARKET_PARAMS` is verified against the engine.
+  `CROPS`, `ANIMALS`, `SHOPS`, `LAND_PRICES`, etc. remain hand-transcribed and unchecked.
+  Now an explicit Phase 3 done-item rather than an open-ended TODO.
+- **F3, F5 (left as-is, informational):** the round-trip benchmark measures a near-empty
+  board, not the full board §2.3's rollout budget is sized against; one deepcopy-isolation
+  test asserts something that can't fail. Neither blocks anything currently built.
+
+**Correction to a claim made in the Phase 2 commit/log:** "verified byte-for-byte against
+the engine" was true only of `MARKET_PARAMS`, not every constant — the wording overclaimed
+and is corrected here rather than silently edited out of the historical log.
+
+53 tests pass (`uv run pytest`, up from 49); `tests/test_local.py`'s Phase 0/1 harness
+still passes unchanged. `docs/project_plan.md` is the running source of truth for phase
+progress, updated in place; this file summarizes status.
 
 **Time remaining to deadline: ~7 weeks** (deadline September 23, 2026).
 
@@ -146,9 +173,9 @@ of truth for phase progress, updated in place; this file summarizes status.
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Developer review of Phase 2** on branch `phase-2-state-and-actions` — merge to
-   `master` when satisfied; that merge is a developer action, not something done
-   automatically at phase completion.
+1. **One more review pass on `phase-2-state-and-actions`, then merge to `master`** — F1
+   and F4 are fixed, F2 is rescheduled into Phase 3; the branch has not been merged yet,
+   a final review was explicitly requested first. The merge itself is a developer action.
 2. **Phase 3 — Routing and execution (Layer B).** `routing.py`'s priority-ordered
    per-unit loop (feed → water → care → harvest → deliver → plant/build → dig weeds →
    pass), wired to the Phase 2 guards. Also where the Day 0–10 opening build order

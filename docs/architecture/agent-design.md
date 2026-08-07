@@ -336,7 +336,8 @@ Concretely, before emitting:
 | Action | Must verify |
 |---|---|
 | `PLANT` | `tile is None` (a `WEED` is `{"kind":"WEED"}`, **not** `None`) · seed present in `private["seeds"]` · unit standing on tile · no other unit issuing `PLANT` for the same seed this turn |
-| `WATER` / `HARVEST` / `FERTILIZE` | unit standing on tile · tile is the expected `kind` |
+| `WATER` / `FERTILIZE` | unit standing on tile · tile is the expected `kind` |
+| `HARVEST` | unit standing on tile · tile is `PLANT` or an occupied animal structure · `yield_units > 0` · **for a one-time crop (wheat/carrot/melon), the plant is also mature: `day - planted_day >= first_yield_day`.** `_new_plant` sets `yield_units = 1` on the planting day itself, so `yield_units > 0` alone approves a guaranteed silent no-op for the entire immature window — 10 days for melon. Ongoing crops and animals have no equivalent gate; they start at `yield_units = 0` and only accumulate once actually harvestable. |
 | `FEED` | wheat in **this unit's** inventory · tile is an occupied animal structure |
 | `PLACE` (animal) | unit on a matching **unoccupied** structure · animal in unit inventory |
 | `BUILD_COOP` / `BUILD_PASTURE` | `tile is None` |

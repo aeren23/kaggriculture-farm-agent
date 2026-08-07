@@ -181,3 +181,73 @@ def test_reconstruct_opponent_volume_matches_actual_orders():
         assert reconstructed == 0, f"turn {turn}: reconstructed={reconstructed}, expected 0 (opponent is `pass`)"
 
     assert checked_any, "no non-floored WHEAT turns found to validate against -- test fixture is too weak"
+
+
+def _fertilizer_trader_agent(obs):
+    """Deterministic agent for the F4 non-zero-opponent test (Phase 2 review):
+    buys a fixed FERTILIZER stock on step 0, then sells it down 1/turn.
+
+    Both legs are guaranteed to fill by construction: `_process_market`'s
+    per-unit lockstep loop processes an order's full quantity within a
+    single turn (not spread across turns), the 20-unit purchase is easily
+    affordable against $3000 starting money at FERTILIZER's base $100 price,
+    and the resulting shed stock (20, well under `shedCapacity`) covers every
+    later 1-unit sell. This is what makes the expected net volume each turn
+    known exactly, unlike introspecting a `random` opponent's uncertain fills.
+    """
+    if obs["step"] == 0:
+        return {"farmer": ["PASS"], "hands": [], "market": [["BUY_PRODUCT", "FERTILIZER", 20]]}
+    return {"farmer": ["PASS"], "hands": [], "market": [["SELL", "FERTILIZER", 1]]}
+
+
+def test_reconstruct_opponent_volume_for_a_genuinely_selling_non_wheat_opponent():
+    """F4 (Phase 2 review): the WHEAT/`pass` test above only ever validates a true
+    opponent volume of exactly 0. This exercises a non-zero case, for a
+    different, non-floored product, in both directions (a bulk buy, then a
+    string of sells) -- closing the "every non-floored product" gap the
+    original done-item asked for and the shipped test didn't cover.
+    """
+    env = make("kaggriculture", configuration={"episodeSteps": 30}, debug=False)
+    env.run(["pass", _fertilizer_trader_agent])
+
+    item = "FERTILIZER"
+    checked_buy_turn = checked_sell_turn = False
+    for turn in range(1, len(env.steps)):
+        market_before = env.steps[turn - 1][0].observation.market
+        market_after = env.steps[turn][0].observation.market
+        town = env.steps[turn - 1][0].observation.town
+        day = env.steps[turn - 1][0].observation.day
+        step = env.steps[turn - 1][0].observation.step
+
+        our_sells, our_buys = 0, 0  # player 0 is `pass` -- never trades FERTILIZER
+        # Bought 20 on step 0; sells 1/turn on steps 1-20 (all guaranteed to fill --
+        # 20 units bought, 1 sold/turn); the 20-unit stock is exhausted after step 20,
+        # so SELL orders from step 21 onward find an empty shed and fail (net 0).
+        if step == 0:
+            expected_opponent_net = -20
+        elif 1 <= step <= 20:
+            expected_opponent_net = 1
+        else:
+            expected_opponent_net = 0
+
+        consumed = market.town_consumption(item, list(town["unlocked_shops"]), step, day)
+        reconstructed = market.reconstruct_opponent_volume(
+            item,
+            market_before["inventory"][item],
+            market_after["inventory"][item],
+            consumed,
+            our_sells,
+            our_buys,
+        )
+        if reconstructed is None:
+            continue
+        assert reconstructed == expected_opponent_net, (
+            f"turn {turn} (step {step}): reconstructed={reconstructed} expected={expected_opponent_net}"
+        )
+        if step == 0:
+            checked_buy_turn = True
+        elif 1 <= step <= 20:
+            checked_sell_turn = True
+
+    assert checked_buy_turn, "the BUY_PRODUCT turn was never validated -- test fixture is too weak"
+    assert checked_sell_turn, "no SELL turns were validated -- test fixture is too weak"
