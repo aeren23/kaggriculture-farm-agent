@@ -529,12 +529,23 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 - Continuous selling using same-turn `HARVEST → DROP/PLACE → SELL` (§2.2), since
   `shedCapacity` is 100 across **all** items and end-of-day overflow is silently
   discarded.
-- **Design and test the Day 0–10 opening build order** (`agent-design.md` §6.5 / Open
-  Question 1). Starting money is $3,000 — ten geese and nothing else, before land, seeds
-  or hands. Decide and record: how much early wheat/carrot cash-cropping funds the goose
-  fleet, in what order land / hands / animals are bought, and when the first coops go up
-  (they cost **no money**, only an action and an empty tile). Write the resulting sequence
-  into `agent-design.md` §6.5 as a resolved decision, not into code comments.
+- ~~**Design and test the Day 0–10 opening build order**~~ **Done ahead of Phase 3, by
+  simulation (2026-08-08).** Open Questions 1 and 2 are both resolved and written into
+  `agent-design.md` §6.5 (opening) and the new §2.2a (routing/layout); evidence in
+  `docs/research/simulation-results.md`. **Implementation still pending — that is this
+  phase's job.** What Phase 3 must now build to spec rather than rediscover:
+  - **Opening:** `BUY_LAND` is the *first* purchase of the game (day 0, hour 1), before
+    any animal; hire 10 hands at hour 0; geese from day 4.
+  - **Feed-security gate (correctness, not tuning):** never emit `BUY_ANIMAL` unless
+    `shed_wheat + standing_wheat_yield >= 2 × (herd + purchase)`. Adding this rule took
+    animal losses from 25–35/episode to 0–3 and reversed the candidate ranking outright.
+  - **Layout:** build coops/pastures on the tiles nearest the four shed-access tiles;
+    crops fill outward. Worth +15.6 coverage points over a spread board.
+  - **Router:** greedy nearest-unclaimed. Do **not** build the zone router (+0.8 coverage
+    points for +8.6% cost).
+  - **Assignments must persist across turns** (one unit per task, held until done), and
+    **feeders must be capped at the number of unfed animals**. Without these, ~2/3 of all
+    actions are spent walking and the crew stampedes the shed.
 
 ### Non-scope
 
@@ -590,10 +601,11 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 
 ### Resolves
 
-- **Open Question 1** — Day 0–10 build order.
-- **Open Question 2** (partially) — tile layout: whether clustering coops near the shed
-  for wheat pickup beats spreading them to shorten watering walks. Decide it here with a
-  measured A/B, or explicitly defer it to Phase 6's rollouts and say so.
+- ~~**Open Question 1** — Day 0–10 build order.~~ **Resolved 2026-08-08 by simulation**
+  (`agent-design.md` §6.5). Phase 3 implements it; it no longer decides it.
+- ~~**Open Question 2** — tile layout.~~ **Resolved 2026-08-08 by the same experiment**
+  (`agent-design.md` §2.2a): cluster shed-outward, greedy router. Answered *fully*, not
+  partially, and not deferred to Phase 6.
 
 ### Review before authorizing Phase 4
 

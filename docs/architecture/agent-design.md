@@ -375,6 +375,57 @@ Sell sizing is per-product, keyed off distance from `I0` on that product's own g
 curve: unbounded for egg and wheat (flat curves), tightly capped and spread across turns
 for melon and wool.
 
+### 2.2a Routing algorithm and tile layout — RESOLVED by simulation (2026-08-08)
+
+§2.2 fixes the *priority order* but not how a unit picks which tile to visit next, and
+§2.4 argued for clustering without measuring it. Both were settled in one 2×2 factorial
+experiment (layout × router) on a day-15 board carrying the §1.6 portfolio — 20 geese,
+2 sheep, 15 wheat, 12 melon, 10 hands + farmer. Full tables:
+`docs/research/simulation-results.md`.
+
+| Factor | Level | coverage | walk fraction | router ms/turn |
+|---|---|---|---|---|
+| **layout** | **clustered (shed-outward)** | **0.896** | **0.657** | 0.1684 |
+| layout | spread (interleaved) | 0.740 | 0.739 | 0.1906 |
+| router | **greedy nearest** | 0.814 | 0.704 | **0.1721** |
+| router | zone (partitioned once/day) | 0.822 | 0.693 | 0.1869 |
+
+**Decision 1 — cluster structures shed-outward. This is the decision that matters.**
+Clustering is worth **+15.6 coverage points** (0.740 → 0.896, a 21% relative gain) and
+−8.2 points of walking, and keeps **19–21 crop tiles alive against 13–14** on a spread
+board. Coverage is the metric that counts: a missed watering is an unrecoverable loss, and
+at 0.740 a plant misses roughly every fourth day against a two-miss death rule. Build
+coops and pastures on the tiles nearest the four shed-access tiles and let crops fill
+outward. §2.4 called shed-adjacency "the single strongest argument for clustering" on
+reasoning alone — that is now measured.
+
+**Decision 2 — use greedy nearest-unclaimed. Do not build the zone router.** Zone
+assignment bought **+0.8 coverage points** for **+8.6% router time** and materially more
+code. That is inside noise beside the layout effect. Greedy wins on simplicity at equal
+effect; revisit only if profiling in Phase 6 shows routing quality (not plan enumeration)
+is the binding constraint.
+
+**Two implementation requirements the experiment surfaced, both non-optional:**
+
+- **Assignments must persist across turns.** With each unit re-picking the globally
+  nearest task every turn, several converge on the same tile and thrash: measured
+  **~2/3 of all actions spent walking**. One unit per task, held until the task is done or
+  becomes invalid.
+- **Cap feeders at the number of unfed animals.** Without the cap every unit stampedes the
+  shed whenever any animal is hungry, producing **478 `PICKUP`s for 331 `FEED`s**. Relatedly,
+  never `DROP` wheat a unit is still carrying for feeding.
+
+**Router cost is negligible and must stay that way.** Worst arm **0.15–0.19 ms/turn**
+across repeat runs (wall-clock varies; the ordering does not) = **~0.02%** of the ~1s
+`actTimeout`. Even at a pessimistic 20× Kaggle derate that is **under 0.4%** of one
+action's budget. This constraint binds twice: Layer C replays Layer B as its rollout
+policy (§2.3), so any router cost multiplies through the entire v2 rollout budget.
+
+> **What this does not settle.** Best measured coverage is **0.896** — one obligation in
+> ten still missed, and no arm reaches Phase 3's zero-loss acceptance bar. Clustering and
+> router choice are necessary, not sufficient; the batching and pathing work the prototype
+> skips is still Phase 3's job.
+
 ### 2.3 Layer C — planning / search (v2)
 
 **Why search and not RL, specifically here.** This is not a generic tradeoff. Three
@@ -733,14 +784,65 @@ community material exists. **We have no visibility into what the field is doing.
 common strategy emerges that we have not anticipated — a melon rush, or heavy wool
 contention — we will find out from ladder results, not in advance. Budget time to react.
 
-### 6.5 The staggered-startup problem is unmodelled
+### 6.5 The Day 0–14 opening — RESOLVED by simulation (2026-08-08)
 
-§1.9 assumes ~20 geese at $300 each, but starting money is $3,000 — enough for 10 geese
-and nothing else, before land, seeds or hands. The actual ramp (which assets to buy in
-what order over days 0–10, and how much early carrot/wheat cash-cropping is needed to fund
-the goose fleet) has not been designed and is not derivable from the revenue curves alone.
-**This is the first thing Layer C's rollouts should be pointed at**, and it is likely
-where the largest single improvement over a naive v1 lives.
+~~The staggered-startup problem is unmodelled.~~ **Resolved.** Five candidate openings
+were run to day 30 across 5 seeds × 2 opponents × 2 harness settings (100 full episodes),
+with an identical shared steady-state policy from day 15 so any difference is
+attributable to the opening alone. Full tables: `docs/research/simulation-results.md`.
+
+**Decision: buy land on day 0. Expand the board before committing capital to animals.**
+
+`C_land_first` won **all four arms** and was separated from second place in three of them:
+
+| Opening | vs `pass` | vs `mirror` | seed sd | Verdict |
+|---|---|---|---|---|
+| **C — land first** | **$26,695 / $26,763** | **$18,708 / $18,551** | **$2,403–$3,684** | **Winner, all four arms** |
+| A — goose rush (8 geese day 0) | $21,286 / $13,724 | $15,313 / $9,043 | $4,845–$10,967 | 2nd, but wildly unstable |
+| D — balanced hybrid | $20,256 / $10,966 | $14,769 / $6,247 | $2,332–$5,166 | Mid |
+| B — cash-crop first | $19,429 / $12,192 | $11,670 / $8,377 | $1,440–$3,613 | Mid |
+| E — melon first | $17,347 / $20,442 | $7,402 / $10,825 | $627–$1,120 | Last vs `pass` at share 0 |
+
+*(each cell shows grower-share 0.00 / 0.20)*
+
+**The ordered opening:**
+
+1. **Day 0, hour 0:** `HIRE` × 10. At $143/day for 240 extra actions this is never wrong,
+   and `HIRE` is a market order capped at 10/turn — hire at hour 0, buy at hour 1.
+2. **Day 0, hour 1:** **`BUY_LAND` ($1,000)** — first purchase of the game, before any
+   animal. Then ~14 carrot + ~12 wheat seeds (~$400).
+3. **Days 0–3:** plant and water the enlarged board. Wheat is feed, carrot is early cash.
+4. **Day 4 onward:** first geese, **gated on feed security** (see below), plus melon seed
+   once wheat is producing.
+5. **Day ~10:** second `BUY_LAND` ($2,000) once egg revenue is running.
+6. **Day 15+:** hand off to the steady-state portfolio in §1.6.
+
+**Why the alternatives lost:**
+
+- **A (8 geese on day 0)** buys a herd it cannot feed. It placed 2nd on the mean but with
+  a seed standard deviation of **$9,859–$10,967** — nearly half its own mean. It is a
+  coin-flip, and §3 of `docs/spec.md` says the rating is indifferent to margin, so a
+  high-variance opening is strictly worse than a steady one at equal mean.
+- **E (melon first)** posts by far the **highest day-15 cash of any candidate ($23,354,
+  5.5× C's $4,238)** and still finishes mid-pack. Melon cashes out once and leaves nothing
+  compounding behind it.
+- **B and D** are dominated on both mean and stability.
+
+**Two findings from this experiment that outrank the ranking itself:**
+
+- **Early money is actively misleading.** C posts the *lowest* day-15 cash of all five
+  candidates and wins the season anyway. Had the comparison stopped at day 10/15, it would
+  have ranked C near-last and chosen E. Never evaluate an opening on early cash.
+- **Never buy an animal the farm cannot feed.** This single rule reversed the entire
+  ranking. Before it, 88 of 100 episodes died of herd starvation and `A_goose_rush` came
+  last; after it, animal losses fell from 25–35/episode to 0–3. **Layer A must gate
+  `BUY_ANIMAL` on `shed_wheat + standing_wheat_yield >= 2 × (herd + purchase)`.** This is
+  a correctness rule, not a tuning knob.
+
+> **Scope of this result.** Absolute finishes ($6k–$27k) sit well below §1.9's modelled
+> $55k–$73k, and the prototype router meets no zero-loss bar. The *ranking* is what the
+> shared-policy control makes valid; the levels are not offered as a validation of §1.9,
+> which still owes a measurement in Phase 4.
 
 ### 6.6 Precedent has limited transfer
 
@@ -764,9 +866,9 @@ branch convention; both are covered by `docs/project_plan.md` Phase 0.
 
 ## Open Questions Requiring a Decision Before v1 Ships
 
-| # | Question | Blocks |
-|---|---|---|
-| 1 | Day 0–10 build order: how much carrot/wheat cash-cropping funds the goose fleet? (§6.5) | v1 opening |
-| 2 | Tile layout: does clustering coops adjacent to the shed (for wheat pickup) beat spreading them to shorten watering walks? | Layer B routing |
-| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture |
-| 4 | Measured `actTimeout` headroom on Kaggle hardware (§6.1) | v2 scope |
+| # | Question | Blocks | Status |
+|---|---|---|---|
+| 1 | Day 0–10 build order: how much carrot/wheat cash-cropping funds the goose fleet? (§6.5) | v1 opening | **RESOLVED 2026-08-08** — buy land day 0, geese from day 4 gated on feed security. See §6.5. |
+| 2 | Tile layout: does clustering coops adjacent to the shed (for wheat pickup) beat spreading them to shorten watering walks? | Layer B routing | **RESOLVED 2026-08-08** — cluster shed-outward (+15.6 coverage pts); greedy router, not zone. See §2.2a. |
+| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture | Open — gated on Phase 4 |
+| 4 | Measured `actTimeout` headroom on Kaggle hardware (§6.1) | v2 scope | Open — gated on Phase 5 canary |
