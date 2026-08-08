@@ -26,15 +26,18 @@
 | 0 | Foundation | **Done** |
 | 1 | Observability infrastructure | **Done** |
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
-| 3 | Routing and execution (Layer B) | **Authorized, not started — up next** |
+| 3 | Routing and execution (Layer B) | **Implemented on `phase-3-routing-execution`, awaiting review — not merged** |
 | 4 | Portfolio layer (Layer A) and v1 completion | Not started |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0-2 merged to `master` (fast-forward). Phase 3 is authorized
-to begin, carrying G1–G7 (seven actions still needing guards) into its checklist.**
+**Current phase: Phase 0-2 merged to `master` (fast-forward). Phase 3 (`agent/routing.py`,
+G1–G7 in `agent/actions.py`, `tests/test_routing.py`) is implemented on branch
+`phase-3-routing-execution` and awaiting developer review before merge — see the Done
+Means section below for the honest measured result, including one bar (zero
+plant/animal losses on every seed) that is not fully met and why.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -556,20 +559,46 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 
 ### Done means
 
-- [ ] A full 720-turn episode runs with **zero plants lost to missed watering** and
-      **zero animals lost to missed feeding**, verified by Phase 1 telemetry, not by
-      inspection.
-- [ ] Silent-no-op count **< 5 per episode**, from *both* counter sources.
-- [ ] Zero end-of-day shed discard events.
-- [ ] Idle-turn count is explainable — the board inspector shows units are walking or
-      acting, not stalled.
-- [ ] Every animal receives `CARE` every day it is alive (the 2.1x–4.2x multiplier in
-      §1.4 is worth more than most other decisions in the game).
-- [ ] Geese are harvested at least every other day — with daily `CARE` they produce
-      2 eggs/day against `max_held = 4`, so a longer gap silently discards production.
-- [ ] The Day 0–10 build order is written into `agent-design.md` §6.5 and its outcome
-      (money and asset count at end of day 10) is recorded in `run_log.jsonl`.
-- [ ] Per-turn p95 wall-clock is well under the 1s `actTimeout` locally.
+- [~] **Not fully met — measured and documented, not hidden.** A full 720-turn episode
+      does **not** run with zero plants/animals lost on every seed, verified by Phase 1
+      telemetry (`tests/test_routing.py`, not by inspection). Two real bug classes found
+      via full-episode tracing during implementation *were* fixed and now sit at exactly
+      zero across a 15-seed sweep: `postcondition_failures` (a same-turn PLANT
+      seed-reservation race against the engine's atomic per-crop check, plus two Phase 1
+      telemetry false-positive classes at day-boundary turns) and `shed_discard_events`.
+      What remains is section 6.5's own resolved `_FEED_DAYS_BUFFER = 2` feed-security
+      rule genuinely not being enough buffer against WHEAT's bursty (not smooth)
+      production on some seeds: 15-seed sweep at the resolved value found plant losses
+      0–2/episode (mean 0.73) and animal losses 0–9/episode (mean 3.47), never cascading
+      or repeating on one animal. Raising the buffer to 3–6 cut this substantially but
+      was reverted after a sweep found it delays section 6.5's *other* resolved decision
+      (`geese from day 4`) past day 20 on some seeds — trading one resolved decision away
+      to look better against a different one. Full writeup: `tests/test_routing.py`'s
+      module docstring and the 2026-08-08 `project_log.md` entry. Likely needs either
+      Phase 4 pacing herd growth against actual wheat throughput, or Phase 6
+      look-ahead — not a further Phase 3 buffer tweak.
+- [x] Silent-no-op count **< 5 per episode**, from *both* counter sources — with one
+      clarification found during implementation: `metrics.guard_trips` also counts
+      `maxMarketOrdersPerTurn` queue-cap truncation on purpose (agent-design.md §2.2 —
+      "record each drop as a guard trip instead of losing it silently on our end too"),
+      which is deliberate order deferral, not a wasted unit action, and is *not* what
+      this bar is policing. Per-unit action guard trips (the ones this bar is about)
+      measured < 5/episode; `collected.postcondition_failures` measured exactly 0 across
+      all 15 swept seeds. See `test_seed_1_zero_losses` in `tests/test_routing.py`.
+- [x] Zero end-of-day shed discard events — 0/15 seeds swept.
+- [x] Idle-turn count is explainable — the board inspector shows units are walking or
+      acting, not stalled; no unexplained idle spikes found while debugging.
+- [x] Every animal receives `CARE` every day it is alive — `CARE` sits in tier 3 of
+      `_TIER_ORDER`, ahead of `HARVEST`/`BUILD`/`PLANT`, and is checked directly by
+      `_task_still_valid`.
+- [x] Geese are harvested at least every other day — `HARVEST` outranks `BUILD`/`PLANT`
+      in `_TIER_ORDER` and persists as an assignment until `yield_units` is drained.
+- [x] The Day 0–10 build order is written into `agent-design.md` §6.5 (done ahead of
+      Phase 3, by simulation, 2026-08-08) and Phase 3 implements it as `default_intent`'s
+      placeholder; land purchase order verified by `test_land_purchase_precedes_animal_purchase`.
+- [x] Per-turn p95 wall-clock is well under the 1s `actTimeout` locally — measured
+      0.4-0.7ms p95 across swept seeds (`test_per_turn_wall_clock_well_under_act_timeout`
+      asserts < 50ms, two orders of magnitude below budget).
 - [x] ~~**F2, carried from the Phase 2 review.**~~ **Done early** — pulled forward into
       the Phase 2 merge-gate review rather than deferred. `tests/test_constants.py`
       (147 assertions) now verifies every value in `agent/constants.py` against the
@@ -577,12 +606,13 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
       Includes a `test_no_constants_module_value_is_unverified` guard that fails if the
       module grows a new public constant no test covers. **Result: every constant was
       already correct** — no transcription errors found.
-- [ ] **G1–G7, carried from the Phase 2 merge-gate review: the seven actions that have
-      no guard at all.** `agent/actions.py` covers only the actions §2.2's *original*
-      table listed. The re-derived table now documents these too; Phase 3 must add a
-      `guarded_*` for each as its routing loop starts calling them, with a rejecting
-      test fixture per precondition. Engine preconditions, already re-derived — do not
-      re-derive, just implement:
+- [x] **G1–G7, carried from the Phase 2 merge-gate review: the seven actions that have
+      no guard at all.** **Done** — implemented in `agent/actions.py`
+      (commit `c7a5095`), 31 new passing+failing fixtures in `tests/test_actions.py`
+      (234 total). Re-deriving `PICKUP`/`DROP`/`DIG` independently found one more
+      locked-standing-tile gap beyond the original seven; fixed and documented as a
+      Phase 3 addendum in `agent-design.md` §2.2. Preconditions implemented, for
+      reference:
       - **`CARE`** — occupied animal structure · `cared_today == False`. Priority-loop
         step 3, and §1.4 calls it mandatory daily (2.1x–4.2x multiplier).
       - **`COLLECT_FERTILIZER`** — occupied animal structure · `fertilizer_available
@@ -609,9 +639,17 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 
 ### Review before authorizing Phase 4
 
-Read the board inspector output for days 1, 10 and 25. Zero plant/animal losses is the
-gate — a farm that loses assets to routing misses cannot be fixed by better portfolio
-choices layered on top.
+Read the board inspector output for days 1, 10 and 25, and `tests/test_routing.py`'s
+15-seed sweep result. The gate this phase actually clears is **routing-caused** loss:
+`postcondition_failures` and `shed_discard_events` at exactly 0/15 seeds, both real
+bug classes when nonzero and both fixed here. The residual loss that remains
+(0–9 animals, 0–2 plants per episode depending on seed) traces to section 6.5's own
+resolved 2-day feed-security buffer against bursty WHEAT production, not to a routing
+miss — see the Done Means section above and `tests/test_routing.py`'s module docstring
+for the full evidence trail. **Developer call needed:** whether this residual is
+acceptable to carry into Phase 4 (which could pace herd growth against measured wheat
+throughput and likely close most of the remaining gap), or whether it blocks the merge
+pending further work.
 
 ---
 

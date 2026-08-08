@@ -854,6 +854,30 @@ attributable to the opening alone. Full tables: `docs/research/simulation-result
 > shared-policy control makes valid; the levels are not offered as a validation of §1.9,
 > which still owes a measurement in Phase 4.
 
+> **Phase 3 addendum (2026-08-08): the feed-security formula's `standing_wheat_yield`
+> term is a real bug, found and fixed during implementation, not re-litigated.** The
+> formula above, `shed_wheat + standing_wheat_yield >= 2 × (herd + purchase)`, counts a
+> wheat tile's currently-accumulated `yield_units` as feed capacity the moment it
+> exists on the plant. It is not: `FEED` reads only the acting unit's own inventory,
+> filled by `PICKUP` from `shed`, and getting standing yield into the shed needs a
+> `HARVEST` then a `DROP` — both compete with every other tile for the same crew-time
+> this whole phase is about. A live 30-day multi-seed trace found this approved animal
+> purchases against wheat that existed on a plant but had not been carried in yet, and
+> animals starved waiting for a harvest trip that never came before their 2-day clock
+> ran out (`agent/routing.py`'s `feedable_herd_growth`, which owns this rule
+> provisionally pending Phase 4's `portfolio.py`, now counts only `shed` stock). The
+> `2 ×` buffer-days constant itself was **not** changed — a live sweep of raising it to
+> 3–6 while chasing residual starvation losses found every value above 2 delays this
+> same section's "day 4 onward: first geese" past day 20 on at least one seed, trading
+> this resolved opening away for a better loss number. Net result, honestly measured
+> (`tests/test_routing.py`, 15-seed sweep): `postcondition_failures` and
+> `shed_discard_events` both fixed to exactly 0/15; plant losses 0–2/episode
+> (mean 0.73) and animal losses 0–9/episode (mean 3.47) remain — see
+> `docs/project_plan.md`'s Phase 3 Done Means and the 2026-08-08 `project_log.md` entry
+> for the full trail. This residual is flagged for review, not silently resolved: it
+> most likely needs Phase 4 to pace herd growth against measured wheat throughput
+> rather than a static per-purchase gate.
+
 ### 6.6 Precedent has limited transfer
 
 Halite, Lux AI, Kore Fleets and Hungry Geese are all spatially adversarial games where

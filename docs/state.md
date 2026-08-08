@@ -3,11 +3,28 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-07
+**Last updated:** 2026-08-08
 
 ## Current Phase
 
-### **Phase 0-2 merged to `master`. Phase 3 authorized.**
+### **Phase 0-2 merged to `master`. Phase 3 implemented on `phase-3-routing-execution`, awaiting developer review — not merged.**
+
+`agent/routing.py` (priority loop, dispatch, market orders) and G1–G7's guards in
+`agent/actions.py` are both built and tested (242 tests pass, `uv run pytest`). One Done
+Means bar is **not fully met and is flagged for review, not hidden**: zero plant/animal
+losses does not hold on every seed. Full detail in `docs/project_plan.md`'s Phase 3
+Done Means section, `docs/architecture/agent-design.md` §6.5's Phase 3 addendum, and
+`tests/test_routing.py`'s module docstring. Short version: eight real correctness bugs
+were found via full-episode tracing and fixed (a same-turn PLANT seed-reservation race,
+an animal-fetch priority inversion, two Phase 1 telemetry false-positive classes at
+day-boundary turns, a feed-capacity overcounting bug, a too-late planting-cutoff risk,
+and a grower-share BUILD-vs-PLANT priority inversion that was starving WHEAT
+replanting) — after which `postcondition_failures` and `shed_discard_events` both sit
+at exactly 0 across a 15-seed sweep. What remains is section 6.5's own resolved 2-day
+feed-security buffer genuinely not covering WHEAT's bursty production on every seed
+(0–9 animals lost, 0–2 plants lost per episode depending on seed); raising the buffer
+was tried and reverted because it broke a *different* resolved decision (geese from
+day 4).
 
 Phase 2 is on branch `phase-2-state-and-actions` and went through **three** review passes:
 an initial full review (findings F1–F5), a fix-up pass (F1 and F4 fixed), and a
@@ -149,6 +166,29 @@ place; this file summarizes status.
   session (a crash artifact, not project content).
 - Phase 0-2 merged to `master` (fast-forward from `phase-2-state-and-actions`).
 
+**Code — Phase 3, on branch `phase-3-routing-execution`, not yet merged**
+- `agent/actions.py` — G1–G7 guards added (`guarded_care`, `guarded_collect_fertilizer`,
+  `guarded_dig`, `guarded_pickup`, `guarded_drop`, `guarded_place_shed_drop`,
+  `guarded_sell`, `guarded_buy_seed`), plus a locked-standing-tile fix to
+  `PICKUP`/`DROP`/`DIG` found by re-deriving them independently (same method as F1).
+  31 new fixtures in `tests/test_actions.py` (234 total).
+- `agent/routing.py` (new) — Layer B: `scan_tasks`/`_pick_task`/`refresh_assignments`
+  (persistent, greedy-nearest, one unit per task), shed-outward structure clustering,
+  wheat-pickup-then-feed logistics, `DayIntent`/`default_intent` (Phase 3's placeholder
+  for Phase 4's real `portfolio.py`), and `route_turn` as the public entry point.
+  Consumes `ParsedState` only (CLAUDE.md rule 2); every action goes through an
+  `actions.guarded_*` call.
+- `agent/telemetry.py` — two false-positive classes fixed in the postcondition
+  detector: `_watered`/`_fed`/`_cared_for`/`_harvested` were reading `watered_today` /
+  `fed_today` / `cared_today` / `yield_units` *after* `_end_of_day` had already reset or
+  regenerated them on the day's last turn, misreporting real successes as no-ops. Now
+  day-boundary-aware (`is_day_boundary` threaded through `detect_no_ops`).
+- `tests/test_routing.py` (new) — 8 full-episode integration tests against the real
+  engine: two exact-zero-loss reference seeds, an honest 8-seed aggregate bound, PLANT
+  firing-rate regression, land-before-animal purchase order, shed-outward clustering,
+  wall-clock budget, and a dependency-direction check.
+- **242 tests total, all passing** (`uv run pytest`), up from 203 at the Phase 2 merge.
+
 **Things found wrong while implementing, corrected in place — not swept under the rug:**
 1. `agent-design.md` §6.7 and this file previously claimed the project had no git
    repository. It does (branch `master`, GitHub remote) — corrected before Phase 0 work
@@ -169,28 +209,31 @@ place; this file summarizes status.
 
 ## What's In Progress / Unfinished
 
+- **Phase 3 awaiting developer review before merge to `master`.** Not blocked on more
+  implementation work — the open item is a developer decision on whether the residual
+  loss rate (see Current Phase, above) is acceptable to carry into Phase 4 or needs
+  further work first. `docs/project_plan.md`'s "Review before authorizing Phase 4"
+  note under Phase 3 has the specific question.
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s module
   docstring documents the `run_log.jsonl` schema in the meantime;
   `agent-design.md` §5.4 lists the health metrics the eventual doc needs to cover.
 - **Zero submissions made.** The `kaggle` CLI is installed (dev dependency, Phase 0) but
   not authenticated, and the competition rules have not been accepted via
   "Join Competition." Both are Phase 5 scope.
-- **Phases 3–8 not started.** `agent/routing.py`, `portfolio.py`, `planner.py` are still
-  docstring-only stubs. No routing/priority-loop logic exists yet — `main.py` still just
-  returns `PASS`.
+- **Phases 4–8 not started.** `portfolio.py`, `planner.py` are still docstring-only
+  stubs. `main.py` still just returns `PASS` — wiring `routing.py` into it is Phase 4/5
+  scope, not Phase 3's (this phase deliberately tests `routing.route_turn` directly,
+  the same pattern Phase 2 used for `actions.py`).
 
 ## Next Steps
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Phase 3 — Routing and execution (Layer B), now authorized.** `routing.py`'s
-   priority-ordered per-unit loop (feed → water → care → harvest → deliver →
-   plant/build → dig weeds → pass), wired to the Phase 2 guards. Carries **G1–G7** (add
-   guards for `CARE`, `COLLECT_FERTILIZER`, `DIG`, `PICKUP`, `DROP`/`PLACE` shed-drop,
-   `SELL`, `BUY_SEED` as the loop starts calling them — preconditions already re-derived
-   in the plan). Also where the Day 0–10 opening build order (Open Question 1, below)
-   gets designed and tested.
+1. **Developer review of Phase 3, then merge `phase-3-routing-execution` to `master`.**
+   Not to be merged without that review, per the project's one-phase-at-a-time workflow.
 2. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate.
+   Good candidate to also close Phase 3's residual loss rate, by pacing herd growth
+   against measured wheat throughput instead of `routing.py`'s static per-purchase gate.
 3. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
 4. **Phases 6–8 — v2 planner, second submission, conditional v3.**
@@ -204,11 +247,13 @@ place; this file summarizes status.
   from this 12-core dev machine, extrapolated to Kaggle's 1.6 vCPU by assuming an 8x
   slowdown. This has not been measured on real Kaggle hardware. It gates the v2 rollout
   budget — resolve with the Phase 5 canary submission.
-- **Day 0–10 build order is undesigned.** Starting money is $3,000, enough for 10 geese
-  and nothing else. How much early carrot/wheat cash-cropping is needed to fund the goose
-  fleet, and in what order to buy land, hands and animals, is not derivable from the
-  revenue curves alone (`agent-design.md` §6.5). Likely the largest single source of
-  improvement over a naive v1.
+- **Residual starvation/watering-loss risk, carried from Phase 3 into Phase 4.** Not
+  "undesigned" (the Day 0–10 opening and the routing/layout algorithm are both resolved
+  and implemented — see `agent-design.md` §6.5 and §2.2a) but not fully closed:
+  section 6.5's own resolved 2-day feed-security buffer, correctly implemented, still
+  permits occasional starvation on some seeds against WHEAT's bursty production. See
+  Current Phase, above, for the honest measured numbers. Phase 4's adaptive portfolio
+  sizing is the most likely place to close this.
 - **Melon-race dynamics unvalidated.** The ~15-tile position size and the opponent-tile
   posture table (`agent-design.md` §1.8) are derived from the price curve, not from
   observed play. Needs self-play testing once v1 exists.

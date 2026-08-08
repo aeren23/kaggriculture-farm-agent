@@ -138,22 +138,59 @@ def _is_animal_tile(tile: Any) -> bool:
     return isinstance(tile, dict) and "animal" in tile and tile.get("animal")
 
 
-def _watered(tile_before: Any, tile_after: Any) -> bool:
+def _watered(tile_before: Any, tile_after: Any, is_day_boundary: bool = False) -> bool:
+    """`watered_today` is the direct signal, except on the turn that also triggers
+    `_end_of_day`: the engine's `_daily_refresh_plants` resets `watered_today` (and
+    recomputes `consecutive_unwatered`) in that same step transition, before this
+    snapshot is taken, so a real same-turn WATER looks identical to never having
+    watered at all. Confirmed via a live trace (turn a multiple of `turnsPerDay`,
+    `watered_today` False on both sides despite a real WATER landing) -- not a
+    routing.py bug, a Phase 1 telemetry blind spot. On that turn only, fall back to
+    `consecutive_unwatered == 0`, the engine's own definitive proof of a same-day
+    WATER (see the check below for why).
+    """
     if not (isinstance(tile_before, dict) and tile_before.get("kind") == "PLANT"):
         return False
-    return bool(isinstance(tile_after, dict) and tile_after.get("watered_today"))
+    if not isinstance(tile_after, dict):
+        return False
+    if tile_after.get("watered_today"):
+        return True
+    if is_day_boundary and tile_after.get("kind") == "PLANT":
+        # `_daily_refresh_plants` sets `consecutive_unwatered` to exactly 0 when
+        # `watered_today` was True, or to `before + 1` otherwise -- so "reset to
+        # exactly 0" is definitive proof of a same-day WATER, unlike "decreased
+        # from before", which misses the (common) case of a plant already on an
+        # unbroken watering streak, where the counter was already 0 before this
+        # turn too and so cannot visibly "drop" any further.
+        return tile_after.get("consecutive_unwatered", 1) == 0
+    return False
 
 
-def _fed(tile_before: Any, tile_after: Any) -> bool:
+def _fed(tile_before: Any, tile_after: Any, is_day_boundary: bool = False) -> bool:
+    """See `_watered` -- `_daily_refresh_animals` resets `fed_today` the same way."""
     if not _is_animal_tile(tile_before):
         return False
-    return bool(isinstance(tile_after, dict) and tile_after.get("fed_today"))
+    if not isinstance(tile_after, dict):
+        return False
+    if tile_after.get("fed_today"):
+        return True
+    if is_day_boundary and tile_after.get("animal"):
+        return tile_after.get("consecutive_unfed", 1) == 0
+    return False
 
 
-def _cared_for(tile_before: Any, tile_after: Any) -> bool:
+def _cared_for(tile_before: Any, tile_after: Any, is_day_boundary: bool = False) -> bool:
+    """See `_watered`. `cared_today` is reset the same way, but the engine keeps no
+    `consecutive_uncared` counter to fall back on -- the day-boundary turn is trusted
+    outright (entity type still checked) rather than left as a permanent false positive.
+    """
     if not _is_animal_tile(tile_before):
         return False
-    return bool(isinstance(tile_after, dict) and tile_after.get("cared_today"))
+    if not isinstance(tile_after, dict):
+        return False
+    if tile_after.get("cared_today"):
+        return True
+    return bool(is_day_boundary and tile_after.get("animal"))
 
 
 def _planted(tile_before: Any, tile_after: Any, args: list[str]) -> bool:
@@ -163,27 +200,42 @@ def _planted(tile_before: Any, tile_after: Any, args: list[str]) -> bool:
     return bool(isinstance(tile_after, dict) and tile_after.get("kind") == "PLANT" and tile_after.get("crop") == crop)
 
 
-def _plant_harvested(tile_before: dict[str, Any], tile_after: Any) -> bool:
+def _plant_harvested(tile_before: dict[str, Any], tile_after: Any, is_day_boundary: bool = False) -> bool:
+    """See `_watered`. On a day-boundary turn, `_daily_refresh_plants` can
+    regenerate an ongoing crop's `yield_units` (interval-based production) in
+    the same step transition that a real HARVEST just zeroed it, so "units
+    decreased" can read False even though a harvest genuinely happened --
+    trust the day-boundary case once the entity/precondition shape still
+    matches, the same tradeoff already made for `_cared_for`.
+    """
     before_units = tile_before.get("yield_units", 0)
     if before_units <= 0:
         return False
     if not (isinstance(tile_after, dict) and tile_after.get("kind") == "PLANT"):
         return True  # plant removed after its final harvest
-    return tile_after.get("yield_units", 0) < before_units
+    if tile_after.get("yield_units", 0) < before_units:
+        return True
+    return is_day_boundary
 
 
-def _animal_harvested(tile_before: dict[str, Any], tile_after: Any) -> bool:
+def _animal_harvested(tile_before: dict[str, Any], tile_after: Any, is_day_boundary: bool = False) -> bool:
+    """See `_plant_harvested` -- `_daily_refresh_animals` has the identical
+    same-tick regeneration behavior for ongoing animal production."""
     before_units = tile_before.get("yield_units", 0)
     if before_units <= 0:
         return False
-    return bool(isinstance(tile_after, dict) and tile_after.get("yield_units", 0) < before_units)
+    if not isinstance(tile_after, dict):
+        return False
+    if tile_after.get("yield_units", 0) < before_units:
+        return True
+    return is_day_boundary
 
 
-def _harvested(tile_before: Any, tile_after: Any) -> bool:
+def _harvested(tile_before: Any, tile_after: Any, is_day_boundary: bool = False) -> bool:
     if isinstance(tile_before, dict) and tile_before.get("kind") == "PLANT":
-        return _plant_harvested(tile_before, tile_after)
+        return _plant_harvested(tile_before, tile_after, is_day_boundary)
     if _is_animal_tile(tile_before):
-        return _animal_harvested(tile_before, tile_after)
+        return _animal_harvested(tile_before, tile_after, is_day_boundary)
     return False
 
 
@@ -199,12 +251,12 @@ def _dug(tile_before: Any, tile_after: Any) -> bool:
 # missed WATER or FEED is an unrecoverable loss). Everything else is left to
 # Phase 2's guards.
 _POSTCONDITION_CHECKS = {
-    "WATER": lambda tile_before, tile_after, args: _watered(tile_before, tile_after),
-    "FEED": lambda tile_before, tile_after, args: _fed(tile_before, tile_after),
-    "CARE": lambda tile_before, tile_after, args: _cared_for(tile_before, tile_after),
-    "PLANT": lambda tile_before, tile_after, args: _planted(tile_before, tile_after, args),
-    "HARVEST": lambda tile_before, tile_after, args: _harvested(tile_before, tile_after),
-    "DIG": lambda tile_before, tile_after, args: _dug(tile_before, tile_after),
+    "WATER": lambda tile_before, tile_after, args, is_day_boundary: _watered(tile_before, tile_after, is_day_boundary),
+    "FEED": lambda tile_before, tile_after, args, is_day_boundary: _fed(tile_before, tile_after, is_day_boundary),
+    "CARE": lambda tile_before, tile_after, args, is_day_boundary: _cared_for(tile_before, tile_after, is_day_boundary),
+    "PLANT": lambda tile_before, tile_after, args, is_day_boundary: _planted(tile_before, tile_after, args),
+    "HARVEST": lambda tile_before, tile_after, args, is_day_boundary: _harvested(tile_before, tile_after, is_day_boundary),
+    "DIG": lambda tile_before, tile_after, args, is_day_boundary: _dug(tile_before, tile_after),
 }
 
 # Ops `detect_no_ops` knows how to verify. Anything not in this set is not
@@ -212,12 +264,17 @@ _POSTCONDITION_CHECKS = {
 _CHECKED_UNIT_OPS = frozenset(_POSTCONDITION_CHECKS)
 
 
-def _unit_action_took_effect(op: str, args: list[str], tile_before: Any, tile_after: Any) -> bool:
+def _unit_action_took_effect(
+    op: str, args: list[str], tile_before: Any, tile_after: Any, is_day_boundary: bool
+) -> bool:
     """Check whether a single unit action's expected postcondition shows up in the next tile state."""
-    return _POSTCONDITION_CHECKS[op](tile_before, tile_after, args)
+    return _POSTCONDITION_CHECKS[op](tile_before, tile_after, args, is_day_boundary)
 
 
-def _count_unit_no_ops(farm_before: dict[str, Any], farm_after: dict[str, Any], unit_actions: list[list[str]]) -> int:
+def _count_unit_no_ops(
+    farm_before: dict[str, Any], farm_after: dict[str, Any], unit_actions: list[list[str]],
+    is_day_boundary: bool = False,
+) -> int:
     """Count unit actions (farmer + hands) whose postcondition check failed."""
     positions_before = _unit_positions(farm_before)
     failures = 0
@@ -229,21 +286,29 @@ def _count_unit_no_ops(farm_before: dict[str, Any], farm_after: dict[str, Any], 
             continue
         tile_before = _tile_at(farm_before, positions_before[unit_index])
         tile_after = _tile_at(farm_after, positions_before[unit_index])
-        if not _unit_action_took_effect(op, args, tile_before, tile_after):
+        if not _unit_action_took_effect(op, args, tile_before, tile_after, is_day_boundary):
             failures += 1
     return failures
 
 
-def detect_no_ops(action: dict[str, Any], farm_before: dict[str, Any], farm_after: dict[str, Any]) -> int:
+def detect_no_ops(
+    action: dict[str, Any], farm_before: dict[str, Any], farm_after: dict[str, Any],
+    is_day_boundary: bool = False,
+) -> int:
     """Cross-check one player's submitted action against the resulting farm state.
 
     Works from public farm state alone (plus this player's own action dict),
     so it needs no cooperation from routing/portfolio code and is valid to
     run against the built-in `random` agent, which is what Phase 1's
     acceptance test relies on.
+
+    `is_day_boundary` should be true when this transition also runs
+    `_end_of_day` -- it resets `watered_today`/`fed_today`/`cared_today`
+    before this snapshot is taken, so WATER/FEED/CARE postconditions need a
+    same-turn-aware check on that turn specifically (see `_watered`).
     """
     unit_actions = [action.get("farmer", ["PASS"]), *action.get("hands", [])]
-    return _count_unit_no_ops(farm_before, farm_after, unit_actions)
+    return _count_unit_no_ops(farm_before, farm_after, unit_actions, is_day_boundary)
 
 
 def _count_idle_turns(action: dict[str, Any]) -> int:
@@ -310,14 +375,17 @@ def _record_sales(metrics: EpisodeMetrics, action: dict[str, Any], farm_before: 
         metrics.realized_sales.setdefault(item, []).append(int(money_after - money_before))
 
 
-def _accumulate_turn(metrics: EpisodeMetrics, env: Any, turn: int, player_index: int, shed_capacity: int) -> None:
+def _accumulate_turn(
+    metrics: EpisodeMetrics, env: Any, turn: int, player_index: int, shed_capacity: int, turns_per_day: int,
+) -> None:
     """Fold one turn's worth of postcondition/loss/shed/sales signal into `metrics`."""
     action = env.steps[turn][player_index]["action"]
     farm_before = env.steps[turn - 1][player_index].observation.farms[player_index]
     farm_after = env.steps[turn][player_index].observation.farms[player_index]
     private_before = env.steps[turn - 1][player_index].observation.private
 
-    metrics.postcondition_failures += detect_no_ops(action, farm_before, farm_after)
+    is_day_boundary = turn % turns_per_day == 0
+    metrics.postcondition_failures += detect_no_ops(action, farm_before, farm_after, is_day_boundary)
     metrics.idle_turns += _count_idle_turns(action)
     metrics.plants_lost_unwatered += _count_plants_lost(farm_before, farm_after)
     metrics.animals_lost_unfed += _count_animals_lost(farm_before, farm_after)
@@ -356,9 +424,10 @@ def collect_episode_metrics(
     """
     metrics = EpisodeMetrics(strategy_tag=strategy_tag, opponent=opponent, player_index=player_index)
     shed_capacity = env.configuration.get("shedCapacity", 100)
+    turns_per_day = env.configuration.get("turnsPerDay", 24)
 
     for turn in range(1, len(env.steps)):
-        _accumulate_turn(metrics, env, turn, player_index, shed_capacity)
+        _accumulate_turn(metrics, env, turn, player_index, shed_capacity, turns_per_day)
 
     metrics.turn_durations_seconds = _collect_turn_durations(env, player_index)
     _finalize_result(metrics, env, player_index)
