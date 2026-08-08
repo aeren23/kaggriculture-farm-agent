@@ -33,9 +33,8 @@
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0-2 complete. Phase 2 passed its merge-gate review
-(2026-08-07) — approved for merge, no blocking issues. Phase 3 is authorized to begin,
-carrying G1–G7 (seven actions still needing guards) into its checklist.**
+**Current phase: Phase 0-2 merged to `master` (fast-forward). Phase 3 is authorized
+to begin, carrying G1–G7 (seven actions still needing guards) into its checklist.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per

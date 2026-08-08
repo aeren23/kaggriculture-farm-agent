@@ -7,7 +7,7 @@
 
 ## Current Phase
 
-### **Phase 0-2 complete. Phase 2 passed its merge-gate review — approved for merge, Phase 3 authorized.**
+### **Phase 0-2 merged to `master`. Phase 3 authorized.**
 
 Phase 2 is on branch `phase-2-state-and-actions` and went through **three** review passes:
 an initial full review (findings F1–F5), a fix-up pass (F1 and F4 fixed), and a
@@ -147,8 +147,7 @@ place; this file summarizes status.
 - `.gitignore` — added; `git status` is clean after a test run.
 - Removed a stray `bash.exe.stackdump` that had been accidentally committed in an earlier
   session (a crash artifact, not project content).
-- Phase 0-1 merged to `master` (fast-forward). Phase 2 is on branch
-  `phase-2-state-and-actions`, not yet merged.
+- Phase 0-2 merged to `master` (fast-forward from `phase-2-state-and-actions`).
 
 **Things found wrong while implementing, corrected in place — not swept under the rug:**
 1. `agent-design.md` §6.7 and this file previously claimed the project had no git
@@ -184,19 +183,17 @@ place; this file summarizes status.
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Merge `phase-2-state-and-actions` to `master`** — the merge-gate review passed with
-   no blocking issues. The merge itself is a developer action.
-2. **Phase 3 — Routing and execution (Layer B), now authorized.** `routing.py`'s
+1. **Phase 3 — Routing and execution (Layer B), now authorized.** `routing.py`'s
    priority-ordered per-unit loop (feed → water → care → harvest → deliver →
    plant/build → dig weeds → pass), wired to the Phase 2 guards. Carries **G1–G7** (add
    guards for `CARE`, `COLLECT_FERTILIZER`, `DIG`, `PICKUP`, `DROP`/`PLACE` shed-drop,
    `SELL`, `BUY_SEED` as the loop starts calling them — preconditions already re-derived
    in the plan). Also where the Day 0–10 opening build order (Open Question 1, below)
    gets designed and tested.
-3. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate.
-4. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
+2. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate.
+3. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
-5. **Phases 6–8 — v2 planner, second submission, conditional v3.**
+4. **Phases 6–8 — v2 planner, second submission, conditional v3.**
 
 ## Blockers / Open Questions
 
