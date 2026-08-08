@@ -315,3 +315,256 @@ def test_truncate_market_orders_drops_and_records_excess():
     result = actions.truncate_market_orders(m, orders, max_orders=10)
     assert len(result) == 10
     assert m.guard_trips == 2
+
+
+# --- G1: CARE -----------------------------------------------------------------
+
+def test_guarded_care_succeeds_on_uncared_animal():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": "GOOSE", "cared_today": False}
+    result = actions.guarded_care(m, HERE, HERE, tile)
+    assert result == ["CARE"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_care_rejects_already_cared_animal():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": "GOOSE", "cared_today": True}
+    result = actions.guarded_care(m, HERE, HERE, tile)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_care_rejects_unoccupied_structure():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": None, "cared_today": False}
+    result = actions.guarded_care(m, HERE, HERE, tile)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_care_rejects_unit_not_on_tile():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": "GOOSE", "cared_today": False}
+    result = actions.guarded_care(m, ELSEWHERE, HERE, tile)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G2: COLLECT_FERTILIZER -----------------------------------------------------------------
+
+def test_guarded_collect_fertilizer_succeeds_when_available():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": "GOOSE", "fertilizer_available": True}
+    result = actions.guarded_collect_fertilizer(m, HERE, HERE, tile)
+    assert result == ["COLLECT_FERTILIZER"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_collect_fertilizer_rejects_when_unavailable():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": "GOOSE", "fertilizer_available": False}
+    result = actions.guarded_collect_fertilizer(m, HERE, HERE, tile)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_collect_fertilizer_rejects_unoccupied_structure():
+    m = _metrics()
+    tile = {"kind": "COOP", "animal": None, "fertilizer_available": True}
+    result = actions.guarded_collect_fertilizer(m, HERE, HERE, tile)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G3: DIG -----------------------------------------------------------------
+
+def test_guarded_dig_succeeds_on_weed():
+    m = _metrics()
+    result = actions.guarded_dig(m, HERE, HERE, {"kind": "WEED"})
+    assert result == ["DIG"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_dig_succeeds_on_plant():
+    m = _metrics()
+    result = actions.guarded_dig(m, HERE, HERE, {"kind": "PLANT", "crop": "WHEAT"})
+    assert result == ["DIG"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_dig_succeeds_on_empty_structure():
+    m = _metrics()
+    result = actions.guarded_dig(m, HERE, HERE, {"kind": "COOP", "animal": None})
+    assert result == ["DIG"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_dig_rejects_empty_tile():
+    m = _metrics()
+    result = actions.guarded_dig(m, HERE, HERE, None)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_dig_rejects_occupied_animal_structure():
+    """DIG cannot remove a placed animal -- only plants, weeds, and empty structures."""
+    m = _metrics()
+    result = actions.guarded_dig(m, HERE, HERE, {"kind": "COOP", "animal": "GOOSE"})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_dig_rejects_locked_tile():
+    """Merge-gate review finding: `tile is not None` alone does not exclude "LOCKED"
+    (a non-None string), but the engine's shared pre-dispatch check rejects any
+    non-movement action on a locked tile regardless of DIG's own logic."""
+    m = _metrics()
+    result = actions.guarded_dig(m, HERE, HERE, "LOCKED")
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_dig_rejects_unit_not_on_tile():
+    m = _metrics()
+    result = actions.guarded_dig(m, ELSEWHERE, HERE, {"kind": "WEED"})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G4: PICKUP -----------------------------------------------------------------
+
+def test_guarded_pickup_succeeds_when_shed_adjacent_with_stock():
+    m = _metrics()
+    result = actions.guarded_pickup(m, None, True, "WHEAT", 6, {"WHEAT": 10})
+    assert result == ["PICKUP", "WHEAT", "6"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_pickup_rejects_not_shed_adjacent():
+    m = _metrics()
+    result = actions.guarded_pickup(m, None, False, "WHEAT", 6, {"WHEAT": 10})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_pickup_rejects_empty_shed_slot():
+    m = _metrics()
+    result = actions.guarded_pickup(m, None, True, "WHEAT", 6, {"WHEAT": 0})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_pickup_rejects_locked_standing_tile():
+    """A hand can legally spawn on a locked shed-access tile (_spawn_hand places
+    hands there regardless of quadrant lock state); PICKUP never inspects the
+    standing tile itself, so this must be checked explicitly."""
+    m = _metrics()
+    result = actions.guarded_pickup(m, "LOCKED", True, "WHEAT", 6, {"WHEAT": 10})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G5a: DROP -----------------------------------------------------------------
+
+def test_guarded_drop_succeeds_with_inventory_and_room():
+    m = _metrics()
+    result = actions.guarded_drop(m, None, True, {"EGG": 3}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["DROP"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_drop_rejects_empty_inventory():
+    m = _metrics()
+    result = actions.guarded_drop(m, None, True, {}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_drop_rejects_full_shed():
+    """The costliest DROP guard: a full shed does not just no-op -- the engine
+    unconditionally clears the acting unit's inventory regardless of how much
+    room-limited take succeeded, so DROP into a full shed destroys held goods."""
+    m = _metrics()
+    result = actions.guarded_drop(m, None, True, {"EGG": 3}, {"WHEAT": 100}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_drop_rejects_not_shed_adjacent():
+    m = _metrics()
+    result = actions.guarded_drop(m, None, False, {"EGG": 3}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_drop_rejects_locked_standing_tile():
+    m = _metrics()
+    result = actions.guarded_drop(m, "LOCKED", True, {"EGG": 3}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G5b: PLACE (shed-drop mode) -----------------------------------------------------------------
+
+def test_guarded_place_shed_drop_succeeds_with_item_and_room():
+    m = _metrics()
+    result = actions.guarded_place_shed_drop(m, None, True, "EGG", 3, {"EGG": 3}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["PLACE", "EGG", "3"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_place_shed_drop_rejects_item_not_in_inventory():
+    m = _metrics()
+    result = actions.guarded_place_shed_drop(m, None, True, "EGG", 3, {}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_place_shed_drop_rejects_full_shed():
+    m = _metrics()
+    result = actions.guarded_place_shed_drop(m, None, True, "EGG", 3, {"EGG": 3}, {"WHEAT": 100}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+def test_guarded_place_shed_drop_rejects_locked_standing_tile():
+    m = _metrics()
+    result = actions.guarded_place_shed_drop(m, "LOCKED", True, "EGG", 3, {"EGG": 3}, {"WHEAT": 5}, shed_capacity=100)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G6: SELL -----------------------------------------------------------------
+
+def test_guarded_sell_succeeds_with_shed_stock():
+    m = _metrics()
+    result = actions.guarded_sell(m, "EGG", 10, {"EGG": 20})
+    assert result == ["SELL", "EGG", "10"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_sell_rejects_empty_shed_slot():
+    """SELL reads the shed only -- unit inventory is irrelevant to this guard."""
+    m = _metrics()
+    result = actions.guarded_sell(m, "EGG", 10, {"EGG": 0})
+    assert result == ["PASS"]
+    assert m.guard_trips == 1
+
+
+# --- G7: BUY_SEED -----------------------------------------------------------------
+
+def test_guarded_buy_seed_succeeds_with_sufficient_money():
+    m = _metrics()
+    result = actions.guarded_buy_seed(m, "WHEAT", 6, money=100)
+    assert result == ["BUY_SEED", "WHEAT", "6"]
+    assert m.guard_trips == 0
+
+
+def test_guarded_buy_seed_rejects_insufficient_money():
+    """Fixed price from CROPS[item]['seed'], not market-quoted -- unlike
+    BUY_PRODUCT/BUY_ANIMAL, no shed check applies; seeds bypass the shed."""
+    m = _metrics()
+    result = actions.guarded_buy_seed(m, "MELON", 1, money=1)
+    assert result == ["PASS"]
+    assert m.guard_trips == 1

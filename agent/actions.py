@@ -257,3 +257,148 @@ def truncate_market_orders(
     for _ in orders[max_orders:]:
         metrics.record_guard_trip("MARKET_ORDER")
     return orders[:max_orders]
+
+
+# --- G1-G7: guards for the seven actions Phase 2 left unbuilt (agent-design.md section
+# 2.2's Phase 3 addendum) -- deliberately unbuilt without a caller, since a guessed
+# signature is exactly how F1 happened. Phase 3's routing.py is that caller. ------------
+
+def tile_is_locked(tile: Any) -> bool:
+    """Whether the acting unit's own standing tile is `"LOCKED"`.
+
+    `_apply_unit_action` rejects *every* non-movement, non-`PASS` action when
+    the unit's own tile is locked, checked once before any op-specific branch.
+    A hand can legally be standing on one: `_spawn_hand` places hands on the
+    four shed-access tiles regardless of quadrant lock state. Every other
+    guard in this module is already safe here because its positive check
+    requires `isinstance(tile, dict)`, which a `"LOCKED"` string fails for
+    free -- `PICKUP`, `DROP`, and `DIG` are the only ops that never inspect
+    the standing tile's type at all, so they need this check explicitly.
+    """
+    return tile == "LOCKED"
+
+
+def guarded_care(metrics: EpisodeMetrics, unit_position: list[int], tile_position: list[int], tile: Any) -> list[str]:
+    """G1: `CARE`. Priority-loop step 3; mandatory daily on every animal (2.1x-4.2x
+    multiplier, agent-design.md section 1.4)."""
+    if not unit_is_at(unit_position, tile_position):
+        return _reject(metrics, "CARE")
+    if not is_occupied_animal_structure(tile):
+        return _reject(metrics, "CARE")
+    if tile.get("cared_today"):
+        return _reject(metrics, "CARE")
+    return ["CARE"]
+
+
+def guarded_collect_fertilizer(
+    metrics: EpisodeMetrics, unit_position: list[int], tile_position: list[int], tile: Any
+) -> list[str]:
+    """G2: `COLLECT_FERTILIZER`. Gates the ~$20k-$25k prize in section 1.6a."""
+    if not unit_is_at(unit_position, tile_position):
+        return _reject(metrics, "COLLECT_FERTILIZER")
+    if not is_occupied_animal_structure(tile):
+        return _reject(metrics, "COLLECT_FERTILIZER")
+    if not tile.get("fertilizer_available"):
+        return _reject(metrics, "COLLECT_FERTILIZER")
+    return ["COLLECT_FERTILIZER"]
+
+
+def guarded_dig(metrics: EpisodeMetrics, unit_position: list[int], tile_position: list[int], tile: Any) -> list[str]:
+    """G3: `DIG`. Priority-loop step 7. Cannot remove a placed animal -- only
+    plants, weeds, and empty coops/pastures."""
+    if not unit_is_at(unit_position, tile_position):
+        return _reject(metrics, "DIG")
+    if tile_is_locked(tile):
+        return _reject(metrics, "DIG")
+    if tile is None:
+        return _reject(metrics, "DIG")
+    if is_occupied_animal_structure(tile):
+        return _reject(metrics, "DIG")
+    return ["DIG"]
+
+
+def guarded_pickup(
+    metrics: EpisodeMetrics,
+    standing_tile: Any,
+    shed_adjacent: bool,
+    item: str,
+    n: int,
+    shed: dict[str, int],
+) -> list[str]:
+    """G4: `PICKUP`. Required by the `PICKUP WHEAT n` -> n x `FEED` batching in
+    section 2.2. `shed_adjacent` is computed by the caller (routing.py), which
+    already needs the shed-access-tile geometry for pathing -- these guards stay
+    free of engine/board-geometry imports on purpose (module docstring). Seeds
+    are not pickup-able -- callers should never ask for them, but this only
+    guards the engine's actual preconditions, not caller intent."""
+    if tile_is_locked(standing_tile):
+        return _reject(metrics, "PICKUP")
+    if not shed_adjacent:
+        return _reject(metrics, "PICKUP")
+    if shed.get(item, 0) <= 0:
+        return _reject(metrics, "PICKUP")
+    return ["PICKUP", item, str(n)]
+
+
+def guarded_drop(
+    metrics: EpisodeMetrics,
+    standing_tile: Any,
+    shed_adjacent: bool,
+    inventory: dict[str, int],
+    shed: dict[str, int],
+    shed_capacity: int,
+) -> list[str]:
+    """G5a: `DROP`. Priority-loop step 5.
+
+    Unlike every other guard here, a full shed does not make this a harmless
+    no-op: `DROP`'s room-limited take still unconditionally clears the acting
+    unit's inventory afterward, so calling it with zero shed room **destroys**
+    whatever the unit was carrying rather than just wasting the turn.
+    """
+    if tile_is_locked(standing_tile):
+        return _reject(metrics, "DROP")
+    if not shed_adjacent:
+        return _reject(metrics, "DROP")
+    if not any(n > 0 for n in inventory.values()):
+        return _reject(metrics, "DROP")
+    if not shed_has_room(shed, shed_capacity):
+        return _reject(metrics, "DROP")
+    return ["DROP"]
+
+
+def guarded_place_shed_drop(
+    metrics: EpisodeMetrics,
+    standing_tile: Any,
+    shed_adjacent: bool,
+    item: str,
+    n: int,
+    inventory: dict[str, int],
+    shed: dict[str, int],
+    shed_capacity: int,
+) -> list[str]:
+    """G5b: `PLACE <item> <n>`, shed-drop mode -- distinct from `guarded_place_animal`,
+    which handles PLACE's animal-placement mode onto a coop/pasture."""
+    if tile_is_locked(standing_tile):
+        return _reject(metrics, "PLACE")
+    if not shed_adjacent:
+        return _reject(metrics, "PLACE")
+    if not has_inventory_item(inventory, item, 1):
+        return _reject(metrics, "PLACE")
+    if not shed_has_room(shed, shed_capacity):
+        return _reject(metrics, "PLACE")
+    return ["PLACE", item, str(n)]
+
+
+def guarded_sell(metrics: EpisodeMetrics, item: str, n: int, shed: dict[str, int]) -> list[str]:
+    """G6: `SELL`. Reads the shed only, never the acting unit's inventory."""
+    if shed.get(item, 0) <= 0:
+        return _reject(metrics, "SELL")
+    return ["SELL", item, str(n)]
+
+
+def guarded_buy_seed(metrics: EpisodeMetrics, item: str, n: int, money: float) -> list[str]:
+    """G7: `BUY_SEED`. Fixed price from `CROPS[item]["seed"]`, not market-quoted.
+    No shed check -- seeds bypass the shed entirely."""
+    if money < constants.CROPS[item]["seed"]:
+        return _reject(metrics, "BUY_SEED")
+    return ["BUY_SEED", item, str(n)]

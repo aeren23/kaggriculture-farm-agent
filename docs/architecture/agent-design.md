@@ -343,9 +343,9 @@ Concretely, before emitting:
 | `CARE` | tile is an occupied animal structure · **`cared_today == False`** |
 | `COLLECT_FERTILIZER` | tile is an occupied animal structure · **`fertilizer_available == True`** |
 | `PLACE` (animal) | unit on a matching **unoccupied** structure · animal in unit inventory |
-| `PLACE` (shed drop) / `DROP` | unit is **shed-adjacent** (one of the four centre shed-access tiles) · item present in unit inventory · shed has room |
-| `PICKUP` | unit is **shed-adjacent** · `shed[item] > 0`. Seeds are **not** pickup-able — they live in `private["seeds"]` and `PLANT` consumes them directly |
-| `DIG` | `tile is not None` · tile is **not an occupied animal structure** (`DIG` cannot remove a placed animal, only plants, weeds, and empty coops/pastures) |
+| `PLACE` (shed drop) / `DROP` | unit is **shed-adjacent** (one of the four centre shed-access tiles) · **the standing tile itself is not `"LOCKED"`** · item present in unit inventory · shed has room. `DROP` additionally: a **full** shed does not just no-op the action — inventory items are unconditionally cleared regardless of whether the room-limited take succeeded, so `DROP` into a full shed **destroys** the held goods, not merely wastes the turn. |
+| `PICKUP` | unit is **shed-adjacent** · **the standing tile itself is not `"LOCKED"`** · `shed[item] > 0`. Seeds are **not** pickup-able — they live in `private["seeds"]` and `PLANT` consumes them directly |
+| `DIG` | `tile is not None` · **`tile != "LOCKED"`** · tile is **not an occupied animal structure** (`DIG` cannot remove a placed animal, only plants, weeds, and empty coops/pastures) |
 | `BUILD_COOP` / `BUILD_PASTURE` | `tile is None` |
 | `BUY_PRODUCT` / `BUY_ANIMAL` | `sum(shed.values()) < shedCapacity` — both **fail outright** when full · **`money >= price`** |
 | `BUY_SEED` | **`money >= price`** — note this one has **no** shed check; seeds bypass the shed entirely |
@@ -358,6 +358,16 @@ Concretely, before emitting:
 > gates, the `BUY_*` money check, and the `CARE`/`COLLECT_FERTILIZER`/`DIG`/`PICKUP`/
 > `DROP`/`SELL`/`BUY_SEED` rows entirely — and `actions.py` faithfully reproduced those
 > omissions. Treat this table as the contract; when in doubt, re-read the engine branch.
+>
+> **Phase 3 addendum:** re-deriving `PICKUP`/`DROP`/`DIG` while implementing G1–G7 found
+> one more instance of the same pattern. `_apply_unit_action` rejects *every*
+> non-movement, non-`PASS` action outright when the acting unit's own tile is
+> `"LOCKED"` (`if tile == "LOCKED": return`, checked once, before the op dispatch) — and
+> a hand can legally be standing on a locked tile: `_spawn_hand` places hands on the four
+> shed-access tiles regardless of quadrant lock state. Every guard whose positive check
+> already requires `isinstance(tile, dict)` was already safe (a `"LOCKED"` string fails
+> that check for free), which is every guard except these three, since none of them
+> inspect `tile`'s *type* at all. Added explicitly above rather than left implicit.
 
 Every one of these failure modes is a bare `return` in `_apply_unit_action` — no error,
 no log, turn consumed. Per critique §4.10, **leaking production to silent no-ops is the
