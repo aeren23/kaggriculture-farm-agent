@@ -9,30 +9,41 @@ Run with `uv run pytest tests/test_routing.py -v` from the repository root.
 Known residual risk, measured and not hidden (docs/rules/logging-standards.md
 norm -- report what was measured, e.g. docs/research/simulation-results.md's
 "0/100 runs meet Phase 3's zero-loss bar" precedent): this module does not
-reach zero plant/animal losses on every seed, and after investigation that is
-not a routing bug still waiting to be found -- it is section 6.5's resolved
-feed-security rule (`_FEED_DAYS_BUFFER = 2`, "never buy an animal the farm
-cannot feed for the next 2 days") interacting with WHEAT's genuinely bursty
-production (harvested in clumps, not a smooth trickle). A 2-day buffer is
-enough on most seeds but not all of them. Raising the buffer to 3-6 while
-chasing this did cut losses, but was reverted: a live sweep found every value
-above 2 delayed section 6.5's resolved "day 4 onward: first geese" opening
-well past day 20 on at least one seed -- trading one resolved decision away
-to look better against a different one, which is exactly the kind of silent
-deviation the phase brief said to flag instead of making. A 15-seed sweep at
-the resolved buffer=2 found `postcondition_failures == 0` and
-`shed_discard_events == 0` on all 15 (those are real bugs when nonzero, and
-both stayed clean), while plant losses stayed low (0-2/episode, mean 0.73)
-and animal losses ranged 0-9/episode (mean 3.47) out of several hundred
-care-requiring tile-days across the season -- never a cascading or repeating
-failure on any one animal, always isolated misses. Closing this fully likely
-needs either look-ahead-aware dispatch (out of section 2.2a's resolved
-scope: a zone-based router was tested and rejected) or Phase 4 pacing herd
-growth to leave the wheat pipeline more slack, not a further Phase 3 buffer
-tweak. `test_seed_*_zero_losses` below pins the two seeds that came back
-exactly clean in that sweep as an exact regression guard;
-`test_multi_seed_loss_rate_bounded` pins the honest aggregate instead of
-asserting a universal zero the measurements do not support.
+reach zero plant/animal losses on every seed. **An earlier version of this
+docstring blamed the whole residual on one cause -- section 6.5's feed-security
+buffer versus bursty WHEAT production -- and claimed raising that buffer had to
+be reverted because it delayed the resolved "day 4 onward: first geese"
+opening. The 2026-08-09 review disproved both halves and the fixes landed;
+what follows is the corrected account.**
+
+The residual was never one population, it was two:
+
+1. **A real routing defect (fixed).** Section 2.2's step-5 `DELIVER` tier was
+   never implemented. Harvested goods only reached the shed via a fallback for
+   units with *no* assignment, itself gated on a global "is any animal unfed"
+   condition unrelated to the acting unit's own task -- so a unit that had
+   harvested wheat refused to bank it and idled while FEED-assigned units idled
+   against an empty shed. Measured: 68 such turns on seed 3, animals starving
+   beside 20 units of undelivered wheat. `DELIVER` is now a first-class tier.
+2. **Genuine end-of-season supply exhaustion (not fixed, and largely not worth
+   fixing).** WHEAT's planting cutoff falls on day 26 (section 2.5), so feed
+   production winds down before the season ends on day 29. **20 of the 22
+   remaining animal losses across a 15-seed sweep occur on or after day 25**,
+   with zero wheat in the shed, in any unit's inventory, or standing
+   harvestable. Because `reward = farms[player]["money"]` and a live animal
+   scores nothing at game end, an animal lost on day 27 forfeits only its last
+   one or two eggs. This is Phase 4's pacing question (how large a herd to
+   carry into the final week), not a Phase 3 dispatch failure.
+
+Current 15-seed sweep (`_FEED_DAYS_BUFFER = 3`, `DELIVER` tier, bootstrap
+reserve): `postcondition_failures` and `shed_discard_events` **0/15** -- those
+are real bugs when nonzero and both stay clean; animal losses **22** total
+(0-6/seed, mean 1.47, was 52/mean 3.47); plant losses **9** (0-2/seed, mean
+0.60, was 11); mean money **$20,086** (was $15,082); **4/15 seeds exactly
+clean** (was 2/15); first-goose day worst case **9**, so section 6.5's opening
+is respected. `test_seed_*_zero_losses` pins two seeds that came back exactly
+clean as a regression guard; `test_multi_seed_loss_rate_bounded` pins the
+honest aggregate rather than a universal zero the measurements do not support.
 """
 
 import os
@@ -122,9 +133,9 @@ def test_seed_1_zero_losses():
     )
 
 
-def test_seed_13_zero_losses():
+def test_seed_6_zero_losses():
     """A second clean seed, so the zero-loss result is not a one-seed fluke."""
-    _, _, collected, _, _, _ = _run_episode(seed=13)
+    _, _, collected, _, _, _ = _run_episode(seed=6)
     assert collected.postcondition_failures == 0
     assert collected.plants_lost_unwatered == 0
     assert collected.animals_lost_unfed == 0
@@ -137,13 +148,16 @@ def test_multi_seed_loss_rate_bounded():
     postcondition failures and shed discards must always be zero (those are
     real bugs, not population-dynamics risk, and stayed clean on all 15
     seeds measured); plant/animal losses must stay bounded and non-cascading
-    rather than strictly zero on every seed -- section 6.5's resolved 2-day
-    feed-security buffer does not fully eliminate starvation risk against
-    genuinely bursty WHEAT production, and this is not a Phase 3 routing bug
-    (see the module docstring for why raising the buffer was tried and
-    reverted). The bounds below are the actual measured worst case (animals:
-    9/episode on one seed) plus headroom, not an aspirational target -- if a
-    future change makes this materially worse, this test should catch it.
+    rather than strictly zero on every seed, because what remains is
+    end-of-season feed exhaustion after WHEAT's day-26 planting cutoff, not a
+    dispatch failure (see the module docstring for the measured split).
+
+    The bounds are set just above the measured worst case on these eight seeds
+    (animals: 3 on one seed, mean 0.75; plants: 1, mean 0.25) -- tight enough
+    that a regression is caught, loose enough not to fail on seed-to-seed
+    variation. They were 12/seed and mean 6.0 before B1/B2 landed; if a future
+    change needs them relaxed again, that is a signal to investigate, not to
+    raise the number.
     """
     seeds = [1, 2, 3, 4, 5, 6, 7, 8]
     total_plants_lost = 0
@@ -152,14 +166,14 @@ def test_multi_seed_loss_rate_bounded():
         _, _, collected, _, _, _ = _run_episode(seed=seed)
         assert collected.postcondition_failures == 0, f"seed={seed}: telemetry-detected silent no-op"
         assert collected.shed_discard_events == 0, f"seed={seed}: shed discard (Phase 3's done-means bar)"
-        assert collected.plants_lost_unwatered <= 5, f"seed={seed}: {collected.plants_lost_unwatered} plants lost"
-        assert collected.animals_lost_unfed <= 12, f"seed={seed}: {collected.animals_lost_unfed} animals lost"
+        assert collected.plants_lost_unwatered <= 3, f"seed={seed}: {collected.plants_lost_unwatered} plants lost"
+        assert collected.animals_lost_unfed <= 6, f"seed={seed}: {collected.animals_lost_unfed} animals lost"
         total_plants_lost += collected.plants_lost_unwatered
         total_animals_lost += collected.animals_lost_unfed
     mean_plants = total_plants_lost / len(seeds)
     mean_animals = total_animals_lost / len(seeds)
-    assert mean_plants < 2.0, f"mean plants lost/episode={mean_plants:.2f}"
-    assert mean_animals < 6.0, f"mean animals lost/episode={mean_animals:.2f}"
+    assert mean_plants < 1.0, f"mean plants lost/episode={mean_plants:.2f}"
+    assert mean_animals < 2.0, f"mean animals lost/episode={mean_animals:.2f}"
 
 
 # --- PLANT firing rate (this phase's harness bug: zero PLANT firing) ------
@@ -172,6 +186,59 @@ def test_plant_fires_at_a_reasonable_rate():
     """
     _, _, _, plant_action_count, _, _ = _run_episode(seed=3)
     assert plant_action_count >= 30, f"only {plant_action_count} PLANT actions fired across 30 days"
+
+
+# --- DELIVER tier (B2 regression) -----------------------------------------
+
+def test_deliver_tier_is_in_the_priority_order_below_harvest():
+    """Section 2.2 step 5 puts `DELIVER` after harvest and before plant/build.
+    It was absent entirely until the 2026-08-09 review."""
+    order = routing._TIER_ORDER
+    assert "DELIVER" in order, "section 2.2's step-5 deliver tier is missing"
+    assert order.index("HARVEST") < order.index("DELIVER") < order.index("BUILD")
+    assert order.index("DELIVER") < order.index("PLANT")
+    assert "DELIVER" in routing._GROWER_TIER_ORDER, "growers strand goods too"
+
+
+def test_wheat_is_never_stranded_in_inventory_while_animals_starve():
+    """The B2 defect, as a behavioural guard rather than a structural one.
+
+    Before `DELIVER` existed, a unit holding wheat with no assignment hit a
+    fallback that refused to bank wheat whenever *any* animal was unfed --
+    a global condition unrelated to that unit's own task. The wheat never
+    reached the shed, so `FEED`-assigned units (which can only `PICKUP` from
+    the shed) idled too. Measured 68 such turns on seed 3 before the fix.
+
+    Counts turns where some unit holds wheat, emits `PASS`, and at least one
+    animal is unfed -- the exact signature of the deadlock.
+    """
+    env = make("kaggriculture", configuration={"episodeSteps": _EPISODE_STEPS, "seed": 3}, debug=False)
+    env.reset(2)
+    router_state = routing.RouterState()
+    metrics = EpisodeMetrics(strategy_tag="phase3", opponent="pass", player_index=0)
+
+    stranded_turns = 0
+    while not env.done:
+        parsed = state.parse_observation(env.state[0].observation)
+        farm, private = parsed.my_farm, parsed.private
+        action, router_state = routing.route_turn(parsed, routing.default_intent(parsed.day), metrics, router_state)
+        unit_actions = [action["farmer"], *action["hands"]]
+        animals_unfed = any(
+            isinstance(tile, dict) and tile.get("animal") and not tile.get("fed_today")
+            for row in farm["tiles"] for tile in row
+        )
+        if animals_unfed:
+            for index, unit_action in enumerate(unit_actions):
+                inventory = private["inventories"][index] if index < len(private["inventories"]) else {}
+                if inventory.get("WHEAT", 0) > 0 and unit_action and unit_action[0] == "PASS":
+                    stranded_turns += 1
+                    break
+        env.step([action, _PASS_ACTION])
+
+    assert stranded_turns == 0, (
+        f"{stranded_turns} turns with wheat idle in a unit's inventory while animals went unfed "
+        "-- the DELIVER tier is not banking harvested feed"
+    )
 
 
 # --- Land-purchase order: BUY_LAND before any BUY_ANIMAL -------------------
@@ -256,6 +323,28 @@ def test_per_turn_wall_clock_well_under_act_timeout():
     turn_times.sort()
     p95 = turn_times[int(len(turn_times) * 0.95)]
     assert p95 < 0.05, f"p95 route_turn wall-clock {p95*1000:.3f}ms -- expected well under 1000ms actTimeout"
+
+
+# --- Board geometry parity with the engine (N1) ---------------------------
+
+def test_shed_geometry_matches_the_engine():
+    """`routing.py` reimplements the shed geometry rather than importing it, so
+    `agent/` stays stdlib-only for a live submission. Its module comment claimed
+    this test existed before it did (found by the 2026-08-09 review); it does
+    now. Same approach as `tests/test_constants.py`: import the engine's own
+    object rather than copy-paste an expectation, so a divergence is caught
+    instead of reproduced.
+    """
+    from kaggle_environments.envs.kaggriculture.kaggriculture import (
+        _is_shed_adjacent as engine_is_shed_adjacent,
+        _shed_access_tiles as engine_shed_access_tiles,
+    )
+
+    for board_size in (6, 8, 10, 12):
+        assert routing.shed_access_tiles(board_size) == engine_shed_access_tiles(board_size)
+        for y in range(board_size):
+            for x in range(board_size):
+                assert routing.is_shed_adjacent([x, y], board_size) == engine_is_shed_adjacent((x, y), board_size)
 
 
 # --- Dependency direction (CLAUDE.md rule 2 / agent-design.md section 2.6) ---

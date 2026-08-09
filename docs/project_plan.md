@@ -26,18 +26,21 @@
 | 0 | Foundation | **Done** |
 | 1 | Observability infrastructure | **Done** |
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
-| 3 | Routing and execution (Layer B) | **Implemented on `phase-3-routing-execution`, awaiting review — not merged** |
+| 3 | Routing and execution (Layer B) | **B1/B2/B3 fixed 2026-08-09; awaiting final review pass before merge** |
 | 4 | Portfolio layer (Layer A) and v1 completion | Not started |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0-2 merged to `master` (fast-forward). Phase 3 (`agent/routing.py`,
-G1–G7 in `agent/actions.py`, `tests/test_routing.py`) is implemented on branch
-`phase-3-routing-execution` and awaiting developer review before merge — see the Done
-Means section below for the honest measured result, including one bar (zero
-plant/animal losses on every seed) that is not fully met and why.**
+**Current phase: Phase 0-2 merged to `master` (fast-forward). Phase 3
+(`agent/routing.py`, G1–G7 in `agent/actions.py`, `tests/test_routing.py`) is on branch
+`phase-3-routing-execution`. Reviewed 2026-08-09 and sent back with two blockers; both are
+now fixed, along with a third (B3) found while re-verifying. Measured across 15 seeds:
+animal losses 52 → 22, plant losses 11 → 9, mean money $15,082 → $20,086, with
+`postcondition_failures` and `shed_discard_events` at 0/15 and §6.5's day-4 goose opening
+intact. 244 tests pass. **Awaiting a final review pass before merge — Phase 4 is not yet
+authorized.** See "B1/B2 fix pass (2026-08-09)" in the Phase 3 section below.**
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -566,17 +569,26 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
       zero across a 15-seed sweep: `postcondition_failures` (a same-turn PLANT
       seed-reservation race against the engine's atomic per-crop check, plus two Phase 1
       telemetry false-positive classes at day-boundary turns) and `shed_discard_events`.
-      What remains is section 6.5's own resolved `_FEED_DAYS_BUFFER = 2` feed-security
-      rule genuinely not being enough buffer against WHEAT's bursty (not smooth)
-      production on some seeds: 15-seed sweep at the resolved value found plant losses
-      0–2/episode (mean 0.73) and animal losses 0–9/episode (mean 3.47), never cascading
-      or repeating on one animal. Raising the buffer to 3–6 cut this substantially but
-      was reverted after a sweep found it delays section 6.5's *other* resolved decision
-      (`geese from day 4`) past day 20 on some seeds — trading one resolved decision away
-      to look better against a different one. Full writeup: `tests/test_routing.py`'s
-      module docstring and the 2026-08-08 `project_log.md` entry. Likely needs either
-      Phase 4 pacing herd growth against actual wheat throughput, or Phase 6
-      look-ahead — not a further Phase 3 buffer tweak.
+      **Two distinct causes, not one — the original blended "economic limit" story was
+      wrong and is corrected here.** B1/B2/B3 (below) fixed the routing half; the other
+      half is accepted as Phase 4's.
+
+      *Cause 1 — a routing defect (FIXED).* Section 2.2's step-5 `DELIVER` tier was never
+      implemented, so harvested wheat stranded in unit inventories where the shed-reading
+      feed logic could not see it: 68 turns on seed 3 with animals starving beside 20
+      units of undelivered wheat. Now a first-class tier.
+
+      *Cause 2 — end-of-season supply exhaustion (ACCEPTED, Phase 4's).* WHEAT's planting
+      cutoff is day 26, so feed production winds down before the season ends on day 29.
+      **20 of the 22 remaining animal losses fall on or after day 25**, with zero wheat in
+      the shed, in any inventory, or standing harvestable. Because `reward` is money alone
+      and a live animal scores nothing at game end, an animal lost on day 27 forfeits only
+      its last egg or two — near-costless. The open question is portfolio pacing (how
+      large a herd to carry into the final week), not dispatch.
+
+      Measured after the fixes (15 seeds): animal losses **52 → 22** (mean 3.47 → 1.47),
+      plant losses **11 → 9**, mean money **$15,082 → $20,086**, clean seeds **2/15 →
+      4/15**. `postcondition_failures` and `shed_discard_events` remain **0/15**.
 - [x] Silent-no-op count **< 5 per episode**, from *both* counter sources — with one
       clarification found during implementation: `metrics.guard_trips` also counts
       `maxMarketOrdersPerTurn` queue-cap truncation on purpose (agent-design.md §2.2 —
@@ -588,11 +600,15 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 - [x] Zero end-of-day shed discard events — 0/15 seeds swept.
 - [x] Idle-turn count is explainable — the board inspector shows units are walking or
       acting, not stalled; no unexplained idle spikes found while debugging.
-- [x] Every animal receives `CARE` every day it is alive — `CARE` sits in tier 3 of
-      `_TIER_ORDER`, ahead of `HARVEST`/`BUILD`/`PLANT`, and is checked directly by
-      `_task_still_valid`.
+- [~] Every animal receives `CARE` every day it is alive — **marked `[x]` originally on
+      code structure alone (`CARE` sits in tier 3 of `_TIER_ORDER`, ahead of
+      `HARVEST`/`BUILD`/`PLANT`); the 2026-08-09 review measured it instead: 48/50
+      animal-days cared (96%), 2 missed, on seed 1 — a zero-loss seed.** Close to the bar
+      but not the "every animal, every day" the item states. See follow-up N2.
 - [x] Geese are harvested at least every other day — `HARVEST` outranks `BUILD`/`PLANT`
       in `_TIER_ORDER` and persists as an assignment until `yield_units` is drained.
+      **Measured in the 2026-08-09 review: 0 events of a goose sitting at or above
+      `max_held = 4` at a day boundary — no silently discarded eggs.**
 - [x] The Day 0–10 build order is written into `agent-design.md` §6.5 (done ahead of
       Phase 3, by simulation, 2026-08-08) and Phase 3 implements it as `default_intent`'s
       placeholder; land purchase order verified by `test_land_purchase_precedes_animal_purchase`.
@@ -637,19 +653,204 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
   (`agent-design.md` §2.2a): cluster shed-outward, greedy router. Answered *fully*, not
   partially, and not deferred to Phase 6.
 
+### B1/B2 fix pass (2026-08-09) — both blockers closed, plus a third found while verifying
+
+Implements the fixes the review below specified. **244 tests pass** (was 242).
+
+| | animals lost | plants lost | mean money | clean seeds | 1st-goose worst |
+|---|---|---|---|---|---|
+| As shipped (buffer=2, no DELIVER) | 52 | 11 | $15,082 | 2/15 | day 9 |
+| **After B1+B2+B3** | **22** | **9** | **$20,086** | **4/15** | **day 9** |
+
+`postcondition_failures` **0/15** and `shed_discard_events` **0/15** throughout. Worst
+per-turn p95 wall-clock 0.90 ms, against a 1,000 ms `actTimeout`.
+
+- **B1 — `_FEED_DAYS_BUFFER` 2 → 3.** The comment claiming "every value above 2" breaks
+  §6.5's day-4 opening is replaced with the values actually tested (2 rejected, 3
+  adopted, 4 and 6 rejected). `agent-design.md` §6.5's addendum is corrected too,
+  including the point that dropping `standing_wheat_yield` had already changed the other
+  side of that formula — so the multiplier was never independently "resolved at 2".
+- **B2 — `DELIVER` is now a real tier**, at §2.2's step-5 position (after `HARVEST`,
+  before `BUILD`/`PLANT`), in both `_TIER_ORDER` and `_GROWER_TIER_ORDER`. The global
+  `feed_still_needed` gate is gone; `_fallback_action` is gone with it, since banking
+  carried goods is now the tier's job and a unit reaching the fallback is genuinely idle.
+  Ordering does the work the old gate tried to do: `FEED` outranks `DELIVER`, so a unit
+  that *is* feeding keeps its wheat and a unit that is not banks it. `DELIVER` uses
+  `PLACE`, never `DROP` — re-derived from `_apply_unit_action`, whose `DROP` branch runs
+  `del inv[item]` unconditionally and destroys anything that will not fit, while `PLACE`
+  clamps to available room. Guarded by two new tests, one structural and one behavioural
+  (the stranded-wheat signature, now 0 turns).
+- **B3 — a bootstrap deadlock, found *because* B2 landed, fixed here.** `_sell_orders`
+  sized the wheat reserve to the *current* herd, but `feedable_herd_growth` will not
+  approve a purchase until the shed holds `buffer × (herd + 1)`. At herd 0 the reserve
+  pinned the shed at 1 unit, the gate read `1 // 3 == 0`, and no animal was ever bought —
+  a closed loop, measured on seed 1 as shed wheat stuck at exactly 1 for 13 straight days
+  with the first goose slipping to **day 26**. The conflict predates this phase; the
+  stranded-wheat bug was masking it, because wheat held in inventory is invisible to
+  `_sell_orders` and so drifted past the gate by accident. The reserve now covers one
+  animal beyond the current herd while the intent still wants more. **This is why the
+  first B1+B2 sweep read "0 losses, 15/15 clean": the herd had collapsed to 1–5 animals,
+  so there was almost nothing left to lose. That result was an artifact, not a success,
+  and is recorded here rather than reported as one.**
+
+**Follow-ups N1–N6 from the review, tracked:**
+
+- [x] **N1** — `routing.py` claimed a shed-geometry parity test that did not exist.
+      **Closed by writing it** (`test_shed_geometry_matches_the_engine`), importing the
+      engine's own `_shed_access_tiles`/`_is_shed_adjacent` rather than copy-pasting
+      expectations, same approach as `tests/test_constants.py`.
+- [x] **N2** — "CARE every day" checkbox corrected from `[x]` to `[~]` with its measured
+      96% (48/50 animal-days).
+- [ ] **N3 — Phase 4.** `_sell_orders` applies `floor = 1` from `_LIQUIDATION_DAY` (day
+      25, §2.5-resolved) directly, bypassing `DayIntent`. Not an invented strategy, but it
+      is Layer B deciding something Layer A owns. Fold into `portfolio.py`'s intent when
+      that exists.
+- [ ] **N4 — latent, documented, deliberately not "fixed".** `guarded_drop`'s
+      `shed_has_room` only checks for one free slot, but the engine's `DROP` destroys all
+      inventory it cannot fit. `routing.py` never calls it (`DELIVER` uses `PLACE`), so
+      hardening a path nothing uses would be defensive noise. Worth splitting §2.2's
+      combined `PLACE (shed drop) / DROP` row before anything does call it — two ops,
+      materially different failure modes, the same reason Phase 2 split the
+      `WATER`/`HARVEST`/`FERTILIZE` row.
+- [ ] **N5 — latent, documented.** `guarded_sell` and `guarded_place_shed_drop` do not
+      validate `n > 0`, which `_parse_order` rejects. Every current caller filters first.
+- [ ] **N6 — Phase 6.** `metrics` is the one object `route_turn` mutates (`farm`,
+      `private` and the input `RouterState` are all left untouched — verified). A rollout
+      planner must pass a throwaway `EpisodeMetrics` per discarded branch or health
+      counters absorb hypothetical actions.
+
+### Review outcome (2026-08-09) — **DO NOT MERGE YET: two blocking findings**
+
+> **Status: B1 and B2 both closed by the fix pass above (plus B3, found while
+> re-verifying). Kept unedited below as the record of what was found and why.**
+
+Full-diff review against `master`, with every load-bearing claim re-derived from engine
+source rather than taken from the implementation report. **242 tests pass; nothing is
+broken.** Both blocking findings are small and cheap to fix, but both would have Phase 4
+inherit a *false* problem statement, which is the F1 failure mode exactly — a wrong claim
+recorded in a design doc that downstream code then faithfully implements.
+
+**B1 — `_FEED_DAYS_BUFFER = 3` was rejected on evidence that never tested it, and the
+rejection is measurably wrong.** `agent/routing.py:74-85` states "every value above 2
+delayed the very first goose purchase well past §6.5's resolved 'day 4 onward'" — but the
+evidence cited is only for buffer=4 and buffer=6. Measured here across all 15 seeds,
+buffer=3 leaves the opening **byte-identical**:
+
+| | animals lost | plants lost | mean money | first-goose day, seeds 1-15 |
+|---|---|---|---|---|
+| buffer=2 (as shipped) | **52** | **11** | **$15,082** | `[9,4,7,4,9,4,4,4,4,4,4,4,4,4,4]` |
+| buffer=3 | **28** | **6** | **$17,798** | `[9,4,7,4,9,4,4,4,4,4,4,4,4,4,4]` — *identical* |
+
+That is a 46% cut in animal losses and +18% money for **zero** cost to the resolved
+opening. The reasoning behind keeping 2 is also internally inconsistent: this phase
+already (correctly — see B-verified below) removed §6.5's `standing_wheat_yield` capacity
+term, which makes the gate strictly *tighter* than §6.5 specified. Treating the multiplier
+as untouchable while having already changed the other side of the same formula does not
+hold together. §6.5's resolved decision is the *rule* (`capacity >= N x herd`); N is a
+parameter of a formula this phase already altered.
+
+**B2 — §2.2's step-5 "Deliver" tier is not implemented, and the module docstring claims it
+is.** `_TIER_ORDER` (`routing.py:36`) has no `DELIVER` entry, yet `routing.py:3-4` says it
+implements the "feed -> water -> care -> harvest -> **deliver** -> plant/build -> dig"
+loop. Delivery happens only inside `_fallback_action`, reached *only* when a unit has no
+assignment — and there it is gated by a **global** `feed_still_needed` check
+(`routing.py:554-558`) applied to a unit that by definition has no FEED task. The result is
+a deadlock: measured 68 turns on seed 3 where a unit held WHEAT, emitted `PASS`, and
+animals were unfed — while the `FEED`-assigned units *also* `PASS`ed because the shed was
+empty (`routing.py:600`). Harvested wheat has no priority-tier path back to the shed.
+Making the fallback bank what it carries recovers 8 animal-deaths and +$437 mean money on
+its own. This is a **silent** deviation from a resolved §2.2 decision — the phase brief
+asked for deviations to be flagged, not made quietly.
+
+**Combined, B1 + B2 measured: animals lost 52 -> 26, plants 11 -> 6, mean money
+$15,082 -> $17,872, clean seeds 2/15 -> 6/15**, with `postcondition_failures` and
+`shed_discard_events` still 0/15.
+
+**Consequence for the `[~]` Done Means item:** its *direction* was honest (it did not
+claim a pass), but its *diagnosis* was wrong. The residual is **not** purely "§6.5's 2-day
+buffer vs bursty wheat, needs Phase 4 pacing." Per-death tracing shows two distinct
+populations: seeds 6/14 die with `max_shed_wheat=0, max_carried=0, max_harvestable=0` —
+genuinely supply-limited, correctly Phase 4's problem; seed 3 dies with **20 wheat sitting
+in unit inventories** — a Phase 3 routing defect (B2). Conflating them understated what
+Phase 3 can still fix.
+
+**Non-blocking follow-ups** (fix here or carry into Phase 4, developer's call):
+
+- **N1.** `routing.py:107-109` claims `tests/test_routing.py` "asserts parity with the
+  engine's own `_shed_access_tiles`". **No such test exists.** The geometry itself was
+  re-derived here and *is* byte-identical to the engine, so there is no correctness
+  impact — but the claimed guard against future drift is absent. Either write the test or
+  drop the claim.
+- **N2.** Done-means "Every animal receives `CARE` every day it is alive" is marked `[x]`
+  but was justified by code structure, not measured. Measured: **48/50 animal-days (96%),
+  2 missed** on seed 1 (a zero-loss seed). Downgrade to `[~]` with the number.
+- **N3.** `_sell_orders` (`routing.py:757`) applies `floor = 1 if day >= _LIQUIDATION_DAY`,
+  overriding `DayIntent`. Day 25 is §2.5-resolved so this invents no strategy, but it
+  bypasses the `DayIntent` boundary Phase 4 is meant to build against. Move into
+  `default_intent`.
+- **N4.** `guarded_drop`'s `shed_has_room` only checks for **one** free slot, but the
+  engine's `DROP` destroys all inventory it cannot fit (`kaggriculture.py:339`, `del
+  inv[item]` is unconditional — re-verified). Partial loss remains possible. `routing.py`
+  never calls it (it uses `PLACE`, which is per-item and safe — a good choice), so this is
+  latent, not live. Worth splitting §2.2's combined `PLACE (shed drop) / DROP` row for the
+  same reason Phase 2 split the `WATER`/`HARVEST`/`FERTILIZE` row: two ops, materially
+  different failure modes.
+- **N5.** `guarded_sell` and `guarded_place_shed_drop` do not validate `n > 0`, which
+  `_parse_order` rejects. Every current caller filters first, so no live bug.
+- **N6.** `metrics` is the one object `route_turn` mutates. Phase 6 must pass a throwaway
+  `EpisodeMetrics` per discarded rollout branch or health counters absorb hypothetical
+  actions. Not a defect — noted so it is not discovered late.
+
+**Verified correct — checks that passed, listed so they are not re-litigated:**
+
+- **Guard re-derivation (done independently, not taken from the report).** `DROP`, `SELL`,
+  `BUY_SEED`, `PLACE` (shed-drop), `DIG`, `PICKUP` and the LOCKED-tile rule were all
+  re-derived from `_apply_unit_action` / `_commit_unit` / `_parse_order`. All correct. The
+  `DROP`-destroys-goods claim is real. `BUY_SEED` genuinely has no shed check while
+  `BUY_PRODUCT`/`BUY_ANIMAL` do. `SELL` reads the shed only. The LOCKED addendum's
+  reasoning — only `PICKUP`/`DROP`/`DIG` needed it, because every other guard's positive
+  check already requires `isinstance(tile, dict)` — is sound.
+- **Guard table row count is correctly 15, not 16.** G1-G7 were *documented* as rows in
+  Phase 2's merge-gate rewrite and *implemented* here; the LOCKED finding was folded into
+  the three affected rows plus a prose addendum rather than added as a row. All 8 new
+  guards have both passing and rejecting fixtures (`care` 4, `collect_fertilizer` 3, `dig`
+  7, `pickup` 4, `drop` 10, `place_shed_drop` 4, `sell` 2, `buy_seed` 2).
+- **`feedable_herd_growth` dropping `standing_wheat_yield` is genuinely the correct fix,
+  not a convenient one.** Re-derived: `_apply_unit_action`'s FEED branch is
+  `_inv_take(inv, "WHEAT", 1)` — the acting unit's inventory only. The sole paths into
+  inventory are `PICKUP` (from shed) and `HARVEST`. Standing `yield_units` is unreachable
+  by `FEED` without a `HARVEST`+`DROP` round trip. Correctly flagged in the §6.5 addendum
+  rather than changed silently.
+- **`RouterState` really is replayable** (the report's claim, verified directly):
+  `route_turn` mutates neither `farm`, `private`, nor the input `RouterState`; every guard
+  is read-only; `plant_reserved` is per-call. Phase 6 can branch on a copied state safely,
+  subject to N6.
+- **Board geometry** `shed_access_tiles` / `shed_centre` is byte-identical to the engine's
+  `_shed_access_tiles`.
+- **Goose harvest cadence genuinely met:** 0 events of a goose at/above `max_held` at a day
+  boundary — no silently discarded eggs.
+- **Non-scope held.** No §1.8 melon-posture table, no land ROI rule, no rollouts. Asset
+  counts are hardcoded fixtures, which Phase 3's non-scope explicitly permits.
+  `DayIntent` is a clean Layer A/B seam apart from N3.
+
 ### Review before authorizing Phase 4
 
-Read the board inspector output for days 1, 10 and 25, and `tests/test_routing.py`'s
-15-seed sweep result. The gate this phase actually clears is **routing-caused** loss:
-`postcondition_failures` and `shed_discard_events` at exactly 0/15 seeds, both real
-bug classes when nonzero and both fixed here. The residual loss that remains
-(0–9 animals, 0–2 plants per episode depending on seed) traces to section 6.5's own
-resolved 2-day feed-security buffer against bursty WHEAT production, not to a routing
-miss — see the Done Means section above and `tests/test_routing.py`'s module docstring
-for the full evidence trail. **Developer call needed:** whether this residual is
-acceptable to carry into Phase 4 (which could pace herd growth against measured wheat
-throughput and likely close most of the remaining gap), or whether it blocks the merge
-pending further work.
+**First pass done 2026-08-09 (verdict: do not merge, B1+B2). Fixes landed the same day
+(B1/B2/B3). A final pass is still owed before merge.**
+
+What the final pass should check, given the gate's purpose — that a farm losing assets to
+*routing misses* cannot be repaired by better portfolio choices layered on top:
+
+1. The routing half of the residual is now closed on the evidence given: the
+   stranded-wheat signature measures 0 turns, and 20 of the 22 remaining animal losses
+   fall on or after day 25 with no wheat anywhere. Confirm that split independently
+   rather than taking the numbers here on trust — the first B1+B2 sweep in this very
+   phase read "0 losses, 15/15 clean" and was an artifact of the herd collapsing.
+2. Herd size now settles at 3–8 animals against §1.6's committed ~20. That is a portfolio
+   question, not a dispatch one, but it should be an explicit, accepted inheritance for
+   Phase 4 rather than something discovered there.
+3. N3–N6 remain open by design; confirm they are still correctly scoped as
+   non-blocking.
 
 ---
 

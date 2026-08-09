@@ -33,7 +33,18 @@ from agent.telemetry import EpisodeMetrics
 # not a fallback reached only once every care task is exhausted -- section 6.5's
 # simulation found PLANT firing zero times all season when it was a fallback,
 # because daily animal chores saturated every unit.
-_TIER_ORDER = ("FEED", "WATER", "CARE", "HARVEST", "COLLECT_FERTILIZER", "DIG", "BUILD", "PLANT")
+# `DELIVER` sits where section 2.2 puts it -- step 5, after harvest, before
+# plant/build. It is the one tier whose target is not a tile needing work but
+# the shed itself, keyed off the acting unit's own inventory. It was missing
+# entirely until the 2026-08-09 review: delivery happened only as a fallback
+# for units with no assignment, gated on a *global* "is any animal unfed"
+# condition that had nothing to do with the acting unit's own task. A unit
+# that harvested wheat therefore refused to bank it and idled, while
+# FEED-assigned units idled against an empty shed -- 68 such turns on seed 3,
+# with animals starving beside 20 units of undelivered wheat. As a real tier
+# the ordering does the work instead: FEED outranks DELIVER, so a unit that
+# *is* feeding keeps its wheat, and a unit that is not banks it.
+_TIER_ORDER = ("FEED", "WATER", "CARE", "HARVEST", "COLLECT_FERTILIZER", "DELIVER", "DIG", "BUILD", "PLANT")
 
 # Fraction of the crew that works growth (PLANT/BUILD) ahead of animal chores,
 # reserved so growth is never fully starved. Section 2.2a / 6.5's simulation:
@@ -51,7 +62,12 @@ _TIER_ORDER = ("FEED", "WATER", "CARE", "HARVEST", "COLLECT_FERTILIZER", "DIG", 
 # there was nothing left in the pipeline to feed them, not because any
 # individual FEED/WATER assignment failed. WATER still leads: protecting an
 # already-growing tile from dying is still loss avoidance, not growth.
-_GROWER_TIER_ORDER = ("WATER", "PLANT", "BUILD", "HARVEST", "DIG", "FEED", "CARE", "COLLECT_FERTILIZER")
+# Growers carry `DELIVER` too, at the same relative rank (straight after
+# HARVEST): a reserved grower that harvests is exactly as capable of stranding
+# goods in its own inventory as any other unit.
+_GROWER_TIER_ORDER = (
+    "WATER", "PLANT", "BUILD", "HARVEST", "DELIVER", "DIG", "FEED", "CARE", "COLLECT_FERTILIZER",
+)
 _GROWER_SHARE = 0.35
 
 # Cap on simultaneously growing crop tiles per unit, so planting never outruns
@@ -71,18 +87,29 @@ _CROP_TILES_PER_UNIT = 4
 _LAST_PLANTING_HOUR = 9
 _DELIVERY_BUFFER_DAYS = 2  # section 2.5's per-crop planting cutoff
 _SEASON_DAYS = 30
-# Section 6.5's feed-security rule, verbatim: never buy an animal the farm
-# cannot feed for the *next 2 days*. This is a resolved value, not a tuning
-# knob -- tried raising it to 3-6 while chasing the residual starvation
-# losses below, and every value above 2 delayed the very first goose
-# purchase well past section 6.5's resolved "day 4 onward: first geese"
-# opening on at least one swept seed (buffer=4 pushed it to day 23 on one
-# seed; buffer=6, tried first, pushed a different seed past day 20). Kept at
-# the resolved 2 rather than silently trading that resolved opening away for
-# a better loss number -- see `agent-design.md`'s Phase 3 addendum and
-# `tests/test_routing.py`'s module docstring for the honest residual-risk
-# writeup this leaves.
-_FEED_DAYS_BUFFER = 2
+# Days of feed that must already be banked before an animal may be bought --
+# section 6.5's feed-security rule, which is a correctness rule, not a tuning
+# knob. Section 6.5 states the rule as
+# `shed_wheat + standing_wheat_yield >= 2 x (herd + purchase)`, but
+# `feedable_herd_growth` (see its docstring) had to drop the
+# `standing_wheat_yield` term outright: standing yield is not feed until a
+# HARVEST and a DROP have carried it in. Dropping a whole capacity term makes
+# the gate strictly *tighter* than section 6.5 specified, so the multiplier is
+# not independently "resolved at 2" -- it is one side of a formula whose other
+# side already changed, and it has to be re-measured, not inherited.
+#
+# Measured across 15 seeds (only these four values have been tested):
+#   buffer=2  52 animals / 11 plants lost, mean $15,082  -- shipped first, rejected
+#   buffer=3  28 animals /  6 plants lost, mean $17,798  -- ADOPTED
+#   buffer=4  first goose slips to day 23 on seed 1      -- rejected
+#   buffer=6  first goose slips past day 20 on a seed    -- rejected
+# 4 and 6 break section 6.5's resolved "day 4 onward: first geese" opening.
+# 3 does not: first-goose day is byte-identical to buffer=2 on all 15 seeds
+# (`[9,4,7,4,9,4,4,4,4,4,4,4,4,4,4]`), so it costs that opening nothing.
+# An earlier revision of this comment claimed "every value above 2" delays the
+# opening; that was an overgeneralisation from the 4-and-6 evidence, never
+# tested at 3, and the 2026-08-09 review disproved it.
+_FEED_DAYS_BUFFER = 3
 # A unit only ever feeds ONE animal per assignment cycle under this module's
 # 1-unit-per-1-task model (no route-batching where one unit visits several
 # animals per shed trip -- that is a real gap against section 2.2's "PICKUP
@@ -143,6 +170,27 @@ def _manhattan(a: tuple[int, int], b: tuple[int, int]) -> int:
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
+def _nearest_usable_shed_tile(
+    farm: dict[str, Any], position: list[int], board_size: int
+) -> tuple[int, int] | None:
+    """The closest shed-access tile this unit can actually act from, or `None`.
+
+    Three of the four centre tiles start `"LOCKED"`, and every non-movement
+    action no-ops while standing on one (`usable_shed_position`). Walking to
+    the nearest *usable* one rather than always to index 0 (NW, the only tile
+    guaranteed unlocked from turn 0) saves the whole crew a detour once more
+    quadrants are bought, and cannot strand a unit on a locked tile.
+    """
+    best, best_distance = None, None
+    for xy in shed_access_tiles(board_size):
+        if _tile_at(farm, xy) == "LOCKED":
+            continue
+        distance = _manhattan(tuple(position), xy)
+        if best_distance is None or distance < best_distance:
+            best, best_distance = xy, distance
+    return best
+
+
 def _step_toward(position: list[int], target: tuple[int, int], board_size: int) -> list[str] | None:
     """One movement op reducing Manhattan distance to `target`, or `None` if already there."""
     dx, dy = target[0] - position[0], target[1] - position[1]
@@ -172,6 +220,24 @@ def _is_plant(tile: Any) -> bool:
 
 def _tile_at(farm: dict[str, Any], xy: tuple[int, int]) -> Any:
     return farm["tiles"][xy[1]][xy[0]]
+
+
+def _deliverable_items(inventory: dict[str, int]) -> dict[str, int]:
+    """What a unit is carrying that belongs in the shed (section 2.2 step 5).
+
+    Animals are excluded: they are carried to a coop/pasture, not banked, and
+    `_carried_animal_action` owns that. The exclusion is also load-bearing at
+    the engine level -- `_apply_unit_action`'s `PLACE` branch tries its
+    *animal-placement* mode first whenever `action[1] in ANIMALS`, so a
+    `PLACE GOOSE n` meant as a shed drop would be reinterpreted as a placement
+    attempt if the unit happened to be standing on an empty coop.
+
+    Everything else -- harvested crops, animal products, fertilizer -- is
+    deliverable, wheat very much included. Wheat sitting in a unit's inventory
+    is invisible to every *other* unit, because `FEED` reads only the acting
+    unit's own inventory and `PICKUP` draws only from the shed.
+    """
+    return {item: n for item, n in inventory.items() if n > 0 and item not in constants.ANIMALS}
 
 
 def scan_tasks(farm: dict[str, Any], day: int) -> dict[str, list[tuple[int, int]]]:
@@ -214,7 +280,12 @@ def scan_tasks(farm: dict[str, Any], day: int) -> dict[str, list[tuple[int, int]
 
 
 def _task_still_valid(farm: dict[str, Any], op: str, xy: tuple[int, int], day: int) -> bool:
-    """Whether a previously-assigned task still needs doing -- drives assignment persistence."""
+    """Whether a previously-assigned task still needs doing -- drives assignment persistence.
+
+    `DELIVER` is deliberately not handled here: its validity depends on the
+    acting unit's inventory rather than on any tile, so `refresh_assignments`
+    checks it separately against that unit's own goods.
+    """
     tile = _tile_at(farm, xy)
     if op == "FEED":
         return _is_animal(tile) and not tile.get("fed_today")
@@ -259,6 +330,7 @@ def _pick_task(
     can_feed: bool,
     can_plant: bool,
     can_build: bool,
+    deliver_target: tuple[int, int] | None,
     tier_order: tuple[str, ...],
 ) -> tuple[str, tuple[int, int]] | None:
     """Nearest unclaimed task in the highest non-empty priority tier.
@@ -266,11 +338,22 @@ def _pick_task(
     `BUILD` is the one tier not chosen by proximity to the unit -- its list is
     pre-sorted shed-outward in `scan_tasks`, so this just takes the first
     unclaimed entry to preserve that ordering.
+
+    `DELIVER` does not come from `tasks` at all and ignores `taken`: its target
+    is the shed, which is a shared destination rather than a unit of work, so
+    any number of units may head there at once. `deliver_target` is `None` when
+    this unit has nothing to bank (or no reachable unlocked shed tile), which
+    is what makes the tier inapplicable.
     """
-    allowed = {"FEED": can_feed, "PLANT": can_plant, "BUILD": can_build}
+    allowed = {
+        "FEED": can_feed, "PLANT": can_plant, "BUILD": can_build,
+        "DELIVER": deliver_target is not None,
+    }
     for tier in tier_order:
         if not allowed.get(tier, True):
             continue
+        if tier == "DELIVER":
+            return tier, deliver_target  # type: ignore[return-value]
         candidates = tasks.get(tier, [])
         if tier == "BUILD":
             for xy in candidates:
@@ -339,12 +422,28 @@ def refresh_assignments(
     """Drop invalid assignments, then fill any unit left without one. Returns a new
     `RouterState` rather than mutating in place, matching this module's stateless
     contract."""
-    kept = {
-        idx: (op, xy)
-        for idx, (op, xy) in router_state.assignments.items()
-        if idx < len(positions) and _task_still_valid(farm, op, xy, day)
-    }
-    taken = {xy for _, xy in kept.values()}
+    inventories = private["inventories"]
+    board_size = len(farm["tiles"])
+
+    def _inventory_of(idx: int) -> dict[str, int]:
+        return inventories[idx] if idx < len(inventories) else {}
+
+    kept: dict[int, tuple[str, tuple[int, int]]] = {}
+    for idx, (op, xy) in router_state.assignments.items():
+        if idx >= len(positions):
+            continue
+        # DELIVER stays valid while the unit still has something to bank;
+        # every other tier is judged against the tile it targets.
+        still_valid = (
+            bool(_deliverable_items(_inventory_of(idx))) if op == "DELIVER"
+            else _task_still_valid(farm, op, xy, day)
+        )
+        if still_valid:
+            kept[idx] = (op, xy)
+
+    # DELIVER targets are excluded from `taken`: the shed is a shared
+    # destination, not an exclusive unit of work.
+    taken = {xy for op, xy in kept.values() if op != "DELIVER"}
     feeders = sum(1 for op, _ in kept.values() if op == "FEED")
     feeders_allowed = len(tasks["FEED"])
     can_plant = _can_plant(farm, private, day, hour, len(positions))
@@ -354,15 +453,23 @@ def refresh_assignments(
     for idx, position in enumerate(positions):
         if idx in kept:
             continue
+        deliver_target = (
+            _nearest_usable_shed_tile(farm, position, board_size)
+            if _deliverable_items(_inventory_of(idx)) else None
+        )
         tier_order = _GROWER_TIER_ORDER if idx < n_growers else _TIER_ORDER
-        picked = _pick_task(position, tasks, taken, feeders < feeders_allowed, can_plant, can_build, tier_order)
+        picked = _pick_task(
+            position, tasks, taken, feeders < feeders_allowed,
+            can_plant, can_build, deliver_target, tier_order,
+        )
         if picked is None:
             continue
         op, xy = picked
         if op == "FEED":
             feeders += 1
         kept[idx] = (op, xy)
-        taken.add(xy)
+        if op != "DELIVER":
+            taken.add(xy)
 
     return RouterState(assignments=kept)
 
@@ -444,7 +551,8 @@ def _fetch_animal_from_shed(
             return None
         if shed_adjacent:
             return ["PICKUP", animal, "1"]
-        return _step_toward(position, shed_access_tiles(board_size)[0], board_size)
+        target = _nearest_usable_shed_tile(farm, position, board_size)
+        return _step_toward(position, target, board_size) if target else None
     return None
 
 
@@ -525,7 +633,7 @@ def _plant_crop(
 
 
 def _restock_wheat_for_feeding(
-    metrics: EpisodeMetrics, private: dict[str, Any], position: list[int],
+    metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], position: list[int],
     standing_tile: Any, board_size: int, shed_adjacent: bool,
 ) -> list[str] | None:
     """FEED reads the acting unit's own inventory, never the shed (section 2.2) --
@@ -536,38 +644,35 @@ def _restock_wheat_for_feeding(
     if shed_adjacent:
         qty = min(_PICKUP_BATCH, private["shed"]["WHEAT"])
         return actions.guarded_pickup(metrics, standing_tile, shed_adjacent, "WHEAT", qty, private["shed"])
-    return _step_toward(position, shed_access_tiles(board_size)[0], board_size)
+    target = _nearest_usable_shed_tile(farm, position, board_size)
+    return _step_toward(position, target, board_size) if target else None
 
 
-def _fallback_action(
-    metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], unit_index: int,
-    position: list[int], inventory: dict[str, int], standing_tile: Any, board_size: int, shed_adjacent: bool,
+def _deliver_action(
+    metrics: EpisodeMetrics, private: dict[str, Any], position: list[int], target: tuple[int, int],
+    inventory: dict[str, int], standing_tile: Any, board_size: int, shed_adjacent: bool,
 ) -> list[str]:
-    """Nothing assigned: bank whatever this unit is carrying, else idle.
+    """Execute the `DELIVER` tier: walk to the shed and bank one carried item.
 
-    Wheat is deliberately excluded while any animal still needs feeding this
-    turn -- dropping feed a unit is carrying and re-fetching it next turn is
-    exactly the thrash section 2.2a's simulation found (478 PICKUPs for 331
-    FEEDs before this exclusion existed).
+    Uses `PLACE <item> <n>`, never `DROP`. Both are shed-drop ops, but
+    `_apply_unit_action`'s `DROP` branch iterates the whole inventory and runs
+    `del inv[item]` *unconditionally* -- whatever does not fit in the shed is
+    destroyed, not left in hand. `PLACE` clamps to the room available
+    (`n = min(n, room)`) and moves only that much, so a full shed costs a turn
+    instead of the goods. One item per turn is the price of that safety; a unit
+    carrying several kinds banks them over consecutive turns.
     """
-    carried = {item: n for item, n in inventory.items() if n > 0}
-    feed_still_needed = any(
-        _is_animal(tile) and not tile.get("fed_today") for row in farm["tiles"] for tile in row
-    )
-    if feed_still_needed:
-        carried.pop("WHEAT", None)
+    if not actions.unit_is_at(position, list(target)):
+        move = _step_toward(position, target, board_size)
+        return move if move else ["PASS"]
+    carried = _deliverable_items(inventory)
     if not carried:
         return ["PASS"]
-    if shed_adjacent:
-        item, qty = next(iter(carried.items()))
-        return actions.guarded_place_shed_drop(
-            metrics, standing_tile, shed_adjacent, item, qty, inventory,
-            private["shed"], constants.SHED_CAPACITY,
-        )
-    # Always walk toward index 0 (NW), the one shed-access tile guaranteed
-    # unlocked from game start -- not `unit_index % 4`, which could target a
-    # still-locked tile the unit would then be stuck unable to use.
-    return _step_toward(position, shed_access_tiles(board_size)[0], board_size)
+    item, qty = next(iter(carried.items()))
+    return actions.guarded_place_shed_drop(
+        metrics, standing_tile, shed_adjacent, item, qty, inventory,
+        private["shed"], constants.SHED_CAPACITY,
+    )
 
 
 def _unit_action(
@@ -588,13 +693,19 @@ def _unit_action(
         fetched = _fetch_animal_from_shed(farm, private, unit_index, position, board_size, shed_adjacent)
         if fetched is not None:
             return fetched
-        return _fallback_action(
-            metrics, farm, private, unit_index, position, inventory, standing_tile, board_size, shed_adjacent
-        )
+        # Nothing left to fall back to: banking carried goods is the DELIVER
+        # tier's job now, so a unit reaching here is genuinely idle.
+        return ["PASS"]
 
     op, xy = assignment
+    if op == "DELIVER":
+        return _deliver_action(
+            metrics, private, position, xy, inventory, standing_tile, board_size, shed_adjacent
+        )
     if op == "FEED" and inventory.get("WHEAT", 0) <= 0:
-        restock = _restock_wheat_for_feeding(metrics, private, position, standing_tile, board_size, shed_adjacent)
+        restock = _restock_wheat_for_feeding(
+            metrics, farm, private, position, standing_tile, board_size, shed_adjacent
+        )
         if restock is not None:
             return restock
         return ["PASS"]  # shed is also out of wheat; nothing this unit can do this turn
@@ -732,7 +843,7 @@ def _seed_orders(
 
 def _sell_orders(
     metrics: EpisodeMetrics, market_state: dict[str, Any], shed: dict[str, int],
-    intent: "DayIntent", day: int, herd_size: int,
+    intent: "DayIntent", day: int, herd_size: int, wants_more_animals: bool,
 ) -> list[list[str]]:
     """Build this turn's SELL orders.
 
@@ -745,13 +856,28 @@ def _sell_orders(
     own pickups have already drawn it down. Measured without this margin:
     wheat oscillated between ~0 and ~28 in the shed turn to turn, and animals
     starved during the troughs.
+
+    The reserve also covers **one animal beyond the current herd** while the
+    intent still wants more, and that is not a nicety -- without it the farm
+    cannot bootstrap at all. `feedable_herd_growth` will not approve a purchase
+    until the shed holds `_FEED_DAYS_BUFFER x (herd + 1)`, but a reserve sized
+    to the *current* herd sells everything above `herd x _FEED_DAYS_BUFFER`
+    first. At herd 0 that pins the shed at exactly `_PICKUP_BATCH` (1 unit),
+    the gate reads `1 // 3 == 0`, no animal is ever bought, the herd stays 0,
+    and the reserve stays 1 -- a closed loop. Measured directly on seed 1 while
+    re-verifying B2: shed wheat sat at exactly 1 for 13 consecutive days and the
+    first goose slipped from day 9 to day 26. This conflict predates the DELIVER
+    tier; it was merely hidden by the stranded-wheat bug B2 fixed, because wheat
+    stuck in a unit's inventory is invisible to `_sell_orders` (which reads only
+    the shed) and so accumulated past the gate by accident.
     """
     orders: list[list[str]] = []
     for item, held in sorted(shed.items(), key=lambda kv: -kv[1]):
         if held <= 0 or item in constants.ANIMALS:
             continue
         if item == "WHEAT":
-            reserve = herd_size * _FEED_DAYS_BUFFER + _PICKUP_BATCH
+            growth_headroom = 1 if wants_more_animals else 0
+            reserve = (herd_size + growth_headroom) * _FEED_DAYS_BUFFER + _PICKUP_BATCH
             qty = max(0, held - reserve)
         elif item in intent.sell_floor:
             floor = 1 if day >= _LIQUIDATION_DAY else intent.sell_floor[item]
@@ -783,7 +909,11 @@ def _market_orders(
         orders += _animal_orders(metrics, farm, private["shed"], intent)
         orders += _seed_orders(metrics, farm, private, intent, day)
     herd_size = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
-    orders += _sell_orders(metrics, market_state, private["shed"], intent, day, herd_size)
+    placed_or_held = herd_size + private["shed"].get("GOOSE", 0) + private["shed"].get("SHEEP", 0)
+    wants_more_animals = placed_or_held < intent.geese_target + intent.sheep_target
+    orders += _sell_orders(
+        metrics, market_state, private["shed"], intent, day, herd_size, wants_more_animals
+    )
     return actions.truncate_market_orders(metrics, orders, constants.MAX_MARKET_ORDERS_PER_TURN)
 
 

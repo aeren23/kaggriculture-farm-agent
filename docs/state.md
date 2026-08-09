@@ -3,28 +3,83 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-08
+**Last updated:** 2026-08-09
 
 ## Current Phase
 
-### **Phase 0-2 merged to `master`. Phase 3 implemented on `phase-3-routing-execution`, awaiting developer review — not merged.**
+### **Phase 0-2 merged to `master`. Phase 3's review blockers are fixed; awaiting a final review pass before merge.**
+
+**Update 2026-08-09 (fix pass).** The two blockers below (B1, B2) are closed, plus a third
+(B3) found while re-verifying them. **244 tests pass.** Measured across 15 seeds:
+
+| | animals lost | plants lost | mean money | clean seeds | 1st-goose worst |
+|---|---|---|---|---|---|
+| As shipped | 52 | 11 | $15,082 | 2/15 | day 9 |
+| **After fixes** | **22** | **9** | **$20,086** | **4/15** | **day 9** |
+
+`postcondition_failures` and `shed_discard_events` stayed 0/15; §6.5's day-4 goose opening
+is intact; worst per-turn p95 is 0.90 ms against a 1,000 ms budget.
+
+- **B1** — `_FEED_DAYS_BUFFER` 2 → 3, and the "every value above 2 breaks the opening"
+  claim replaced with what was actually tested (2 rejected, 3 adopted, 4 and 6 rejected).
+- **B2** — `DELIVER` is a real tier at §2.2's step-5 position; the global
+  `feed_still_needed` gate and `_fallback_action` are gone. Uses `PLACE`, not `DROP`
+  (the engine's `DROP` destroys anything that will not fit).
+- **B3** — a bootstrap deadlock B2 *exposed*: the wheat sell-reserve was sized to the
+  current herd while the feed gate needs `buffer × (herd + 1)`, so at herd 0 the shed
+  pinned at 1 unit and no animal was ever bought. Measured on seed 1 as shed wheat stuck
+  at exactly 1 for 13 days with the first goose slipping to day 26. **This is also why
+  the first post-B1/B2 sweep read "0 losses, 15/15 clean" — the herd had collapsed to
+  1–5 animals, so there was nothing left to lose. That was an artifact, not a success.**
+
+**Remaining residual, honestly characterised:** 20 of the 22 animal losses fall on or
+after day 25, with zero wheat in the shed, in any inventory, or standing harvestable —
+genuine end-of-season exhaustion after WHEAT's day-26 planting cutoff. Since `reward` is
+money alone and a live animal scores nothing at game end, an animal lost on day 27
+forfeits only its last egg or two. Herd size settles at 3–8 against §1.6's ~20; that is
+Phase 4's pacing question, and an explicit inheritance rather than a surprise.
+
+---
+
+**Original review record (2026-08-09, first pass) — kept for history:**
 
 `agent/routing.py` (priority loop, dispatch, market orders) and G1–G7's guards in
-`agent/actions.py` are both built and tested (242 tests pass, `uv run pytest`). One Done
-Means bar is **not fully met and is flagged for review, not hidden**: zero plant/animal
-losses does not hold on every seed. Full detail in `docs/project_plan.md`'s Phase 3
-Done Means section, `docs/architecture/agent-design.md` §6.5's Phase 3 addendum, and
-`tests/test_routing.py`'s module docstring. Short version: eight real correctness bugs
-were found via full-episode tracing and fixed (a same-turn PLANT seed-reservation race,
-an animal-fetch priority inversion, two Phase 1 telemetry false-positive classes at
-day-boundary turns, a feed-capacity overcounting bug, a too-late planting-cutoff risk,
-and a grower-share BUILD-vs-PLANT priority inversion that was starving WHEAT
-replanting) — after which `postcondition_failures` and `shed_discard_events` both sit
-at exactly 0 across a 15-seed sweep. What remains is section 6.5's own resolved 2-day
-feed-security buffer genuinely not covering WHEAT's bursty production on every seed
-(0–9 animals lost, 0–2 plants lost per episode depending on seed); raising the buffer
-was tried and reverted because it broke a *different* resolved decision (geese from
-day 4).
+`agent/actions.py` are built and tested (**242 tests pass**, `uv run pytest`). Nothing is
+broken. The review re-derived every load-bearing claim from engine source rather than
+taking the implementation report at its word, and found two things that block merge —
+not because they are large, but because each would hand Phase 4 a **false** problem
+statement, which is the F1 failure mode (a wrong claim in a doc that code then faithfully
+implements).
+
+- **B1 — a strictly-better feed-buffer value was rejected on evidence that never tested
+  it.** `routing.py` records that "every value above 2" delays §6.5's resolved "geese from
+  day 4" opening, citing only buffer=4 and buffer=6. Re-measured across all 15 seeds:
+  **buffer=3 leaves first-goose day byte-identical** while cutting animal losses 52→28,
+  plant losses 11→6, and raising mean money 18% ($15,082 → $17,798).
+- **B2 — §2.2's step-5 "deliver" tier is not implemented, though the module docstring says
+  it is.** `_TIER_ORDER` has no `DELIVER`. Delivery only happens in `_fallback_action`,
+  where a *global* "any animal unfed" check strands wheat in a unit's pocket: measured 68
+  turns on seed 3 where a unit held WHEAT and `PASS`ed while animals starved and
+  `FEED`-assigned units also `PASS`ed on an empty shed.
+
+Fixing both, measured: **animals lost 52 → 26, plants 11 → 6, mean money $15,082 →
+$17,872, clean seeds 2/15 → 6/15**, with `postcondition_failures` and
+`shed_discard_events` still 0/15.
+
+The residual loss is **two** problems, not one as originally recorded: seeds 6/14 die with
+zero wheat anywhere (genuinely supply-limited — Phase 4's pacing problem, correctly
+diagnosed), while seed 3 dies with 20 wheat sitting in unit inventories (B2, a Phase 3
+defect). Six non-blocking follow-ups (N1–N6) are listed in `docs/project_plan.md`'s
+"Review outcome (2026-08-09)".
+
+**What the review confirmed as correct** (so it is not re-litigated): all eight new guards
+independently re-derived from `_apply_unit_action`/`_commit_unit`/`_parse_order` and
+correct, each with passing and rejecting fixtures; the guard table's 15 rows are right
+(G1–G7 were *documented* in Phase 2, *implemented* here); `feedable_herd_growth` dropping
+§6.5's `standing_wheat_yield` term is genuinely the right fix, not a convenient one;
+`RouterState` really is replayable for Phase 6 (`route_turn` mutates neither `farm`,
+`private`, nor its input state); board geometry is byte-identical to the engine; goose
+harvest cadence genuinely met (0 at-cap events); non-scope held.
 
 Phase 2 is on branch `phase-2-state-and-actions` and went through **three** review passes:
 an initial full review (findings F1–F5), a fix-up pass (F1 and F4 fixed), and a
@@ -209,11 +264,12 @@ place; this file summarizes status.
 
 ## What's In Progress / Unfinished
 
-- **Phase 3 awaiting developer review before merge to `master`.** Not blocked on more
-  implementation work — the open item is a developer decision on whether the residual
-  loss rate (see Current Phase, above) is acceptable to carry into Phase 4 or needs
-  further work first. `docs/project_plan.md`'s "Review before authorizing Phase 4"
-  note under Phase 3 has the specific question.
+- **Phase 3 awaiting a final review pass before merge.** B1/B2/B3 are fixed and
+  re-verified; nothing is known to be outstanding. The final pass should independently
+  confirm the routing-versus-supply split rather than trust the numbers recorded here —
+  this phase already produced one sweep that looked perfect (0 losses, 15/15 clean) and
+  was an artifact. `docs/project_plan.md`'s "B1/B2 fix pass (2026-08-09)" has the full
+  evidence and the N1–N6 follow-up state (N1 and N2 closed; N3–N6 open by design).
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s module
   docstring documents the `run_log.jsonl` schema in the meantime;
   `agent-design.md` §5.4 lists the health metrics the eventual doc needs to cover.
@@ -229,11 +285,14 @@ place; this file summarizes status.
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Developer review of Phase 3, then merge `phase-3-routing-execution` to `master`.**
-   Not to be merged without that review, per the project's one-phase-at-a-time workflow.
-2. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate.
-   Good candidate to also close Phase 3's residual loss rate, by pacing herd growth
-   against measured wheat throughput instead of `routing.py`'s static per-purchase gate.
+1. **Final review pass on Phase 3, then merge `phase-3-routing-execution` to `master`.**
+   Phase 4 is **not** authorized until that lands, per the one-phase-at-a-time workflow.
+2. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate
+   (mean is currently $20,086 with no portfolio layer at all). Inherits two explicit,
+   accepted items from Phase 3: the late-season feed exhaustion that accounts for 20 of
+   22 remaining animal losses, and a herd that settles at 3–8 against §1.6's ~20 —
+   both the same underlying question of pacing herd growth against measured wheat
+   throughput instead of `routing.py`'s static per-purchase gate. Also owns N3.
 3. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
 4. **Phases 6–8 — v2 planner, second submission, conditional v3.**
@@ -247,13 +306,14 @@ place; this file summarizes status.
   from this 12-core dev machine, extrapolated to Kaggle's 1.6 vCPU by assuming an 8x
   slowdown. This has not been measured on real Kaggle hardware. It gates the v2 rollout
   budget — resolve with the Phase 5 canary submission.
-- **Residual starvation/watering-loss risk, carried from Phase 3 into Phase 4.** Not
-  "undesigned" (the Day 0–10 opening and the routing/layout algorithm are both resolved
-  and implemented — see `agent-design.md` §6.5 and §2.2a) but not fully closed:
-  section 6.5's own resolved 2-day feed-security buffer, correctly implemented, still
-  permits occasional starvation on some seeds against WHEAT's bursty production. See
-  Current Phase, above, for the honest measured numbers. Phase 4's adaptive portfolio
-  sizing is the most likely place to close this.
+- **Residual starvation risk — the Phase 3 half is fixed; the Phase 4 half is accepted.**
+  Not "undesigned" (the Day 0–10 opening and the routing/layout algorithm are both
+  resolved and implemented — `agent-design.md` §6.5 and §2.2a). The 2026-08-09 review
+  split it in two and the fix pass closed the routing half (B1/B2/B3, worth 30 of 52
+  animal losses and +$5,004 mean money). What remains is genuine end-of-season feed
+  exhaustion after WHEAT's day-26 planting cutoff — 20 of 22 remaining losses fall on or
+  after day 25 with no wheat anywhere, and each costs only the animal's last egg or two
+  since live animals score zero at game end. Phase 4's portfolio pacing owns it.
 - **Melon-race dynamics unvalidated.** The ~15-tile position size and the opponent-tile
   posture table (`agent-design.md` §1.8) are derived from the price curve, not from
   observed play. Needs self-play testing once v1 exists.

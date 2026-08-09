@@ -854,29 +854,50 @@ attributable to the opening alone. Full tables: `docs/research/simulation-result
 > shared-policy control makes valid; the levels are not offered as a validation of §1.9,
 > which still owes a measurement in Phase 4.
 
-> **Phase 3 addendum (2026-08-08): the feed-security formula's `standing_wheat_yield`
-> term is a real bug, found and fixed during implementation, not re-litigated.** The
-> formula above, `shed_wheat + standing_wheat_yield >= 2 × (herd + purchase)`, counts a
-> wheat tile's currently-accumulated `yield_units` as feed capacity the moment it
-> exists on the plant. It is not: `FEED` reads only the acting unit's own inventory,
-> filled by `PICKUP` from `shed`, and getting standing yield into the shed needs a
-> `HARVEST` then a `DROP` — both compete with every other tile for the same crew-time
-> this whole phase is about. A live 30-day multi-seed trace found this approved animal
-> purchases against wheat that existed on a plant but had not been carried in yet, and
-> animals starved waiting for a harvest trip that never came before their 2-day clock
-> ran out (`agent/routing.py`'s `feedable_herd_growth`, which owns this rule
-> provisionally pending Phase 4's `portfolio.py`, now counts only `shed` stock). The
-> `2 ×` buffer-days constant itself was **not** changed — a live sweep of raising it to
-> 3–6 while chasing residual starvation losses found every value above 2 delays this
-> same section's "day 4 onward: first geese" past day 20 on at least one seed, trading
-> this resolved opening away for a better loss number. Net result, honestly measured
-> (`tests/test_routing.py`, 15-seed sweep): `postcondition_failures` and
-> `shed_discard_events` both fixed to exactly 0/15; plant losses 0–2/episode
-> (mean 0.73) and animal losses 0–9/episode (mean 3.47) remain — see
-> `docs/project_plan.md`'s Phase 3 Done Means and the 2026-08-08 `project_log.md` entry
-> for the full trail. This residual is flagged for review, not silently resolved: it
-> most likely needs Phase 4 to pace herd growth against measured wheat throughput
-> rather than a static per-purchase gate.
+> **Phase 3 addendum (2026-08-08, corrected 2026-08-09 after review).**
+>
+> **The `standing_wheat_yield` term in the formula above is wrong, and Phase 3 dropped
+> it.** `shed_wheat + standing_wheat_yield >= 2 × (herd + purchase)` counts a wheat
+> tile's accumulated `yield_units` as feed capacity the moment it appears on the plant.
+> It is not: `FEED` reads only the acting unit's own inventory, filled by `PICKUP` from
+> `shed`, so standing yield becomes feed only after a `HARVEST` *and* a delivery to the
+> shed — both competing with every other tile for the crew-time this phase is about. A
+> 30-day multi-seed trace found this approving purchases against wheat that existed on a
+> plant but had not been carried in, with animals starving before their clock ran out.
+> `agent/routing.py`'s `feedable_herd_growth` (which owns this rule provisionally until
+> Phase 4's `portfolio.py`) now counts **shed stock only**.
+>
+> **The multiplier is 3, not 2 — and the original addendum's reasoning for keeping 2 was
+> wrong.** That reasoning was: "2 is resolved by §6.5, and a sweep showed every value
+> above 2 delays this section's day-4 goose opening." Both halves failed review. The
+> sweep only ever tested 4 and 6; **buffer=3 was never measured**, and when it was, it
+> left first-goose day byte-identical to buffer=2 across all 15 seeds while cutting
+> losses substantially. The "2 is resolved" half was also internally inconsistent:
+> dropping `standing_wheat_yield` removes a whole capacity term and makes the gate
+> strictly *tighter* than this section specified, so the multiplier is one side of a
+> formula whose other side had already changed — it had to be re-measured, not
+> inherited. **The resolved decision this section owns is the rule (`capacity >= N ×
+> (herd + purchase)`, never buy what you cannot feed); N is an implementation parameter.**
+> Tested values: 2 (rejected), **3 (adopted)**, 4 and 6 (rejected — those genuinely do
+> push the first goose to day 23+).
+>
+> **The residual was two populations, not one.** The original addendum blamed it all on
+> the buffer-versus-bursty-wheat story. Per-death tracing found:
+> - *A routing defect (fixed).* §2.2's step-5 `DELIVER` tier was never implemented;
+>   harvested wheat stranded in unit inventories, invisible to the shed that feeders draw
+>   from. 68 such turns on seed 3, animals starving beside 20 units of undelivered wheat.
+> - *Genuine end-of-season supply exhaustion (accepted).* WHEAT's planting cutoff is day
+>   26, so feed production winds down before the season ends. **20 of the 22 remaining
+>   animal losses fall on or after day 25**, with no wheat anywhere. Since
+>   `reward = farms[player]["money"]` and a live animal scores zero at game end, an
+>   animal lost on day 27 forfeits only its last egg or two. This is Phase 4's pacing
+>   question — how large a herd to carry into the final week — not a dispatch failure.
+>
+> Measured after the fixes (15 seeds): `postcondition_failures` **0/15**,
+> `shed_discard_events` **0/15**, animal losses **52 → 22**, plant losses **11 → 9**,
+> mean money **$15,082 → $20,086**, clean seeds **2/15 → 4/15**, first-goose worst case
+> day **9**. Full trail: `docs/project_plan.md`'s Phase 3 section and the 2026-08-09
+> `project_log.md` entry.
 
 ### 6.6 Precedent has limited transfer
 
