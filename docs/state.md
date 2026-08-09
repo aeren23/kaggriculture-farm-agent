@@ -7,10 +7,26 @@
 
 ## Current Phase
 
-### **Phase 0-2 merged to `master`. Phase 3's review blockers are fixed; awaiting a final review pass before merge.**
+### **Phase 3 complete and approved for merge. Phase 4 (Portfolio layer) is authorized to begin.**
 
-**Update 2026-08-09 (fix pass).** The two blockers below (B1, B2) are closed, plus a third
-(B3) found while re-verifying them. **244 tests pass.** Measured across 15 seeds:
+Phase 3 went through three review passes. Pass 2 returned it with two blockers; those plus
+a third found while re-verifying are fixed, and pass 3 confirmed the fixes, the health
+metrics, dependency direction and the full suite (**245 tests pass**). The one item pass 3
+found under-stated — that the herd settles at 3–8 against §1.6's ~20 — now sits in Phase
+4's own Scope section rather than only in Phase 3's review notes.
+
+**Final measured state, 15 seeds:**
+
+| | animals lost | plants lost | mean money | clean seeds | 1st-goose worst |
+|---|---|---|---|---|---|
+| As shipped | 52 | 11 | $15,082 | 2/15 | day 9 |
+| **Final** | **22** | **9** | **$20,086** | **4/15** | **day 9** |
+
+`postcondition_failures` **0/15** and `shed_discard_events` **0/15** (re-measured on the
+final code, not just before B3); worst per-turn p95 **0.84 ms** against a 1,000 ms budget;
+§6.5's day-4 goose opening intact.
+
+**Details of the three blockers, for history:**
 
 | | animals lost | plants lost | mean money | clean seeds | 1st-goose worst |
 |---|---|---|---|---|---|
@@ -264,12 +280,10 @@ place; this file summarizes status.
 
 ## What's In Progress / Unfinished
 
-- **Phase 3 awaiting a final review pass before merge.** B1/B2/B3 are fixed and
-  re-verified; nothing is known to be outstanding. The final pass should independently
-  confirm the routing-versus-supply split rather than trust the numbers recorded here —
-  this phase already produced one sweep that looked perfect (0 losses, 15/15 clean) and
-  was an artifact. `docs/project_plan.md`'s "B1/B2 fix pass (2026-08-09)" has the full
-  evidence and the N1–N6 follow-up state (N1 and N2 closed; N3–N6 open by design).
+- **Phase 3 approved; merge `phase-3-routing-execution` to `master` when convenient.**
+  Nothing is outstanding on it. N1 and N2 are closed; N3–N6 remain open by design and are
+  tracked in `docs/project_plan.md`'s Phase 3 section (N3 belongs to Phase 4, N6 to
+  Phase 6, N4/N5 are documented latent risks on code paths nothing currently calls).
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s module
   docstring documents the `run_log.jsonl` schema in the meantime;
   `agent-design.md` §5.4 lists the health metrics the eventual doc needs to cover.
@@ -285,14 +299,17 @@ place; this file summarizes status.
 
 **See `docs/project_plan.md` for the full phased sequence.** Immediately next:
 
-1. **Final review pass on Phase 3, then merge `phase-3-routing-execution` to `master`.**
-   Phase 4 is **not** authorized until that lands, per the one-phase-at-a-time workflow.
-2. **Phase 4 — Portfolio layer (Layer A) and v1 completion.** Ends at the ≥ $25,000 gate
-   (mean is currently $20,086 with no portfolio layer at all). Inherits two explicit,
-   accepted items from Phase 3: the late-season feed exhaustion that accounts for 20 of
-   22 remaining animal losses, and a herd that settles at 3–8 against §1.6's ~20 —
-   both the same underlying question of pacing herd growth against measured wheat
-   throughput instead of `routing.py`'s static per-purchase gate. Also owns N3.
+1. **Merge `phase-3-routing-execution` to `master`** (approved 2026-08-09; no further
+   work owed on it).
+2. **Phase 4 — Portfolio layer (Layer A) and v1 completion, now authorized.** Ends at the
+   ≥ $25,000 gate; mean is currently **$20,086 with no portfolio layer at all**, so the
+   gap is roughly one good pacing decision. Inherits two explicit, documented items from
+   Phase 3, both the same underlying question — pace herd growth against *measured* wheat
+   throughput rather than Phase 3's fixed `default_intent` targets: (a) the herd settles
+   at **3–8 against §1.6's ~20** (stated in Phase 4's own Scope section), and (b) 20 of
+   the 22 residual animal losses are end-of-season starvation after wheat's day-26
+   planting cutoff. Also owns N3 (`_sell_orders`' day-25 liquidation floor should come
+   through `DayIntent` once `portfolio.py` exists).
 3. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
    is running and no submission exists.
 4. **Phases 6–8 — v2 planner, second submission, conditional v3.**

@@ -329,6 +329,22 @@ Ordering rationale: 1–3 are *loss-avoidance* (a missed feed or water destroys 
 loop is priority-ordered rather than scored — the top three items have effectively
 infinite relative weight.
 
+> **Phase 3 implementation note (2026-08-09).** `agent/routing.py`'s `_TIER_ORDER` is
+> `FEED, WATER, CARE, HARVEST, COLLECT_FERTILIZER, DELIVER, DIG, BUILD, PLANT`, which
+> differs from the list above in two deliberate places. Recorded here so neither reads
+> as drift:
+> - **`COLLECT_FERTILIZER` is a tier, and the list above predates it.** It comes from
+>   §1.6a, which post-dates this section, and sits directly after `HARVEST` because it is
+>   collected on a visit the unit is *already* making to feed/care/harvest that animal —
+>   one action, no extra walk.
+> - **`DIG` runs before plant/build, not after (step 7 vs step 6).** `DIG` turns a `WEED`
+>   into `None`, which is precisely the tile state `PLANT` and `BUILD` require, so digging
+>   first *supplies* the planting tier rather than competing with it. Reversing them would
+>   leave a weed blocking a tile for a full extra turn cycle.
+>
+> Everything else matches, including step 5 `DELIVER` — which was missing from the
+> implementation until the 2026-08-09 review found the module docstring claiming it.
+
 **Layer B owns every defensive check in CLAUDE.md development rule 3.** Each check is a
 guard clause in the action builder, and every rejected action increments a named counter.
 Concretely, before emitting:

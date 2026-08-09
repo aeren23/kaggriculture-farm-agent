@@ -26,21 +26,25 @@
 | 0 | Foundation | **Done** |
 | 1 | Observability infrastructure | **Done** |
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
-| 3 | Routing and execution (Layer B) | **B1/B2/B3 fixed 2026-08-09; awaiting final review pass before merge** |
-| 4 | Portfolio layer (Layer A) and v1 completion | Not started |
+| 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
+| 4 | Portfolio layer (Layer A) and v1 completion | **Authorized 2026-08-09 — up next** |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 0-2 merged to `master` (fast-forward). Phase 3
-(`agent/routing.py`, G1–G7 in `agent/actions.py`, `tests/test_routing.py`) is on branch
-`phase-3-routing-execution`. Reviewed 2026-08-09 and sent back with two blockers; both are
-now fixed, along with a third (B3) found while re-verifying. Measured across 15 seeds:
-animal losses 52 → 22, plant losses 11 → 9, mean money $15,082 → $20,086, with
-`postcondition_failures` and `shed_discard_events` at 0/15 and §6.5's day-4 goose opening
-intact. 244 tests pass. **Awaiting a final review pass before merge — Phase 4 is not yet
-authorized.** See "B1/B2 fix pass (2026-08-09)" in the Phase 3 section below.**
+**Current phase: Phase 3 complete and approved for merge (2026-08-09), after three review
+passes. Phase 4 (Portfolio layer, Layer A) is authorized to begin.**
+
+Phase 3 shipped `agent/routing.py`, G1–G7 in `agent/actions.py`, and
+`tests/test_routing.py` on branch `phase-3-routing-execution`. Two review rounds found
+three blockers (B1 a feed-buffer value rejected on untested evidence, B2 §2.2's missing
+`DELIVER` tier, B3 a bootstrap deadlock B2 exposed); all are fixed and re-verified.
+Final measured state across 15 seeds: `postcondition_failures` **0/15**,
+`shed_discard_events` **0/15**, animal losses **52 → 22**, plant losses **11 → 9**, mean
+money **$15,082 → $20,086**, worst per-turn p95 **0.84 ms** against a 1,000 ms budget.
+**245 tests pass.** Phase 4 inherits one explicit, documented item: the herd settles at
+3–8 against §1.6's ~20, which is portfolio pacing and stated in Phase 4's own Scope.
 
 Update this table *and* the phase checkboxes below as work completes. Also update
 `docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
@@ -835,22 +839,40 @@ Phase 3 can still fix.
 
 ### Review before authorizing Phase 4
 
-**First pass done 2026-08-09 (verdict: do not merge, B1+B2). Fixes landed the same day
-(B1/B2/B3). A final pass is still owed before merge.**
+**Three passes, all done. Verdict: MERGE. Phase 4 authorized (2026-08-09).**
 
-What the final pass should check, given the gate's purpose — that a farm losing assets to
-*routing misses* cannot be repaired by better portfolio choices layered on top:
+Pass 1 approved Phase 2's carry-over work and found the phase implementable. Pass 2
+(full diff re-review, every claim re-derived from engine source) returned it with B1 and
+B2. Pass 3 (short confirmation) verified the fixes:
 
-1. The routing half of the residual is now closed on the evidence given: the
-   stranded-wheat signature measures 0 turns, and 20 of the 22 remaining animal losses
-   fall on or after day 25 with no wheat anywhere. Confirm that split independently
-   rather than taking the numbers here on trust — the first B1+B2 sweep in this very
-   phase read "0 losses, 15/15 clean" and was an artifact of the herd collapsing.
-2. Herd size now settles at 3–8 animals against §1.6's committed ~20. That is a portfolio
-   question, not a dispatch one, but it should be an explicit, accepted inheritance for
-   Phase 4 rather than something discovered there.
-3. N3–N6 remain open by design; confirm they are still correctly scoped as
-   non-blocking.
+- **B3's formula is structurally consistent, not coincidentally compatible.**
+  `_sell_orders`' reserve is `_FEED_DAYS_BUFFER × (herd + 1) + _PICKUP_BATCH`;
+  `feedable_herd_growth` approves a purchase at `_FEED_DAYS_BUFFER × (herd + 1)`. The
+  reserve is the gate threshold plus the already-documented same-turn `PICKUP` margin —
+  identical base term, verified to hold at every herd size 0–8. The herd=0 bootstrap
+  case that originally deadlocked is now correct: the gate fires at 3 shed wheat and the
+  reserve retains up to 4, so a fresh farm can afford its *first* goose.
+- **N1 and N2 genuinely closed.** `test_shed_geometry_matches_the_engine` exists, passes,
+  and imports the engine's own `_shed_access_tiles`/`_is_shed_adjacent` — so
+  `routing.py`'s long-standing comment claiming that parity test is now true. The CARE
+  done-means item reads `[~]` with its measured 48/50 (96%).
+- **Health metrics hold after B3**, not just before it: `postcondition_failures` **0/15**
+  and `shed_discard_events` **0/15** re-measured on the final code.
+- **No dependency-direction violation.** `routing.py` imports only `actions`,
+  `constants`, `market`, `state`, `telemetry`; no engine imports anywhere under `agent/`;
+  no cycles.
+- **`uv run pytest`: 245 passed.**
+
+Two pre-existing §2.2-versus-code ordering deviations were found and **documented rather
+than changed** (both have sound reasons and neither is a correctness issue):
+`COLLECT_FERTILIZER` is a tier that §2.2's list predates (it comes from §1.6a), and `DIG`
+runs before plant/build because it *produces* the empty tiles those tiers consume. Noted
+inline in §2.2 so they do not read as drift later.
+
+The herd-size inheritance was the one item this pass found genuinely under-stated: it was
+recorded only in Phase 3's own review notes and in `state.md` (which is overwritten each
+update), where a Phase 4 implementer would not reliably meet it. It now sits in **Phase
+4's Scope section**, next to the §1.6 target counts it qualifies.
 
 ---
 
@@ -867,6 +889,22 @@ economic gate.
   it inside rollouts.
   - Target asset counts from §1.6: ~20 geese, ~15–17 wheat tiles, ~10–15 melon tiles,
     1–2 sheep, zero cow/tomato/strawberry.
+
+    > **Inherited from Phase 3, and the first thing to fix here: the herd actually
+    > settles at 3–8 geese, not ~20.** This is measured across 15 seeds with Phase 3's
+    > routing layer complete, not a guess. It is *not* a routing defect — Phase 3's
+    > feed-security gate correctly refuses to buy an animal the farm cannot feed for
+    > `_FEED_DAYS_BUFFER` days, and wheat throughput simply never supports a 20-goose
+    > herd under Phase 3's fixed `default_intent` targets. Phase 3 deliberately did not
+    > address it: its non-scope forbids setting asset targets, so it may only answer
+    > "buy this safely," never "buy this many." **Layer A owns the missing half —
+    > pacing herd growth against measured wheat throughput** (more wheat tiles earlier,
+    > or a slower goose ramp matched to actual harvest rate, or both). Two knock-on
+    > effects to expect: mean money is currently $20,086 against the ≥$25,000 gate, and
+    > 20 of Phase 3's 22 residual animal losses are end-of-season starvation after
+    > wheat's day-26 planting cutoff — a herd sized to its own feed supply should shrink
+    > both. `agent/routing.py`'s `feedable_herd_growth` should be called or absorbed by
+    > `portfolio.py` rather than re-derived; its docstring says so too.
   - `BUY_LAND` timing — all three quadrants ($7,000) pay for themselves; the question is
     *when*, gated on having the hands to care for the new tiles.
   - Hire count (~10/day, $143 for 240 extra actions; the fib curve turns sharply past 12;
