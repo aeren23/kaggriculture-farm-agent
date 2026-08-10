@@ -7,11 +7,24 @@
 
 ## Current Phase
 
-### **Phase 3.5 implemented on `phase-3-5-assignment-order-fix`, awaiting review — not merged. Phase 4 is authorized once it lands.**
+### **Phase 3.5 finalized on `phase-3-5-assignment-order-fix` — ready for review, not merged. Phase 4 is authorized once it lands.**
 
 Phase 3.5 was scoped from the §2.4a idle-crew diagnosis as two `routing.py` fixes.
 **One shipped; the other is built, measured, and deliberately withheld** — implementing it
-revealed the diagnosis had over-generalised. **247 tests pass, 1 skipped.**
+revealed the diagnosis had over-generalised. **248 tests pass, 1 skipped.**
+
+**Finalization (2026-08-10)** added the durable parts: `CLAUDE.md` **rule 7**
+(state the measurement configuration; two configurations before anything ships), an
+end-to-end test backing the no-op claim, a **Known Risks** section tracking
+`_hire_orders`' identical affordability-stop pattern, formal Phase 4 ownership of the
+deferred fix *with an explicit instruction not to inherit its $4,912 figure*, and
+`.claude/` gitignored.
+
+Rule 7 immediately paid for itself: re-measuring `_LAND_TARGET_QUADRANTS = 2` under the
+shipped `default_intent` — which the original decision had **not** been measured against —
+found the case ~10× stronger than first recorded (**−$7,520 / −$10,205** rather than
+−$900 / −$862, with target 3 breaking the health gate against a mirror opponent). The
+decision was right; the evidence for it had been understated by an order of magnitude.
 
 - **Shipped — land-purchase retry.** `DayIntent.buy_land: bool` became
   `DayIntent.land_target: int`, a standing quantity, so a purchase deferred for lack of

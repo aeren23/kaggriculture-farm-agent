@@ -27,7 +27,7 @@
 | 1 | Observability infrastructure | **Done** |
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
-| 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Implemented 2026-08-10 — awaiting review, not merged** |
+| 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Finalized 2026-08-10 — ready for review, not merged** |
 | 4 | Portfolio layer (Layer A) and v1 completion | **Authorized 2026-08-09 — up next** |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
@@ -931,7 +931,26 @@ is held for Phase 4 and its regression test is skipped with that reason recorded
       and `shed_discard_events` 0 across all sweep arms.
 - [x] Shipped behaviour is **neutral-to-identical** on the reference seeds: the land
       target lands on the same 2 quadrants the old code achieved, so no Phase 3 result
-      moved.
+      moved. Backed by an explicit end-to-end test
+      (`test_land_retry_reproduces_the_old_outcome_rather_than_a_new_one`), not just a
+      measurement quoted in a report -- it drives a real episode and asserts both the
+      final quadrant count and that exactly one `BUY_LAND` was issued.
+- [x] `_LAND_TARGET_QUADRANTS = 2` justified **in the code**, with both measurement
+      configurations recorded at the definition (CLAUDE.md rule 7). Re-measuring under
+      the shipped `default_intent` during finalization found the case ~10x stronger than
+      the P2 x M2 figures first cited (-$7,520 / -$10,205 rather than -$900 / -$862, and
+      target 3 breaks the health gate against a mirror opponent). The earlier
+      single-configuration comment understated it by an order of magnitude -- logged as
+      the first application of rule 7 to this project's own work.
+- [x] The deferred assignment-order fix is **formally owned by Phase 4**, with an
+      explicit instruction not to inherit the $4,912 figure, and the skipped test points
+      back at that scope note so it cannot become an orphaned mystery.
+- [x] `_hire_orders`'s same-shaped affordability risk tracked under **Known Risks**, not
+      left in session notes.
+- [x] CLAUDE.md gained **rule 7** (state the measurement configuration; two
+      configurations before shipping), written from this phase and the Phase 4
+      stale-harness near-miss.
+- [x] `.claude/` gitignored -- local agent settings, same treatment as `.venv/`.
 
 ### Non-scope (held)
 
@@ -987,12 +1006,26 @@ economic gate.
   - `BUY_LAND` timing — the question is *when*, gated on having the hands to care for the
     new tiles. **Phase 3.5 shipped the mechanism** (`DayIntent.land_target`, a standing
     quantity that retries rather than a flag on a fixed day); Phase 4 owns the *number*.
-  - **Apply Phase 3.5's deferred assignment-order fix here.** It is built, measured and
-    covered by a skipped regression test, and is worth **+$4,912 (7/8 seeds)** under the
-    portfolio policy this phase implements — but **−$1,974** under the placeholder intent,
-    which is why it did not ship earlier. Land it together with `portfolio.py` and
-    un-skip `test_unit_standing_on_a_task_keeps_it_against_a_lower_indexed_distant_unit`.
-    See `agent-design.md` §2.4b.
+  - **Own Phase 3.5's deferred assignment-order fix — and re-measure it, do not inherit
+    its number.** The fix (a two-pass `refresh_assignments` where pass 1 accepts only a
+    pick the unit already stands on) is built, measured and covered by a regression test
+    that is currently skipped. It raises plants watered by their own planter from 46.7%
+    to 100.0%.
+
+    **The $4,912 figure from Phase 3.5's diagnosis must not be assumed or carried
+    forward.** That number was measured under `sim_phase4_portfolio.py`'s P2 × M2 draft
+    policy; under the `default_intent` shipping at the time it was **−$1,974 with animal
+    losses tripled**. Same code, opposite sign, decided entirely by the intent. Phase 4
+    replaces `default_intent` outright, so **neither prior measurement describes the
+    configuration this phase will actually ship.**
+
+    Required before landing it (CLAUDE.md rule 7): re-measure under **`default_intent`
+    as it exists once `portfolio.py` is built** — i.e. the real Layer A, not the Phase 3
+    placeholder and not the P2 × M2 research stand-in — plus one other configuration, 8+
+    seeds, both opponents. Land it only if that measurement supports it; then un-skip
+    `tests/test_routing.py::test_unit_standing_on_a_task_keeps_it_against_a_lower_indexed_distant_unit`
+    (whose skip reason points back here). If it does not support it, record the null and
+    leave the fix out — it is not owed a merge. Detail: `agent-design.md` §2.4b.
 
     > **Corrected 2026-08-10 by measurement (`agent-design.md` §2.4a).** "All three
     > quadrants pay for themselves" is **not** currently true. Buying land whenever
@@ -1309,6 +1342,42 @@ tractable where a learned policy is not.
 - [ ] Value model trained on logged rollouts, inference cost measured on the Kaggle
       derate, and v3 beats v2 in **≥55% of 100+ self-play episodes** (§5.3).
 - [ ] Submitted only if that gate passes; otherwise v2 remains the final submission.
+
+---
+
+## Known Risks — latent defects, tracked but not scheduled
+
+Distinct from the Backlog below: these are **defects or defect-shaped risks in code that
+already ships**, not ideas. None is currently authorized work, but none should be
+rediscovered from scratch either. Fix them when a phase is already touching that code.
+
+### `_hire_orders` shares the land bug's shape (found during Phase 3.5, not fixed)
+
+`agent/routing.py`'s `_hire_orders` stops early on affordability (`if money < cost:
+break`) and only runs at `hour == 0`. A cash-poor hour 0 therefore yields fewer hands
+for that **whole day**, with no retry once the morning's sales land — structurally the
+same "one-shot attempt, silently abandoned" pattern as the `BUY_LAND` day-list that
+Phase 3.5 fixed (§2.4a, §2.4b).
+
+**Why it was not fixed with the land bug:** it self-corrects the next morning, so the
+blast radius is one day of reduced action budget rather than a permanently capped farm.
+Phase 3.5's scope was explicitly narrow and the instruction was to flag rather than
+widen. **Not measured** — the cost is unquantified, and per CLAUDE.md rule 7 that means
+it is a hypothesis, not a finding. Natural owner: Phase 4, which is already rewriting
+what produces `hire_hands`.
+
+### Latent guard risks carried from the Phase 3 review
+
+Both are real but currently unreachable, because no shipping caller exercises them. Full
+detail in Phase 3's "Review outcome (2026-08-09)" section, follow-ups N4 and N5.
+
+- **`guarded_drop`'s room check prevents only *total* loss.** The engine's `DROP` runs
+  `del inv[item]` unconditionally and destroys whatever does not fit. `routing.py` never
+  calls it — `DELIVER` uses the per-item, non-destructive `PLACE` — so this is latent.
+  Worth splitting §2.2's combined `PLACE (shed drop) / DROP` guard-table row before
+  anything does call it.
+- **`guarded_sell` / `guarded_place_shed_drop` do not validate `n > 0`**, which
+  `_parse_order` rejects. Every current caller filters first.
 
 ---
 

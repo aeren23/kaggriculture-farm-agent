@@ -366,11 +366,13 @@ def _empty_private(n_units=1):
 
 
 @pytest.mark.skip(reason=(
-    "Phase 3.5 Fix 1 is built and measured but deliberately NOT applied -- its benefit "
-    "is conditional on Layer A. Under the portfolio intent Phase 4 selected it is worth "
-    "+$4,912 (7/8 seeds); under the `default_intent` that currently ships it is -$1,974 "
-    "(3/8 seeds) and triples animal losses. Un-skip when the fix lands with portfolio.py. "
-    "See agent-design.md section 2.4b."
+    "Phase 3.5's assignment-order fix is built and measured but deliberately NOT applied: "
+    "its benefit is conditional on Layer A. +$4,912 (7/8 seeds) under Phase 4's draft "
+    "policy, but -$1,974 (3/8 seeds, animal losses tripled) under the `default_intent` "
+    "that ships today. OWNER: Phase 4 -- see its Scope bullet 'Own Phase 3.5's deferred "
+    "assignment-order fix' in docs/project_plan.md, which requires re-measuring under the "
+    "real portfolio.py rather than inheriting either number, and un-skipping this test "
+    "only if that measurement supports the fix. Background: agent-design.md section 2.4b."
 ))
 def test_unit_standing_on_a_task_keeps_it_against_a_lower_indexed_distant_unit():
     """Phase 3.5 Fix 1: distance 0 beats unit-index order.
@@ -432,6 +434,38 @@ def test_land_purchase_is_retried_after_an_unaffordable_day():
     farm["unlocked_quadrants"] = ["NW", "NE", "SW"]
     farm["money"] = 100_000.0
     assert routing._land_orders(farm, intent) == []
+
+
+def test_land_retry_reproduces_the_old_outcome_rather_than_a_new_one():
+    """Phase 3.5's central no-op claim, as a test rather than a report line.
+
+    The old `buy_land` day-list reached exactly 2 quadrants -- not by design but
+    because day 0 happens to be affordable ($3,000 starting money against a
+    $1,000 first quadrant) while the day-10 attempt met $165 against $2,000 and
+    was abandoned. The retry must reproduce *that outcome*, 2 quadrants, not
+    quietly expand the farm: `_LAND_TARGET_QUADRANTS` is 2 precisely so shipped
+    behaviour is unchanged (agent-design.md section 2.4b).
+
+    Driving a real episode is what makes this meaningful -- it is the end-to-end
+    claim ("no Phase 3 result moved"), not just the constant's value.
+    """
+    env, _, collected, _, market_orders_by_turn, _ = _run_episode(seed=1, episode_steps=20 * 24)
+    final_farm = env.steps[-1][0].observation.farms[0]
+
+    assert len(final_farm["unlocked_quadrants"]) == 2, (
+        f"the retry must still land on 2 quadrants, got {final_farm['unlocked_quadrants']}"
+    )
+    land_orders = [
+        order for orders in market_orders_by_turn for order in orders
+        if order and order[0] == "BUY_LAND"
+    ]
+    assert len(land_orders) == 1, (
+        f"exactly one BUY_LAND should be issued and filled, got {len(land_orders)} -- "
+        "more than one means the standing target is re-asking after it was satisfied"
+    )
+    # And the shipped path stays clean, which is the other half of "nothing moved".
+    assert collected.postcondition_failures == 0
+    assert collected.shed_discard_events == 0
 
 
 def test_default_intent_holds_the_land_target_across_the_whole_opening():

@@ -125,14 +125,28 @@ _STEADY_STATE_DAY = 15  # section 6.5: hand off to the section 1.6 portfolio
 # Quadrants wanted during the opening, including the one the farm starts with.
 #
 # 2, not the 3 that section 6.5's opening describes, and this is a measured choice
-# rather than a transcription of the prose. The old day-pinned placeholder *intended*
-# 3 (day-0 land, then a second around day 10) but only ever *achieved* 2, because the
-# day-10 attempt met $165 against a $2,000 price and was never retried. Phase 3.5's
-# retry finally makes the 3rd quadrant reachable -- and measuring it shows reaching it
-# is a **loss**: -$900 vs `pass` and -$862 vs mirror over 8 seeds, with plant losses
-# rising 0.00 -> 0.50. That is the same effect section 2.4a measured at full scale
-# (buying all four quadrants loses ~$5,000): the crew cannot work the tiles it already
-# has, so more land is more watering obligation with no more hands.
+# rather than a transcription of the prose -- if you came here asking why the code
+# contradicts the design doc, this is the answer. The old day-pinned placeholder
+# *intended* 3 (day-0 land, then a second around day 10) but only ever *achieved* 2,
+# because the day-10 attempt met $165 against a $2,000 price and was never retried.
+# Phase 3.5's retry finally makes the 3rd quadrant reachable -- and measuring it shows
+# reaching it is a **loss**. That is the same effect section 2.4a measured at full
+# scale (buying all four quadrants loses ~$5,000): the crew cannot work the tiles it
+# already has, so more land is more watering obligation with no more hands.
+#
+# Measured configurations (CLAUDE.md rule 7 -- both are required because this value
+# ships), 8 seeds each, mean final money for target 2 vs target 3:
+#
+#   default_intent (shipped)   vs pass    23,388 -> 15,868   (-7,520)
+#                              vs mirror  21,067 -> 10,862   (-10,205, health gate DIRTY)
+#   P2 x M2 (Phase 4 draft)    vs pass    35,552 -> 34,652   (-900)
+#                              vs mirror  27,071 -> 26,209   (-862)
+#
+# The direction is the same under both, so 2 is safe to ship -- but note the magnitude
+# is ~10x larger under the intent that actually ships, and target 3 vs a mirror
+# opponent breaks the health gate outright. An earlier draft of this comment cited only
+# the P2 x M2 figures, which understated the case by an order of magnitude; that is
+# precisely the single-configuration trap rule 7 exists to prevent.
 #
 # So the retry is the fix, and the target stays where measurement puts it. Keeping 2
 # is not a no-op: the old code reached 2 only because day 0 happens to be affordable

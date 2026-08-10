@@ -367,6 +367,12 @@ the ask to match what is achievable.**
 | 22 wheat + monotone ramp to 20 | $26,433 | $21,191 | 4.8 / 4.7 |
 | 18 wheat, capped 12-goose target | $26,429 | $20,205 | 5.1 / 4.6 |
 
+> **Measurement configurations (CLAUDE.md rule 7).** The table above is the 4 × 4
+> factorial, 8 seeds, both opponents — 16 policy combinations, so the *ranking* is
+> multi-configuration by construction. The herd ceiling below is separately corroborated
+> under the shipped `default_intent`: Phase 3's own 15-seed sweep measured a herd of
+> **3–8** there, matching the 4.3–5.6 found here. The two disagree on nothing.
+
 **The counter-intuitive part, and the reason to state the rule as "ask high":** none of
 these policies changes the herd. It lands at **4.3–5.6 in all 32 cells**. Asking for 20,
 asking for 12, and committing 18 / 22 / 26 wheat tiles are indistinguishable in realised

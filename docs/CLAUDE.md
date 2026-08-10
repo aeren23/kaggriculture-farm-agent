@@ -384,6 +384,34 @@ exception rather than treating it as precedent.
    ms/step for `env.run()`). When comparing, **match the board occupancy** — a near-empty
    board measured against the full-board figure is a false comparison, not a deviation.
 
+7. **Every performance claim states the configuration it was measured under, and every
+   shipping decision is measured under at least two.** A result measured under one policy
+   is a hypothesis, not a finding.
+
+   - **State the configuration.** Any claim about money, loss counts, coverage, herd size
+     or similar must say which `DayIntent`/policy, how many seeds, and which opponent
+     (`pass` / mirror) produced it. A bare "+11%" or "$39,289" is incomplete and must not
+     be trusted or acted on — including claims made by earlier sessions of this project.
+   - **Two configurations before it ships.** Anything that will actually ship or gate a
+     phase must be measured under **both** the currently-shipped default behaviour
+     (today: `agent/routing.py`'s `default_intent`) **and** the next phase's draft policy
+     if one exists. If the two disagree in *sign*, that is the finding — report it and
+     stop, rather than picking the flattering number.
+
+   **This rule exists because the project has now been caught twice, and the second time
+   was expensive.** Phase 4's planning pass nearly reused `docs/research/sim_harness.py`'s
+   prototype router, which had silently diverged from the shipped `routing.py` on four
+   points — caught only by reading it. Then Phase 3.5's assignment-order fix measured
+   **+$4,912 (7/8 seeds)** under Phase 4's draft policy and **−$1,974 (3/8 seeds, animal
+   losses tripled)** under the `default_intent` that actually ships. The fix was built,
+   scoped, written into the plan and nearly merged on the strength of the first number
+   alone; only implementing it surfaced the second. Same code, opposite sign, decided
+   entirely by the configuration it ran under.
+
+   Corollary: **a single-configuration result may be recorded, but it may not be used to
+   justify a merge, a phase gate, or a design-doc decision** until the second
+   configuration is measured. Cite the script and the seed set so it can be re-run.
+
 ---
 
 ## Observability
