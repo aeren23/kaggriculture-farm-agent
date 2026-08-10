@@ -486,35 +486,52 @@ def refresh_assignments(
     can_build = _can_build(farm, private)
     n_growers = max(1, int(len(positions) * _GROWER_SHARE)) if len(positions) > 2 else 0
 
-    # NOTE (Phase 3.5, 2026-08-10): this loop assigns in *unit-index* order, so a unit
-    # standing ON a tile (distance 0) can lose it to a distant, lower-indexed unit
-    # processed first -- measured at only 44.3% of plants watered by their own planter
-    # (section 2.4a). A distance-0 pre-pass fixing that was built and measured, and is
-    # **deliberately not applied here**: it is worth +$4,912 under the portfolio intent
-    # Phase 4 selected, but -$1,974 under the `default_intent` that currently ships,
-    # tripling animal losses. The fix is real; its benefit is conditional on Layer A.
-    # See section 2.4b and Phase 4's plan entry -- it should land *with* portfolio.py,
-    # not before it.
-    for idx, position in enumerate(positions):
-        if idx in kept:
-            continue
-        deliver_target = (
-            _nearest_usable_shed_tile(farm, position, board_size)
-            if _deliverable_items(_inventory_of(idx)) else None
-        )
-        tier_order = _GROWER_TIER_ORDER if idx < n_growers else _TIER_ORDER
-        picked = _pick_task(
-            position, tasks, taken, feeders < feeders_allowed,
-            can_plant, can_build, deliver_target, tier_order,
-        )
-        if picked is None:
-            continue
-        op, xy = picked
-        if op == "FEED":
-            feeders += 1
-        kept[idx] = (op, xy)
-        if op != "DELIVER":
-            taken.add(xy)
+    # Two passes over the same `_pick_task`. Pass 1 accepts a pick only when the unit is
+    # already standing on it; pass 2 assigns everything else.
+    #
+    # With a single pass this loop hands out tasks in *unit-index* order and marks each
+    # claimed tile `taken`, so a unit standing ON a tile -- distance 0, which no other
+    # unit can beat -- loses it to a distant, lower-indexed unit processed first. The
+    # clearest victim is a tile a unit has just planted: it is standing there and could
+    # water it next turn with zero walking, yet only 46.9% of plants were watered by
+    # their own planter (section 2.4a).
+    #
+    # Pass 1 deliberately accepts only what `_pick_task` would have chosen for that unit
+    # anyway, so it re-orders *who* claims a tile without changing *which tier* any unit
+    # works. A unit standing on a weed still feeds a starving animal first.
+    #
+    # Landed in Phase 4, not Phase 3.5, and the delay was the point: this fix's sign
+    # depends on the Layer A it runs under. Diagnosed at +$4,912 under a research draft
+    # policy but -$1,974 under the then-shipping `default_intent`, it was reverted
+    # pending real portfolio logic (section 2.4b). Re-measured under `portfolio.decide`
+    # (CLAUDE.md rule 7 -- configuration: agent/portfolio.py as shipped in Phase 4,
+    # 8 seeds, both opponents): +$4,912 vs `pass` and +$4,431 vs mirror, 7/8 seeds each,
+    # plants watered by their own planter 46.9% -> 100.0%, health gate clean. Animal
+    # losses move 1.88 -> 2.38 vs `pass` and 3.00 -> 2.38 vs mirror -- slightly worse in
+    # one arm, better in the other, and reported rather than averaged away.
+    for distance_zero_only in (True, False):
+        for idx, position in enumerate(positions):
+            if idx in kept:
+                continue
+            deliver_target = (
+                _nearest_usable_shed_tile(farm, position, board_size)
+                if _deliverable_items(_inventory_of(idx)) else None
+            )
+            tier_order = _GROWER_TIER_ORDER if idx < n_growers else _TIER_ORDER
+            picked = _pick_task(
+                position, tasks, taken, feeders < feeders_allowed,
+                can_plant, can_build, deliver_target, tier_order,
+            )
+            if picked is None:
+                continue
+            op, xy = picked
+            if distance_zero_only and tuple(position) != xy:
+                continue
+            if op == "FEED":
+                feeders += 1
+            kept[idx] = (op, xy)
+            if op != "DELIVER":
+                taken.add(xy)
 
     return RouterState(assignments=kept)
 
@@ -899,7 +916,7 @@ def _seed_orders(
 
 def _sell_orders(
     metrics: EpisodeMetrics, market_state: dict[str, Any], shed: dict[str, int],
-    intent: "DayIntent", day: int, herd_size: int, wants_more_animals: bool,
+    intent: "DayIntent", herd_size: int, wants_more_animals: bool,
 ) -> list[list[str]]:
     """Build this turn's SELL orders.
 
@@ -936,7 +953,13 @@ def _sell_orders(
             reserve = (herd_size + growth_headroom) * _FEED_DAYS_BUFFER + _PICKUP_BATCH
             qty = max(0, held - reserve)
         elif item in intent.sell_floor:
-            floor = 1 if day >= _LIQUIDATION_DAY else intent.sell_floor[item]
+            # The floor comes from the intent alone. Layer B sizes the sell against it;
+            # deciding *what* the floor is -- including dropping it for section 2.5's
+            # endgame liquidation -- is Layer A's call (portfolio.py's `_sell_floor`).
+            # This function previously overrode the intent with `1 if day >= 25`, which
+            # meant Layer B silently outvoted Layer A on a portfolio decision; that was
+            # follow-up N3 from the Phase 3 review and is closed here.
+            floor = intent.sell_floor[item]
             qty = min(held, max(0, market.max_units_above_price(item, market_state["inventory"][item], floor)))
         else:
             qty = held
@@ -968,7 +991,7 @@ def _market_orders(
     placed_or_held = herd_size + private["shed"].get("GOOSE", 0) + private["shed"].get("SHEEP", 0)
     wants_more_animals = placed_or_held < intent.geese_target + intent.sheep_target
     orders += _sell_orders(
-        metrics, market_state, private["shed"], intent, day, herd_size, wants_more_animals
+        metrics, market_state, private["shed"], intent, herd_size, wants_more_animals
     )
     return actions.truncate_market_orders(metrics, orders, constants.MAX_MARKET_ORDERS_PER_TURN)
 
@@ -1031,13 +1054,18 @@ def default_intent(day: int) -> DayIntent:
             crop_targets={"CARROT": 14, "WHEAT": 16},
             sell_floor={},
         )
+    floors = {"MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80}
+    if day >= _LIQUIDATION_DAY:
+        # Section 2.5's endgame dump, expressed through the intent now that
+        # `_sell_orders` no longer applies it behind Layer A's back (N3).
+        floors = {item: 1 for item in floors}
     return DayIntent(
         hire_hands=10,
         land_target=1,  # steady state: no further expansion (see the docstring)
         geese_target=20,
         sheep_target=2,
         crop_targets={"WHEAT": 16, "MELON": 12},
-        sell_floor={"MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80},
+        sell_floor=floors,
     )
 
 

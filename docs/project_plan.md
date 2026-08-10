@@ -28,8 +28,8 @@
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
 | 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Done — confirmation review passed 2026-08-10, approved for merge** |
-| 4 | Portfolio layer (Layer A) and v1 completion | **Authorized — up next; inherits Phase 3.5's deferred fix (re-measure, do not inherit its number)** |
-| 5 | First live submission + hardware canary | Not started |
+| 4 | Portfolio layer (Layer A) and v1 completion | **Implemented 2026-08-11 on `phase-4-portfolio-layer` — awaiting review, not merged** |
+| 5 | First live submission + hardware canary | **Unblocked once Phase 4 merges** |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
@@ -1082,22 +1082,62 @@ economic gate.
 
 ### Done means
 
-- [ ] **Final money ≥ $25,000** vs. `starter` — the absolute gate from `docs/spec.md` and
-      CLAUDE.md. This is the phase's primary criterion.
-- [ ] `env.run(["main.py", "random"])` runs with no errors.
-- [ ] `env.run(["main.py", "starter"])` beats `starter` (smoke test only — `starter` nets
-      just +$504/season and beating it proves nothing on its own).
-- [ ] No `actTimeout` violations across a full 720-turn episode.
-- [ ] Silent-no-op count near zero; zero plant/animal losses; zero shed discards — all
-      three sustained from Phase 3.
-- [ ] Fertilizer collected on essentially every animal-visit turn and sold before the
-      market floors.
-- [ ] `main.py` (or bundled `.tar.gz`) is under the 100 MiB limit.
-- [ ] Portfolio layer verified pure — same state in, same `DayIntent` out, no hidden
-      history. Assert this in a test; Phase 6 depends on it.
-- [ ] Results across ≥20 episodes recorded in `run_log.jsonl`, and §1.9's estimated
-      economics compared against measured reality (the estimate is arithmetic, not a
-      measurement — update `agent-design.md` §1.9 and §5.3 with real numbers).
+Measured over **20 episodes vs `starter` and 20 vs `random`**, driving `main.py` through
+the real submission path. CLAUDE.md rule 7 configuration: `agent/portfolio.py` as shipped
+in Phase 4, driving `agent/routing.py`; seeds 1-20. Harness:
+`docs/research/sim_phase4_acceptance.py`.
+
+- [x] **Final money ≥ $25,000 vs. `starter`** — **mean $40,065, 20/20 episodes above the
+      gate, min $35,975, max $48,828.** vs `random`: mean $40,261. Record 20W-0L-0T in both.
+- [x] `env.run(["main.py", "random"])` and `env.run(["main.py", "starter"])` run clean.
+- [x] No `actTimeout` violations — worst p95 **0.97 ms**, worst single turn **111.8 ms**,
+      against a 1,000 ms budget.
+- [~] Silent-no-op count near zero; zero plant/animal losses; zero shed discards.
+      **Three of four met and one is not, reported rather than averaged away:**
+      `silent_no_ops` **0**, `shed_discard_events` **0**, and **plant losses 0** across all
+      40 episodes — Phase 3's plant residual is gone, because the assignment-order fix
+      takes plants watered by their own planter from 46.9% to 100%. **Animal losses are
+      57 across 20 episodes (2.85/episode), up from Phase 3's 1.47.** The farm now runs a
+      larger, faster-turning operation for roughly double the money; end-of-season
+      starvation after wheat's day-26 cutoff still accounts for the bulk of it (§2.4a).
+      Money is the scoring function and this is a knowing trade, but it is a trade.
+- [x] Fertilizer collected on essentially every animal-visit turn — **88% of all units the
+      herd made available** (87 of ~98 per episode) were banked. An earlier version of this
+      metric reported 7.3% and was wrong: it asked "did the unit collect on this visit?",
+      but a unit acts once per turn, so one that is feeding is doing the higher-priority
+      job, not missing fertilizer.
+- [x] `main.py`/bundle under 100 MiB — **120.1 KiB** (`main.py` + `agent/*.py`).
+- [x] `portfolio.py` purity verified by test — `tests/test_portfolio.py` asserts identical
+      state gives an identical intent, that a separately-constructed identical state agrees
+      (ruling out module-level history), that `decide` mutates nothing it is given, and
+      that out-of-order calls carry nothing across.
+- [x] Results across ≥20 episodes recorded in `run_log.jsonl` (40 rows); §1.9 and §5.3
+      updated with the measured numbers. **§1.9's egg line was ~8x off** — 900 units
+      modelled against 110 measured — and the model's $55-73k net against $40,065 actual.
+- [x] Assignment-order fix re-measurement documented — **landed, with its own evidence.**
+      Re-measured under `portfolio.decide` (8 seeds, both opponents): **+$4,912 vs `pass`,
+      +$4,431 vs mirror, 7/8 seeds each**, self-watered 46.9% → 100.0%, health gate clean.
+      Neither of Phase 3.5's figures was inherited. Animal losses move 1.88 → 2.38 vs
+      `pass` and 3.00 → 2.38 vs mirror — worse in one arm, better in the other.
+
+### Also closed here
+
+- **N3 (Layer A/B seam).** `routing._sell_orders` used to override the intent with its own
+  `day >= 25` liquidation rule, so Layer B outvoted Layer A on a portfolio decision. The
+  schedule now lives in `portfolio._sell_floor`; Layer B uses the floor it is handed.
+  `tests/test_portfolio.py` asserts `_LIQUIDATION_DAY` no longer appears in `_sell_orders`.
+
+### Known gaps recorded, not silently carried
+
+- **§1.8's melon posture is implemented but currently inert.** It varies the melon sell
+  floor by opponent commitment (measured firing: 14 days at floor 120, 16 at 80 in a
+  mirror episode), but the floor binds on *shed holdings* and melon is harvested and sold
+  incrementally, so the farm never holds enough at once for even the tightest floor to
+  bite. It costs nothing and will matter if holdings ever grow; flagged so it is not
+  mistaken for a validated lever.
+- **§1.6's "1-2 sheep" is unrealised** — 2 sheep are bought but only ~2 wool units sell
+  per episode, because the season ends before wool accumulates. Worth revisiting on its
+  own evidence rather than assumed.
 
 ### Resolves
 

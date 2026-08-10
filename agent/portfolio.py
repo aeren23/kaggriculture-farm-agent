@@ -1,9 +1,169 @@
 """Layer A: economic portfolio decisions.
 
-Runs once per day plus cheap event triggers; must be a pure function of
-state so Phase 6's planner can replay it inside rollouts
-(`docs/architecture/agent-design.md` section 2.1). Owns target asset counts,
-land timing, hire count, the melon posture table (section 1.8), and the
-endgame liquidation rules (section 2.5). Populated in Phase 4 of
-`docs/project_plan.md`.
+Runs once per day plus cheap event triggers; **must be a pure function of state** so
+Phase 6's planner can replay it inside rollouts (`agent-design.md` section 2.1). It reads
+a `ParsedState` and returns a `DayIntent`; it holds no history, caches nothing, and
+mutates nothing it is given. `tests/test_portfolio.py` asserts that directly.
+
+Every target here is a **standing quantity**, never a one-shot flag. Layer B re-derives
+what to buy each turn from `target - held`, so a purchase deferred for lack of funds is
+retried automatically instead of silently abandoned -- the bug class Phase 3.5 fixed for
+`BUY_LAND` (section 2.4b) and which this module must not reintroduce for animals, seeds
+or hands.
+
+What is settled here, and where the evidence lives:
+
+  * Herd pacing -- ask 20 geese from day 4, no wheat pre-commitment; the feed-security
+    gate is the only brake (section 2.1a, 256-episode factorial). Capped targets and
+    18/22/26-tile wheat pre-commitments were tested and lost.
+  * Melon -- always replant a second cycle (section 1.7, won or tied 24/24 cells). A
+    market-headroom-gated conditional was tested and rejected.
+  * Land -- `land_target = 2` quadrants. Reaching the 3rd loses money under both measured
+    configurations and breaks the health gate against a mirror opponent (section 2.4b).
+  * Fertilizer -- a required revenue stream, not a detail: free on visits the crew is
+    already making, ~493 units of permanently-glutted headroom shared with the opponent
+    (section 1.6a).
 """
+
+from __future__ import annotations
+
+from typing import Any
+
+from agent import constants, routing
+from agent.routing import DayIntent
+from agent.state import ParsedState
+
+# --- Opening / steady-state boundary (section 6.5) ------------------------
+_STEADY_STATE_DAY = 15
+_FIRST_GEESE_DAY = 4          # section 6.5: "day 4 onward: first geese"
+
+# --- Asset targets (section 1.6, as measured in section 2.1a's factorial) --
+# These are the winning cell of that factorial, not a fresh reading of section 1.6's
+# prose: P2 (ask 20 from day 4, feed gate the only brake) x M2 (always replant melon).
+_GEESE_TARGET = 20
+_SHEEP_TARGET = 2             # section 1.6: 1-2; a third sells wool into the floor
+_WHEAT_TILES = 16             # section 1.6's ~15-17, sized to feed the herd
+_CARROT_TILES_OPENING = 14    # section 6.5's opening; drops to 0 at steady state
+_MELON_TILES = 15             # section 1.7's resolved first-cycle size
+_LAND_TARGET_QUADRANTS = 2    # section 2.4b -- do not raise without new measurement
+_HIRE_HANDS = 10              # section 2.4
+
+# --- Selling (sections 1.3, 1.6a, 1.7) ------------------------------------
+# Price floors below which a unit is not worth selling *yet*. WHEAT and EGG are absent
+# on purpose: their glut curves are near-flat (`above_func: log`), so Layer B dumps them
+# without sizing. FERTILIZER is here because section 1.6a's revenue table flattens hard
+# past ~300 units.
+_SELL_FLOOR = {"MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80}
+
+# --- Endgame (section 2.5) ------------------------------------------------
+# Unsold inventory scores zero, so both players must dump before the final turn and
+# whoever sells second sells into a crash. From this day the floors drop to $1, which
+# makes Layer B's sell sizing take everything it can.
+_LIQUIDATION_DAY = 25
+_LIQUIDATION_FLOOR = 1
+
+# --- Melon posture (section 1.8) ------------------------------------------
+# Opponent melon tiles -> (our melon tile target, our melon sell floor).
+#
+# NOTE, and a deliberate deviation worth reading: section 1.8's third row says "cut the
+# second cycle -- do not replant" at 16+ opponent tiles. That row predates section 1.7's
+# second-cycle measurement, which found always-replanting won or tied 24/24 cells and
+# explicitly rejected conditional replanting. Posture therefore modulates *how much*
+# melon to hold and *how fast* to sell it, and never drops the target to zero. Under
+# heavy opponent commitment we hold a smaller position and sell into the early band
+# rather than abandoning the cycle -- an empty tile earns nothing at all, which is the
+# comparison the "cut" advice was missing.
+_MELON_POSTURE = (
+    (5, _MELON_TILES, 120),      # 0-5 opponent tiles: hold, normal cadence
+    (15, _MELON_TILES, 80),      # 6-15: hold, but front-load selling
+    (10 ** 9, 8, 60),            # 16+: smaller position, sell early and hard
+)
+
+
+def _count_tiles(farm: dict[str, Any], predicate) -> int:
+    return sum(1 for row in farm["tiles"] for tile in row if predicate(tile))
+
+
+def _is_crop(tile: Any, crop: str) -> bool:
+    return isinstance(tile, dict) and tile.get("kind") == "PLANT" and tile.get("crop") == crop
+
+
+def opponent_melon_tiles(opponent_farm: dict[str, Any]) -> int:
+    """Melon tiles visible on the opponent's board (section 1.8).
+
+    Public state: the two players farm separate boards but both are in `obs["farms"]`,
+    so this is a table lookup on visible information, not prediction (section 4.3).
+    """
+    return _count_tiles(opponent_farm, lambda t: _is_crop(t, "MELON"))
+
+
+def melon_posture(opponent_farm: dict[str, Any]) -> tuple[int, int]:
+    """`(melon tile target, melon sell floor)` for the opponent's observed commitment."""
+    observed = opponent_melon_tiles(opponent_farm)
+    for threshold, tiles, floor in _MELON_POSTURE:
+        if observed <= threshold:
+            return tiles, floor
+    return _MELON_POSTURE[-1][1], _MELON_POSTURE[-1][2]
+
+
+def _crop_targets(day: int, opponent_farm: dict[str, Any]) -> dict[str, int]:
+    """Target *planted tile count* per crop, in the order Layer B should prefer them.
+
+    Ordering matters only for tie-breaking -- `routing._plant_crop` picks the largest
+    deficit -- but wheat leads deliberately: it is feed, and a herd that outruns its
+    feed supply is the failure section 6.5's gate exists to prevent.
+
+    Crops past their planting cutoff are omitted rather than set to 0, so Layer B never
+    spends a seed order on something that cannot mature and sell in time (section 2.5).
+    """
+    melon_tiles, _ = melon_posture(opponent_farm)
+    wanted = {"WHEAT": _WHEAT_TILES}
+    if day < _STEADY_STATE_DAY:
+        wanted["CARROT"] = _CARROT_TILES_OPENING
+    wanted["MELON"] = melon_tiles
+    return {
+        crop: count for crop, count in wanted.items()
+        if count > 0 and not routing.planting_cutoff_passed(crop, day)
+    }
+
+
+def _sell_floor(day: int, opponent_farm: dict[str, Any]) -> dict[str, int]:
+    """Per-item price floors, dropped to $1 once the endgame liquidation starts.
+
+    Layer B owns *sizing* the sell against the floor (`market.max_units_above_price`);
+    Layer A owns *what the floor is*, which is why the day-25 schedule lives here rather
+    than in `routing.py`. During the opening nothing is floored: there is little premium
+    stock yet and the opening needs cash.
+    """
+    if day < _STEADY_STATE_DAY:
+        return {}
+    if day >= _LIQUIDATION_DAY:
+        return {item: _LIQUIDATION_FLOOR for item in _SELL_FLOOR}
+    floors = dict(_SELL_FLOOR)
+    _, melon_floor = melon_posture(opponent_farm)
+    floors["MELON"] = melon_floor
+    return floors
+
+
+def decide(parsed: ParsedState) -> DayIntent:
+    """Layer A's whole job: read state, return the day's `DayIntent`.
+
+    Pure -- same state in, same intent out, no accumulated history (section 2.1, so
+    Phase 6 can replay it inside rollouts). Called every turn rather than only at
+    `hour == 0`; it is cheap and stateless, and re-deriving each turn is what makes
+    every target self-correcting when an earlier purchase was deferred.
+    """
+    day = parsed.day
+    opponent_farm = parsed.opponent_farm
+    return DayIntent(
+        hire_hands=_HIRE_HANDS,
+        # Standing quantity: `_land_orders` retries until it is met or affordable
+        # (section 2.4b). Lapses at steady state -- land bought later cannot pay back.
+        land_target=_LAND_TARGET_QUADRANTS if day < _STEADY_STATE_DAY else 1,
+        # Ask for the full herd from day 4 and let `feedable_herd_growth` brake it.
+        # Asking high costs nothing; a lower "realistic" target was measured worst.
+        geese_target=0 if day < _FIRST_GEESE_DAY else _GEESE_TARGET,
+        sheep_target=0 if day < _STEADY_STATE_DAY else _SHEEP_TARGET,
+        crop_targets=_crop_targets(day, opponent_farm),
+        sell_floor=_sell_floor(day, opponent_farm),
+    )

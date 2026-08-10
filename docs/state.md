@@ -3,49 +3,53 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-10
+**Last updated:** 2026-08-11
 
 ## Current Phase
 
-### **Phase 3.5 done — confirmation review passed 2026-08-10, approved for merge. Phase 4 (Portfolio layer) is authorized to begin.**
+### **Phase 4 implemented on `phase-4-portfolio-layer` — awaiting review, not merged. v1 is feature-complete and clears its gate.**
 
-Phase 3.5 was scoped from the §2.4a idle-crew diagnosis as two `routing.py` fixes.
-**One shipped; the other is built, measured, and deliberately withheld** — implementing it
-revealed the diagnosis had over-generalised. **248 tests pass, 1 skipped.**
+`agent/portfolio.py` (Layer A) exists and `main.py` now runs the real
+Layer A → Layer B pipeline. **262 tests pass.**
 
-**Finalization (2026-08-10)** added the durable parts: `CLAUDE.md` **rule 7**
-(state the measurement configuration; two configurations before anything ships), an
-end-to-end test backing the no-op claim, a **Known Risks** section tracking
-`_hire_orders`' identical affordability-stop pattern, formal Phase 4 ownership of the
-deferred fix *with an explicit instruction not to inherit its $4,912 figure*, and
-`.claude/` gitignored.
+**Measured over 20 episodes vs `starter` and 20 vs `random`**, driving `main.py` through
+the real submission path (CLAUDE.md rule 7 configuration: `portfolio.py` as shipped,
+driving `routing.py`, seeds 1-20):
 
-Rule 7 immediately paid for itself: re-measuring `_LAND_TARGET_QUADRANTS = 2` under the
-shipped `default_intent` — which the original decision had **not** been measured against —
-found the case ~10× stronger than first recorded (**−$7,520 / −$10,205** rather than
-−$900 / −$862, with target 3 breaking the health gate against a mirror opponent). The
-decision was right; the evidence for it had been understated by an order of magnitude.
+| | vs `starter` | vs `random` |
+|---|---|---|
+| Mean final money | **$40,065** | **$40,261** |
+| ≥ $25,000 gate | **20/20** (min $35,975) | 20/20 |
+| Record | **20W-0L-0T** | 20W-0L-0T |
+| Silent no-ops / shed discards | 0 / 0 | 0 / 0 |
+| Plant losses | **0** | **0** |
+| Animal losses | 57 total (2.85/ep) | 57 total |
+| Worst single turn | 111.8 ms (budget 1,000) | 90.2 ms |
 
-- **Shipped — land-purchase retry.** `DayIntent.buy_land: bool` became
-  `DayIntent.land_target: int`, a standing quantity, so a purchase deferred for lack of
-  funds is retried instead of abandoned. The §2.4a failure (day-10 `BUY_LAND` meeting $165
-  against $2,000, never retried, farm capped at 50 tiles) cannot recur. Target is **2
-  quadrants, not 3**: the retry makes the 3rd reachable for the first time and measuring
-  it shows reaching it *loses* ~$900. Behaviour on the reference seeds is unchanged, so no
-  Phase 3 result moved.
-- **Withheld — the assignment-order fix.** It raises plants watered by their own planter
-  from **46.7% to 100.0%**, but its sign depends on the `DayIntent` it runs under:
-  **+$4,912 (7/8 seeds)** under the portfolio policy Phase 4 selected, **−$1,974 (3/8
-  seeds)** under the `default_intent` that ships today, tripling animal losses. §2.4a's
-  "+11%, take it before Phase 4" was measured only under the former. The narrow patch used
-  during diagnosis behaves identically, so the *intent* is the variable, not the fix's
-  breadth. Applying it today would make today's agent worse, so it lands with
-  `portfolio.py`; its regression test is skipped with that reason recorded and was verified
-  to discriminate (fails pre-fix, passes post-fix). Detail: `agent-design.md` §2.4b.
+**The v1 gate is met with a 60% margin.** Phase 5 (first live submission) is unblocked
+once this merges.
 
-**This is the second time in this project that a result measured under one configuration
-did not generalise** (the first being Phase 4's stale-harness near-miss). Phase 4 should
-re-measure the deferred fix once `portfolio.py` exists rather than assume the +$4,912.
+**Two things reported rather than smoothed over:**
+
+- **Animal losses rose**, 1.47/episode in Phase 3 to 2.85 now, while plant losses went to
+  zero and money roughly doubled. The farm runs a larger, faster-turning operation; the
+  bulk is still end-of-season starvation after wheat's day-26 cutoff. A knowing trade,
+  but a trade — the "zero animal losses" Done Means item is **not** met.
+- **§1.9's economics model was ~35% high overall and ~8x high on its largest line**
+  (900 egg units modelled against 110 measured). §1.9 and §5.3's v1 row now carry the
+  measured numbers; v2/v3 tiers remain projections from that same model and are flagged
+  as unvalidated.
+
+**Inherited items, all discharged:** the assignment-order fix was re-measured under the
+real portfolio (**+$4,912 / +$4,431, 7/8 seeds each**, self-watered 46.9% → 100%) and
+**landed with its own evidence**, neither Phase 3.5 figure inherited; `_hire_orders`'
+risk was reviewed and is unchanged by Phase 4's hiring logic (still a flat 10/day, so no
+new dependence on hitting a count reliably); §1.9 was rewritten here, as its own Done
+Means item specified, using this phase's runs rather than the narrower pacing experiments.
+
+Also closed: **N3**, the Layer A/B seam — the endgame liquidation schedule moved out of
+`routing._sell_orders` into `portfolio._sell_floor`, so Layer B no longer outvotes Layer A
+on a portfolio decision.
 
 ---
 

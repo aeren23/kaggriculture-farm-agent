@@ -266,16 +266,30 @@ not perfect execution. **This is a model, not a measurement** — it is here to 
 success thresholds in §5, and should be replaced with measured self-play numbers as soon
 as v1 runs.
 
-> **Contradicted by measurement on its largest line (2026-08-09) — flagged, not yet
-> rewritten.** The egg line below assumes ~20 geese producing ~900 units. Phase 4's
-> pacing experiment measured a steady-state herd of **4.3–5.6** across all 32 policy
-> cells and **~100–126 egg units per season** — the model's biggest entry is off by
-> roughly **8×**, and the ~$55k–$73k net is not reachable on this basis. Measured
-> finishes with no Layer A at all are $20k–$36k. See §2.1a and
-> `docs/research/simulation-results-phase4.md`. The table is **deliberately left
-> unrewritten** here: doing it properly needs the ≥20-episode vs-`starter` run that
-> Phase 4's implementation Done Means calls for, not a pacing grid. Revisit this table
-> and §5.3's tier targets together at that point.
+> **Replaced by measurement (2026-08-11, Phase 4).** The table below is the original
+> arithmetic model and is **retained only as a record of what was assumed**. Phase 4's
+> acceptance run measured the real thing over **20 episodes vs `starter` and 20 vs
+> `random`**, driving `main.py` (`agent/portfolio.py` + `agent/routing.py`) through the
+> real submission path -- CLAUDE.md rule 7 configuration disclosure.
+>
+> | Line | Modelled | **Measured (per episode)** |
+> |---|---|---|
+> | Eggs | ~900 units, +$36,000 | **110 units** |
+> | Melon | ~90 units, +$15,000-21,700 | **86 units** |
+> | Fertilizer | ~400 units, +$15,000-24,000 | **64 units** (88% of what the herd made available) |
+> | Wool | 2 sheep sold early, +$6,000-7,700 | **2 units** |
+> | **Net final money** | **~$55,000-73,000** | **$40,065 vs `starter`, $40,261 vs `random`** |
+>
+> **The model's egg line was the big error -- 900 units assumed against 110 measured,
+> roughly 8x.** It assumed ~20 geese; the farm sustains ~5-8 (§2.1a, §2.4a), and the
+> herd ceiling is a crew-throughput limit rather than a portfolio one. Melon is the line
+> the model got right. Wool is effectively unrealised: 2 sheep were bought but the season
+> ends before wool accumulates, so §1.6's "1-2 sheep" is worth revisiting on its own
+> evidence.
+>
+> Measured finishes still clear §5.3's $25,000 v1 gate comfortably (20/20 episodes, min
+> $35,975), so the *decisions* the model informed hold even though its magnitude did not.
+> §5.3's v2/v3 tiers were set from this model and are now flagged there too.
 
 | Line | Amount |
 |---|---|
@@ -985,13 +999,13 @@ way, not as a strength signal.
 
 ### 5.3 Milestone targets per tier
 
-Derived from the §1.9 model. These are planning targets, not measurements — replace them
-with self-play data as soon as it exists.
+Derived from the §1.9 model. **v1's row is now measured; v2/v3 remain projections from a
+model that overshot by ~35% (§1.9), so treat them as unvalidated.**
 
 | Tier | Final money vs. `starter` | Head-to-head gate | Interpretation |
 |---|---|---|---|
 | Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
-| **v1** | **≥ $25,000** | — | Portfolio and care loop are correct; no production leaking. |
+| **v1** | **≥ $25,000** — **MET: $40,065 mean, 20/20 episodes, min $35,975** (Phase 4, 2026-08-11) | — | Portfolio and care loop are correct; no production leaking. |
 | **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. |
 | v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
 
