@@ -7,7 +7,7 @@
 
 ## Current Phase
 
-### **Phase 3.5 finalized on `phase-3-5-assignment-order-fix` — ready for review, not merged. Phase 4 is authorized once it lands.**
+### **Phase 3.5 done — confirmation review passed 2026-08-10, approved for merge. Phase 4 (Portfolio layer) is authorized to begin.**
 
 Phase 3.5 was scoped from the §2.4a idle-crew diagnosis as two `routing.py` fixes.
 **One shipped; the other is built, measured, and deliberately withheld** — implementing it

@@ -27,8 +27,8 @@
 | 1 | Observability infrastructure | **Done** |
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
-| 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Finalized 2026-08-10 — ready for review, not merged** |
-| 4 | Portfolio layer (Layer A) and v1 completion | **Authorized 2026-08-09 — up next** |
+| 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Done — confirmation review passed 2026-08-10, approved for merge** |
+| 4 | Portfolio layer (Layer A) and v1 completion | **Authorized — up next; inherits Phase 3.5's deferred fix (re-measure, do not inherit its number)** |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
@@ -879,8 +879,15 @@ update), where a Phase 4 implementer would not reliably meet it. It now sits in 
 
 ## - [x] Phase 3.5 — Land-Purchase Retry (assignment-order fix built but deferred)
 
-**Implemented 2026-08-10 on `phase-3-5-assignment-order-fix`. Not merged — awaiting review.**
-**247 passed, 1 skipped.**
+**Done. Confirmation review passed 2026-08-10 — approved for merge.** Branch
+`phase-3-5-assignment-order-fix`. **248 passed, 1 skipped.**
+
+The review confirmed all six finalization items landed as described (land-target comment
+carrying both measurement configurations, the end-to-end no-op test, Phase 4's
+do-not-inherit handoff with a resolving pointer from the skipped test, `CLAUDE.md` rule 7
+plus the §2.1a annotation, `_hire_orders` under Known Risks marked unmeasured, and
+`.claude/` gitignored), with a clean tree, a clean dependency direction, and no
+outstanding issues.
 
 Scoped from the §2.4a diagnosis as two fixes. **One shipped; the other is built, measured,
 and deliberately withheld** — implementing it revealed the diagnosis had over-generalised,
