@@ -145,7 +145,7 @@ economic layer (§2.1), not hard constants.
 
 | Asset | Target count | Role | Sizing logic |
 |---|---|---|---|
-| **Goose + coop** | **~20** | Core revenue engine | Uncapped, un-crashable. Scale limited only by action budget and the $300/head capital cost, not by the market. |
+| **Goose + coop** | **ask ~20, expect ~5** | Core revenue engine | Uncapped and un-crashable *at the market*, but **~20 is not reachable in v1**: measured 4.3–5.6 steady state across all 32 policy cells, and no pacing policy moves it. Still **ask** for 20 — asking high costs nothing and the feed gate enforces safety — but build nothing that assumes it. The ceiling is a Layer B/C dispatch problem, not a portfolio one. **See §2.1a.** |
 | **Wheat tiles** | **~15–17** | Feed | ~1.2 units/tile/day (6 units per ~5-day cycle). Sized to cover goose feed + a sellable surplus. |
 | **Melon tiles** | **~10–15** | Bounded prize | See §1.7. |
 | **Sheep + pasture** | **1–2** | Bounded prize | 2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor. |
@@ -211,6 +211,40 @@ $150→$81. Because melon has a 10–12 day lead time and the opponent's commitm
 visible in `farms[opp]["tiles"]` the moment they plant, this race is both observable and
 reactable — see §4.
 
+#### Second cycle — RESOLVED by simulation (2026-08-09). Always replant.
+
+~~Is a second melon cycle ever correct?~~ **Open Question 3, resolved.** 256 full seasons
+driving the shipped `agent/routing.py`, 4 pacing policies × 4 melon policies × 8 seeds ×
+2 opponents. Evidence: `docs/research/simulation-results-phase4.md`.
+
+**Decision: replant a full second melon cycle as soon as the first cycle's tiles free up.
+Do not gate it on market headroom, and do not half-size it.**
+
+| Melon policy | Money vs `pass` | Money vs mirror | Melon units delivered |
+|---|---|---|---|
+| **Always replant (15 tiles)** | **$30,815** | **$24,644** | **71.1 / 71.4** |
+| Replant only if headroom remains | $30,815 | $21,168 | 71.1 / 44.4 |
+| Replant half-size (7 tiles) | $25,285 | $21,305 | 47.8 / 45.4 |
+| Never replant | $24,832 | $21,105 | 44.2 / 43.1 |
+
+Always-replant **wins or ties all 24 pairwise cells** and wins strictly in 20 — worth
+**+$5,983 (+24%)** against `pass` and **+$3,539 (+17%)** under mirror contention. The
+158-unit ceiling is not the binding constraint it appeared to be: the first cycle
+actually delivers ~44 units, not the ~90–100 sized for above, so ample headroom remains.
+Half-sizing captures almost none of the gain — the choice is a full second cycle or none.
+
+**Do not add a headroom pre-check.** "Only replant if the market still has room" is the
+intuitive rule and it is a trap. Against a `pass` opponent it never trips and is inert;
+against a real competing melon grower it trips regularly and **collapses performance to
+never-replanting's level, costing $3,476**. It declines replants that are still
+profitable, because the $120 floor above is a *sell-sizing* threshold, not a planting
+one — melon sold below $120 still beats an empty tile. Headroom checks belong in sell
+sizing, where `market.max_units_above_price` already applies them. This trap is invisible
+without self-play.
+
+No deadline logic is needed in Layer A: `routing.planting_cutoff_passed` already enforces
+melon's day-18 last-plantable day from `CROPS` (§2.5).
+
 ### 1.8 Melon-race response (v1 feature, not opponent modeling)
 
 Once per day, count melon plants on `obs["farms"][opp]["tiles"]` and estimate their
@@ -231,6 +265,17 @@ Arithmetic from §1.3's revenue curves against the §1.6 allocation, assuming co
 not perfect execution. **This is a model, not a measurement** — it is here to set the
 success thresholds in §5, and should be replaced with measured self-play numbers as soon
 as v1 runs.
+
+> **Contradicted by measurement on its largest line (2026-08-09) — flagged, not yet
+> rewritten.** The egg line below assumes ~20 geese producing ~900 units. Phase 4's
+> pacing experiment measured a steady-state herd of **4.3–5.6** across all 32 policy
+> cells and **~100–126 egg units per season** — the model's biggest entry is off by
+> roughly **8×**, and the ~$55k–$73k net is not reachable on this basis. Measured
+> finishes with no Layer A at all are $20k–$36k. See §2.1a and
+> `docs/research/simulation-results-phase4.md`. The table is **deliberately left
+> unrewritten** here: doing it properly needs the ≥20-episode vs-`starter` run that
+> Phase 4's implementation Done Means calls for, not a pacing grid. Revisit this table
+> and §5.3's tier targets together at that point.
 
 | Line | Amount |
 |---|---|
@@ -302,6 +347,63 @@ purchase threshold, melon posture changed). Reads state; writes a `DayIntent`. O
 
 **Layer A must be a pure function of state.** No accumulated internal history that cannot
 be reconstructed from an observation, because Layer C replays it inside rollouts.
+
+### 2.1a Herd pacing — RESOLVED by simulation (2026-08-09)
+
+Phase 3 shipped with the herd settling at 3–8 against §1.6's ~20, and named three
+candidate fixes (more wheat earlier / slower ramp / both) without picking one. All three
+were tested, plus a capped-target variant: 4 pacing policies × 4 melon policies × 8 seeds
+× 2 opponents = 256 full seasons driving the shipped `agent/routing.py`, varying only the
+`DayIntent`. Evidence: `docs/research/simulation-results-phase4.md`.
+
+**Decision: ask for 20 geese from day 4 and let `feedable_herd_growth` be the only brake.
+Do not pre-commit extra wheat tiles, do not ramp the target gradually, and do not lower
+the ask to match what is achievable.**
+
+| Pacing policy | Money vs `pass` | Money vs mirror | Herd reached |
+|---|---|---|---|
+| **Target 20 from day 4, feed gate the only brake** | **$31,465** | **$25,326** | 4.7 / 5.1 |
+| 26 wheat tiles first, geese from day 8 | $27,420 | $21,499 | 4.6 / 4.8 |
+| 22 wheat + monotone ramp to 20 | $26,433 | $21,191 | 4.8 / 4.7 |
+| 18 wheat, capped 12-goose target | $26,429 | $20,205 | 5.1 / 4.6 |
+
+**The counter-intuitive part, and the reason to state the rule as "ask high":** none of
+these policies changes the herd. It lands at **4.3–5.6 in all 32 cells**. Asking for 20,
+asking for 12, and committing 18 / 22 / 26 wheat tiles are indistinguishable in realised
+herd size. The winner wins on *money*, not on herd — it wins by **not** spending tiles and
+crew-time on wheat that never converts into geese, leaving them for melon (§1.7), which
+does pay. Lowering the target to a "realistic" 12 is actively the **worst** option in both
+opponents: it buys nothing and forfeits the ask.
+
+**The herd ceiling is real and is not Layer A's to fix.** Four mechanisms have now been
+ruled out by direct measurement rather than argument — the first two here, and two more
+(raising the planting cutoff; doubling the land to 100 tiles) in **§2.4a**, which traces
+the ceiling to crew action throughput and is the fuller treatment:
+
+- *Not the wheat sell-reserve.* `routing.py` reserves `(herd + 1) × _FEED_DAYS_BUFFER`,
+  ratcheting one animal at a time. Widening it to eight animals of headroom (probe:
+  `sim_phase4_wheat_reserve_probe.py`) moves the herd only 4.4 → 5.7, and money is
+  non-monotone and entirely inside the seed spread. **Do not extend `DayIntent` with a
+  feed-reserve field — it was tested and it is a null result.**
+- *Not wheat scarcity.* Shed wheat sits at 7–19 units against a 5-goose demand of 5/day.
+
+What actually binds: `feedable_herd_growth`'s threshold grows as
+`_FEED_DAYS_BUFFER × (herd + 1)` — 18 shed wheat to approve the 6th goose — while standing
+wheat tiles are simultaneously displaced by the more valuable melon replant, falling to
+1–9 tiles over days 15–22. The herd stalls where those curves cross.
+
+**§1.6's ~20 goose target should be read as aspirational, not as a v1 spec.** It is
+retained as the *ask* because asking high costs nothing and the gate enforces safety, but
+Layer A must not be built to assume it will be met, and no downstream arithmetic should
+depend on it (see §1.9's flagged egg line). Notably the crew is **31.7% idle** (`PASS`)
+across a season with only ~13.6% of actions doing productive work, so the ceiling is a
+*policy* artifact rather than an action-budget limit — closing it is a Layer B/C problem
+(better dispatch or search), explicitly not a portfolio-targets one.
+
+**Pacing interacts with melon posture — do not tune them separately.** Averaged over melon
+policies the pacing order is P2 > P1 > P3 > P4; held at the winning melon policy it is
+P2 > P4 > P3 > P1, identically in both opponents. Wheat-first falls from second to last
+once melon is replanted, because its 26 wheat tiles crowd out the second cycle.
 
 ### 2.2 Layer B — routing and execution (per-turn, owns correctness)
 
@@ -543,6 +645,138 @@ sharply past 12. Two constraints Layer B must respect:
   tiles in locked quadrants**, which they must walk out of. A hand working a far corner
   loses ~9 of its 24 actions to walking, which is the single strongest argument for
   clustering same-type tiles near the shed.
+
+### 2.4a Why the crew idles ~40% while the herd is stuck at ~5 — DIAGNOSED (2026-08-10)
+
+Phase 4's pacing grid left an unexplained result: the goose herd sits at **4.3–5.6 across
+all 32 policy cells** while the crew idles **31.7% of unit-actions on seed 1 (39.2% mean
+across 8 seeds vs `pass`, 41.4% vs mirror)**, with money and wheat both in surplus. That
+was flagged as "the most likely route to a materially higher score" and is now traced.
+Evidence and reproduction: `docs/research/sim_phase4_idle_diagnosis.py`.
+
+**Three plausible explanations were tested and refuted. All numbers are measured, not
+argued.**
+
+| Hypothesis | Verdict | Evidence |
+|---|---|---|
+| Coop construction / animal placement is the bottleneck | **Refuted** | Geese never accumulate in the shed (0 on all but 3 days). Only **10 geese were bought all season** — the pipeline is starved at the *purchase* gate, not at placement. |
+| Dispatch fails to claim available work | **Refuted** | Of all idle unit-actions, only **0.8%** had a claimable PLANT that dispatch declined. Idle is genuinely "the tier order is exhausted". |
+| Land scale — the farm is smaller than §1.6 assumes | **Fact, but refuted as the cause** | The farm does cap at **50 tiles, not 100** (see below). But buying land whenever affordable reaches 100 tiles and moves the herd only **4.4 → 4.5**, while *costing* ~$5,000 — the crew cannot work the tiles it already has. |
+
+**What idle time actually is.** Idle is ~1% during hours 0–9 and rises monotonically to
+**85.8% at hour 23**. **96.5% of all idle unit-actions** are "an empty tile exists, but
+`PLANT` is blocked because the hour is past `_LAST_PLANTING_HOUR` (9)". The farm finishes
+its daily chores by roughly midday and then has nothing left that it is permitted to do.
+
+**But the planting cutoff is not the bug, and raising it is actively harmful.** Sweeping
+`_LAST_PLANTING_HOUR` from 9 upward cuts idle as expected — and wrecks everything else:
+
+| cutoff | money (`pass`) | herd | idle% | plants lost | silent no-ops |
+|---|---|---|---|---|---|
+| **9 (shipped)** | **35,552** | **4.4** | 39.2 | **0.00** | **0** |
+| 14 | 33,304 | 2.0 | 31.7 | 6.50 | 2 |
+| 18 | 35,692 | 1.2 | 23.1 | 23.50 | 19 |
+| 22 | 38,219 | 0.7 | 19.8 | 34.12 | 65 |
+
+Plants planted late die unwatered, the health gate breaks, and the herd *falls* because
+dead wheat is not feed. **`_LAST_PLANTING_HOUR = 9` is correct as shipped**; the idle time
+is the price it pays.
+
+**The real defect: task assignment is ordered by unit index, not by proximity.**
+`refresh_assignments` iterates units in index order and marks each claimed tile `taken`.
+A unit standing *on* a tile (distance 0, unbeatable) therefore loses that tile to a
+distant, lower-indexed unit that happens to be processed first. The clearest instance is
+the `PLANT` → `WATER` handoff: a unit that has just planted is already standing on the
+tile and could water it next turn with zero walking, but measured over a season **only
+44.3% of plants are watered by their own planter**; 55.7% are handed off, with a p90 delay
+of **6 turns** and a max of **10**. That handoff cost is exactly what forced
+`_LAST_PLANTING_HOUR` down to 9 in Phase 3 — the cutoff is treating a symptom.
+
+**Fixing the handoff is worth ~11% and costs nothing.** Converting a unit's completed
+`PLANT` into a `WATER` on the same tile, before any other unit can claim it, with the
+cutoff left at 9:
+
+| | money | herd | plants lost | animals lost | silent no-ops | shed discards |
+|---|---|---|---|---|---|---|
+| Shipped, vs `pass` | 35,552 | 4.4 | 0.00 | 1.88 | 0 | 0 |
+| **Handoff fix, vs `pass`** | **39,289** | **5.0** | 0.00 | **1.00** | 0 | 0 |
+| Shipped, vs mirror | 27,071 | 4.3 | 0.00 | 3.00 | 0 | 0 |
+| **Handoff fix, vs mirror** | **30,225** | **5.2** | 0.00 | **0.88** | 0 | 0 |
+
+**+$3,737 / +$3,154 mean, improving on 12 of 16 seed × opponent cells** (four regress
+mildly, −$546 to −$3,031), animal losses roughly halved, and the health gate stays
+perfectly clean. Raising the cutoff *on top of* the handoff fix still backfires, so the
+two are not a package: **fix the handoff, keep the cutoff.**
+
+**What this does not fix — and the honest conclusion about §1.6's ~20 geese.** The handoff
+fix moves the herd only 4.4 → 5.0. Across four independent interventions — pacing policy
+(32 cells), widening the wheat sell-reserve, raising the planting cutoff, and doubling the
+land to 100 tiles — **nothing moves the steady-state herd out of the 4–6 band.** The
+binding constraint is **crew action throughput**: ~11 units × 24 turns = ~264 actions/day,
+of which ~48% is movement and only ~14–20% is productive work. §2.4's arithmetic above
+("~10 hands is comfortable for a 20-goose, 30-crop-tile farm") assumed a walk fraction the
+greedy router does not achieve. **§1.6's ~20-goose target is not serviceable in v1**, and
+§2.1a's revision of it stands — now on much stronger evidence than the pacing grid alone.
+
+**A separate Layer A bug this surfaced, for Phase 4.** The farm caps at 50 tiles because
+the second `BUY_LAND` is attempted on a fixed day (day 10) when money happens to be $165
+against a $2,000 price, and is never retried — money reaches $14,555 one day later.
+Land intent must be expressed as *"buy when affordable and capacity justifies it"*, never
+as a fixed day-list. Note however that simply buying all the land is a **$5,000 loss** at
+current crew efficiency, so this is a correctness fix to how intent is expressed, not a
+licence to expand.
+
+### 2.4b The assignment-order fix is real but **conditional on Layer A** (Phase 3.5, 2026-08-10)
+
+§2.4a diagnosed the assignment-order defect and recommended a small corrective phase.
+Implementing it produced a result the diagnosis did not predict, recorded here because
+it changes *when* the fix should land, not whether it is correct.
+
+**The fix.** `refresh_assignments` assigns in unit-index order, so a unit standing on a
+tile (distance 0) loses it to a distant, lower-indexed unit processed first. A two-pass
+version — pass 1 accepting only a pick the unit is already standing on, pass 2 doing the
+rest — raises plants watered by their own planter from **46.7% to 100.0%**.
+
+**Its sign depends on the `DayIntent` it runs under.** Measured over 8 seeds vs `pass`,
+with both the narrow patch used during diagnosis (completed `PLANT` → `WATER` on the same
+tile) and the broader distance-0 pre-pass:
+
+| `DayIntent` | unfixed | narrow patch | distance-0 pre-pass |
+|---|---|---|---|
+| `default_intent` — **what ships today** | **$23,388** (0.50 animals lost) | $18,432, 1/8 seeds | $21,414, 3/8 seeds |
+| P2 × M2 — **Phase 4's selected policy, not yet shipped** | $35,552 (1.88) | $39,289, 6/8 seeds | **$40,464, 7/8 seeds** |
+
+Both variants help under the intent Phase 4 chose (§2.1a, §1.7) and both hurt under the
+Phase 3 placeholder, so this is not an artefact of how widely the fix was scoped — the
+**intent** is the variable. §2.4a's "+11%, a small corrective fix worth taking before
+Phase 4" was measured only under P2 × M2 and over-generalised; the honest claim is
+**+$4,912 given Phase 4's portfolio, −$1,974 without it**, with animal losses tripling
+(0.50 → 3.00) in the latter case.
+
+**Consequence: the fix ships with `portfolio.py`, not before it.** Phase 3.5 therefore
+landed only the land-retry correction below; the assignment-order change is built,
+measured and covered by a skipped regression test
+(`tests/test_routing.py::test_unit_standing_on_a_task_keeps_it_against_a_lower_indexed_distant_unit`),
+to be un-skipped when Layer A lands. Applying it to today's agent would make today's
+agent worse.
+
+**The land retry (shipped).** Land intent is now a standing `DayIntent.land_target`
+quantity rather than a `buy_land` flag raised on fixed days, so an attempt deferred for
+lack of funds is retried instead of abandoned — the day-10 failure in §2.4a
+($165 against $2,000, never retried, farm capped at 50 tiles) cannot recur. The target
+is **2 quadrants, not the 3 §6.5's prose describes**: the retry finally makes the 3rd
+reachable, and measuring it shows reaching it *loses* $900 (`pass`) / $862 (mirror) with
+plant losses rising 0.00 → 0.50 — the same effect §2.4a measured at full scale. Keeping
+2 is not a no-op: the old code reached 2 only because day 0 happens to be affordable, and
+a standing target reaches it on whatever day funds allow.
+
+> **Correction to §2.4 above.** Its arithmetic — "~50 animal actions, ~30 waterings…
+> comfortably 200+ actions/day against 24 per unit, so ~10 hands is the default" —
+> assumes a walk fraction the greedy router does not achieve. Measured over a season:
+> **~48% of unit actions are movement, ~31–41% are `PASS`, and only ~14–20% is
+> productive work**. The hand *count* stands (the fib curve still turns past 12); what is
+> wrong is the implication that 10 hands can service §1.6's full portfolio. They cannot —
+> see §2.4a.
 
 ### 2.5 Endgame — a liquidation race, not a risk dial
 
@@ -941,5 +1175,6 @@ branch convention; both are covered by `docs/project_plan.md` Phase 0.
 |---|---|---|---|
 | 1 | Day 0–10 build order: how much carrot/wheat cash-cropping funds the goose fleet? (§6.5) | v1 opening | **RESOLVED 2026-08-08** — buy land day 0, geese from day 4 gated on feed security. See §6.5. |
 | 2 | Tile layout: does clustering coops adjacent to the shed (for wheat pickup) beat spreading them to shorten watering walks? | Layer B routing | **RESOLVED 2026-08-08** — cluster shed-outward (+15.6 coverage pts); greedy router, not zone. See §2.2a. |
-| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture | Open — gated on Phase 4 |
+| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture | **RESOLVED 2026-08-09** — yes, always replant a full second cycle; do **not** gate it on market headroom. Worth +$5,983 / +$3,539. See §1.7. |
+| 3a | Herd growth pacing against wheat throughput (raised by Phase 3's measured 3–8 vs §1.6's ~20) | Layer A targets | **RESOLVED 2026-08-09** — ask for 20 from day 4, feed gate the only brake; no wheat pre-commitment. The ~5 ceiling is a Layer B/C problem, not a portfolio one. See §2.1a. |
 | 4 | Measured `actTimeout` headroom on Kaggle hardware (§6.1) | v2 scope | Open — gated on Phase 5 canary |

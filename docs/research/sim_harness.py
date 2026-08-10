@@ -1,5 +1,40 @@
 """Shared simulation harness for resolving Phase 3's open design questions.
 
+=============================================================================
+SUPERSEDED FOR NEW WORK (2026-08-09). Read this before reusing anything here.
+=============================================================================
+
+The router in this file (`SimPolicy`, `scan_tasks`, `_pick_task`, `assign_zones`,
+`task_still_valid`, `run_episode`) is a Phase 3 *prototype*, written before
+`agent/routing.py` existed. It has since diverged from the shipped Layer B on
+every point Phase 3's review found and fixed:
+
+    constant / structure     here    shipped in agent/routing.py
+    ---------------------    ----    ---------------------------
+    _PICKUP_BATCH               6    1
+    _FEED_DAYS_BUFFER           2    3
+    _LAST_PLANTING_HOUR        18    9
+    _TIER_ORDER          no DELIVER  has DELIVER (section 2.2 step 5)
+
+The missing DELIVER tier was blocker B2: harvested goods stranded in unit
+inventories while animals starved beside them. Measuring a new policy question
+against this router would measure a Layer B that is not shipping -- a worse
+validity failure than the 88/100 invalid grid documented in
+`simulation-results.md`.
+
+**New experiments must drive `agent.routing.route_turn` directly**, varying the
+`DayIntent` handed to it. See `sim_phase4_portfolio.py` for that pattern; it is
+also strictly more useful, because `DayIntent` is Layer A's real output type, so
+a winning candidate transfers straight into `agent/portfolio.py`.
+
+Still safe to reuse from this file -- all policy-independent measurement:
+    self_check() / _goose_units_over_season()   section 1.4 ground truth (27 / 56)
+    asset_counts(farm)                          board census
+    coverage(farm)                              fraction of care obligations met
+
+This file is kept unchanged below so Phase 3's recorded results stay reproducible.
+=============================================================================
+
 **This is research tooling, not production code.** It lives under `docs/research/`
 deliberately: nothing in `agent/` imports it, and it is not collected by pytest
 (`sim_*.py` does not match `test_*.py`). The routers here are throwaway prototypes

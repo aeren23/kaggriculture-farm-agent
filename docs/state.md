@@ -3,9 +3,40 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-09
+**Last updated:** 2026-08-10
 
 ## Current Phase
+
+### **Phase 3.5 implemented on `phase-3-5-assignment-order-fix`, awaiting review — not merged. Phase 4 is authorized once it lands.**
+
+Phase 3.5 was scoped from the §2.4a idle-crew diagnosis as two `routing.py` fixes.
+**One shipped; the other is built, measured, and deliberately withheld** — implementing it
+revealed the diagnosis had over-generalised. **247 tests pass, 1 skipped.**
+
+- **Shipped — land-purchase retry.** `DayIntent.buy_land: bool` became
+  `DayIntent.land_target: int`, a standing quantity, so a purchase deferred for lack of
+  funds is retried instead of abandoned. The §2.4a failure (day-10 `BUY_LAND` meeting $165
+  against $2,000, never retried, farm capped at 50 tiles) cannot recur. Target is **2
+  quadrants, not 3**: the retry makes the 3rd reachable for the first time and measuring
+  it shows reaching it *loses* ~$900. Behaviour on the reference seeds is unchanged, so no
+  Phase 3 result moved.
+- **Withheld — the assignment-order fix.** It raises plants watered by their own planter
+  from **46.7% to 100.0%**, but its sign depends on the `DayIntent` it runs under:
+  **+$4,912 (7/8 seeds)** under the portfolio policy Phase 4 selected, **−$1,974 (3/8
+  seeds)** under the `default_intent` that ships today, tripling animal losses. §2.4a's
+  "+11%, take it before Phase 4" was measured only under the former. The narrow patch used
+  during diagnosis behaves identically, so the *intent* is the variable, not the fix's
+  breadth. Applying it today would make today's agent worse, so it lands with
+  `portfolio.py`; its regression test is skipped with that reason recorded and was verified
+  to discriminate (fails pre-fix, passes post-fix). Detail: `agent-design.md` §2.4b.
+
+**This is the second time in this project that a result measured under one configuration
+did not generalise** (the first being Phase 4's stale-harness near-miss). Phase 4 should
+re-measure the deferred fix once `portfolio.py` exists rather than assume the +$4,912.
+
+---
+
+**Superseded — Phase 3's closeout, kept for context:**
 
 ### **Phase 3 complete and approved for merge. Phase 4 (Portfolio layer) is authorized to begin.**
 

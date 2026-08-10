@@ -51,9 +51,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import pytest  # noqa: E402
 from kaggle_environments import make  # noqa: E402
 
-from agent import routing, state, telemetry  # noqa: E402
+from agent import constants, routing, state, telemetry  # noqa: E402
 from agent.telemetry import EpisodeMetrics  # noqa: E402
 
 _EPISODE_STEPS = 30 * 24
@@ -345,6 +346,103 @@ def test_shed_geometry_matches_the_engine():
         for y in range(board_size):
             for x in range(board_size):
                 assert routing.is_shed_adjacent([x, y], board_size) == engine_is_shed_adjacent((x, y), board_size)
+
+
+# --- Phase 3.5 regressions ------------------------------------------------
+
+def _empty_farm(board_size=10, money=10_000.0, hands=()):
+    return {
+        "money": money,
+        "tiles": [[None] * board_size for _ in range(board_size)],
+        "farmer": [0, 0],
+        "hands": [list(h) for h in hands],
+        "unlocked_quadrants": ["NW"],
+        "hires_today": 0,
+    }
+
+
+def _empty_private(n_units=1):
+    return {"shed": {}, "seeds": {}, "inventories": [{} for _ in range(n_units)]}
+
+
+@pytest.mark.skip(reason=(
+    "Phase 3.5 Fix 1 is built and measured but deliberately NOT applied -- its benefit "
+    "is conditional on Layer A. Under the portfolio intent Phase 4 selected it is worth "
+    "+$4,912 (7/8 seeds); under the `default_intent` that currently ships it is -$1,974 "
+    "(3/8 seeds) and triples animal losses. Un-skip when the fix lands with portfolio.py. "
+    "See agent-design.md section 2.4b."
+))
+def test_unit_standing_on_a_task_keeps_it_against_a_lower_indexed_distant_unit():
+    """Phase 3.5 Fix 1: distance 0 beats unit-index order.
+
+    Two units, one unwatered plant. Unit 0 is far away; unit 1 is standing on it.
+    Under the current single-pass loop, units are assigned in index order and each
+    claimed tile is marked taken, so unit 0 -- processed first -- takes the tile
+    despite being 16 steps away, and unit 1 (already there) is left to do
+    something else. That is the defect behind the plant->water handoff measured
+    at only 44.3% self-watered (agent-design.md section 2.4a).
+
+    Verified to discriminate: this fixture fails against the shipped single-pass
+    loop and passes against the distance-0 pre-pass.
+    """
+    target = (8, 8)
+    farm = _empty_farm(hands=[list(target)])          # unit 1 stands on the tile
+    farm["farmer"] = [0, 0]                           # unit 0 is 16 steps away
+    farm["tiles"][target[1]][target[0]] = {
+        "kind": "PLANT", "crop": "WHEAT", "planted_day": 1,
+        "watered_today": False, "consecutive_unwatered": 0, "yield_units": 0,
+    }
+    private = _empty_private(n_units=2)
+    tasks = routing.scan_tasks(farm, day=1)
+    assert tasks["WATER"] == [target], "fixture should present exactly one WATER task"
+
+    new_state = routing.refresh_assignments(
+        routing.RouterState(), farm, private, tasks,
+        routing._unit_positions(farm), day=1, hour=0,
+    )
+
+    assert new_state.assignments.get(1) == ("WATER", target), (
+        f"the unit standing on the tile must keep it; got {new_state.assignments}"
+    )
+    assert new_state.assignments.get(0) != ("WATER", target), (
+        "the distant lower-indexed unit must not claim a tile another unit is standing on"
+    )
+
+
+def test_land_purchase_is_retried_after_an_unaffordable_day():
+    """Phase 3.5 Fix 2: land intent is a standing quantity, not a one-shot day.
+
+    The old placeholder raised a `buy_land` flag on two fixed days; when the
+    day-10 attempt met $165 against a $2,000 price it was silently abandoned for
+    the rest of the episode, capping the farm at 50 tiles while money reached
+    $14,555 one day later (agent-design.md section 2.4a).
+    """
+    intent = routing.DayIntent(land_target=3)
+    farm = _empty_farm(money=100.0)
+    farm["unlocked_quadrants"] = ["NW", "NE"]         # one expansion already bought
+
+    # Broke on the day the purchase would ideally happen -> no order, but no giving up.
+    assert routing._land_orders(farm, intent) == []
+
+    # Funds arrive on a later day: the same standing intent retries and succeeds.
+    farm["money"] = float(constants.LAND_PRICES[1])
+    assert routing._land_orders(farm, intent) == [["BUY_LAND"]]
+
+    # Once the target is met it stops, rather than buying land it did not ask for.
+    farm["unlocked_quadrants"] = ["NW", "NE", "SW"]
+    farm["money"] = 100_000.0
+    assert routing._land_orders(farm, intent) == []
+
+
+def test_default_intent_holds_the_land_target_across_the_whole_opening():
+    """The retry only works because the target is held every day of the opening,
+    not raised on two particular days."""
+    opening_targets = {routing.default_intent(day).land_target for day in range(0, 15)}
+    assert opening_targets == {routing._LAND_TARGET_QUADRANTS}, (
+        f"land target must be held for the whole opening, got {opening_targets}"
+    )
+    # It lapses at steady state -- a deliberate stop, not the one-shot failure.
+    assert routing.default_intent(routing._STEADY_STATE_DAY).land_target == 1
 
 
 # --- Dependency direction (CLAUDE.md rule 2 / agent-design.md section 2.6) ---

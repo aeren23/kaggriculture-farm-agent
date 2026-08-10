@@ -27,6 +27,7 @@
 | 1 | Observability infrastructure | **Done** |
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
+| 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Implemented 2026-08-10 — awaiting review, not merged** |
 | 4 | Portfolio layer (Layer A) and v1 completion | **Authorized 2026-08-09 — up next** |
 | 5 | First live submission + hardware canary | Not started |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
@@ -876,6 +877,72 @@ update), where a Phase 4 implementer would not reliably meet it. It now sits in 
 
 ---
 
+## - [x] Phase 3.5 — Land-Purchase Retry (assignment-order fix built but deferred)
+
+**Implemented 2026-08-10 on `phase-3-5-assignment-order-fix`. Not merged — awaiting review.**
+**247 passed, 1 skipped.**
+
+Scoped from the §2.4a diagnosis as two fixes. **One shipped; the other is built, measured,
+and deliberately withheld** — implementing it revealed the diagnosis had over-generalised,
+which is recorded in `agent-design.md` §2.4b rather than worked around.
+
+### What shipped: land-purchase retry
+
+`DayIntent.buy_land: bool` → **`DayIntent.land_target: int`** (quadrants wanted, including
+the starting one). `_land_orders` buys while below target and affordable, so an attempt
+deferred for lack of funds is retried on a later turn instead of abandoned. The §2.4a
+failure — day-10 `BUY_LAND` meeting $165 against $2,000, never retried, farm capped at 50
+tiles while money reached $14,555 a day later — cannot recur: a standing quantity cannot
+be missed the way a schedule can.
+
+**`_LAND_TARGET_QUADRANTS = 2`, not the 3 §6.5's prose describes** — a measured choice.
+The retry makes the 3rd quadrant reachable for the first time, and reaching it *loses*
+$900 (`pass`) / $862 (mirror) with plant losses rising 0.00 → 0.50, consistent with
+§2.4a's finding that buying all four loses ~$5,000. Phase 4 owns this number; note the
+tradeoff if revisited (target 3 costs the money above but loses **fewer** animals,
+0.75/episode against 2.38).
+
+### What did not ship, and why: the assignment-order fix
+
+Built and measured: a two-pass `refresh_assignments` where pass 1 accepts only a pick the
+unit is already standing on. Raises plants watered by their own planter from **46.7% to
+100.0%**. But its sign depends on the `DayIntent` it runs under (8 seeds, vs `pass`):
+
+| `DayIntent` | unfixed | with fix |
+|---|---|---|
+| `default_intent` — **ships today** | **$23,388**, 0.50 animals lost | $21,414, 3.00 lost, 3/8 seeds |
+| P2 × M2 — **Phase 4's policy, not shipped** | $35,552, 1.88 lost | **$40,464**, 7/8 seeds |
+
+The narrow patch used during diagnosis behaves the same way (−$4,956 / +$3,737), so this
+is the *intent* varying, not the fix's breadth. §2.4a's "+11%, take it before Phase 4" was
+measured only under P2 × M2. **Applying it today would make today's agent worse**, so it
+is held for Phase 4 and its regression test is skipped with that reason recorded.
+
+### Done means
+
+- [x] Land retry implemented as a standing quantity; `_land_orders` retries until target
+      or affordability stops it.
+- [x] Regression test: a purchase that fails for insufficient funds is retried on a later
+      day and succeeds, and stops once the target is met.
+- [x] Regression test for the assignment-order fix, **verified to discriminate** (fails
+      against the shipped single-pass loop, passes against the two-pass version) and
+      skipped with the conditional-benefit reason.
+- [x] Full suite green: 247 passed, 1 skipped. Health gate clean — `postcondition_failures`
+      and `shed_discard_events` 0 across all sweep arms.
+- [x] Shipped behaviour is **neutral-to-identical** on the reference seeds: the land
+      target lands on the same 2 quadrants the old code achieved, so no Phase 3 result
+      moved.
+
+### Non-scope (held)
+
+- `_LAST_PLANTING_HOUR` untouched at 9 — raising it was measured harmful in §2.4a.
+- No generalisation to proximity-ordered global assignment (Phase 6).
+- No melon, hand-hiring or animal-purchase changes. **One similar risk noticed and
+  deliberately not fixed:** `_hire_orders` also stops early on affordability
+  (`if money < cost: break`) and only runs at `hour == 0`, so a cash-poor hour 0 yields
+  fewer hands for that whole day with no retry later in the day. Unlike land this
+  self-corrects daily, so it is flagged, not fixed.
+
 ## - [ ] Phase 4 — Portfolio Layer (Layer A) and v1 Completion
 
 **Goal:** v1 is feature-complete per `agent-design.md` §3.1 and clears the absolute
@@ -887,26 +954,59 @@ economic gate.
   `hour == 0` plus cheap event triggers. **Must be a pure function of state**, with no
   accumulated history that cannot be reconstructed from an observation — Phase 6 replays
   it inside rollouts.
-  - Target asset counts from §1.6: ~20 geese, ~15–17 wheat tiles, ~10–15 melon tiles,
-    1–2 sheep, zero cow/tomato/strawberry.
+  - Target asset counts from §1.6: ~15–17 wheat tiles, ~10–15 melon tiles, 1–2 sheep,
+    zero cow/tomato/strawberry. **Geese: ask for 20, expect ~5 — see §2.1a and the
+    resolved note below.**
 
-    > **Inherited from Phase 3, and the first thing to fix here: the herd actually
-    > settles at 3–8 geese, not ~20.** This is measured across 15 seeds with Phase 3's
-    > routing layer complete, not a guess. It is *not* a routing defect — Phase 3's
-    > feed-security gate correctly refuses to buy an animal the farm cannot feed for
-    > `_FEED_DAYS_BUFFER` days, and wheat throughput simply never supports a 20-goose
-    > herd under Phase 3's fixed `default_intent` targets. Phase 3 deliberately did not
-    > address it: its non-scope forbids setting asset targets, so it may only answer
-    > "buy this safely," never "buy this many." **Layer A owns the missing half —
-    > pacing herd growth against measured wheat throughput** (more wheat tiles earlier,
-    > or a slower goose ramp matched to actual harvest rate, or both). Two knock-on
-    > effects to expect: mean money is currently $20,086 against the ≥$25,000 gate, and
-    > 20 of Phase 3's 22 residual animal losses are end-of-season starvation after
-    > wheat's day-26 planting cutoff — a herd sized to its own feed supply should shrink
-    > both. `agent/routing.py`'s `feedable_herd_growth` should be called or absorbed by
-    > `portfolio.py` rather than re-derived; its docstring says so too.
-  - `BUY_LAND` timing — all three quadrants ($7,000) pay for themselves; the question is
-    *when*, gated on having the hands to care for the new tiles.
+    > **Herd pacing — RESOLVED by simulation 2026-08-09, before implementation.** The
+    > question Phase 3 handed over ("herd settles at 3–8 against §1.6's ~20; pace it
+    > against wheat throughput") has been answered, and the answer is **not** the one the
+    > handover assumed. 256 full seasons (4 pacing × 4 melon × 8 seeds × 2 opponents)
+    > found that **no pacing policy changes the herd at all** — it lands at 4.3–5.6 in
+    > every cell whether you ask for 20 or 12, and whether you commit 18, 22 or 26 wheat
+    > tiles. Widening `routing.py`'s wheat sell-reserve was tested separately and is a
+    > **null result** (4.4 → 5.7 geese, money inside the noise), so **do not extend
+    > `DayIntent` with a feed-reserve field.**
+    >
+    > **Implement: ask for 20 geese from day 4, let `feedable_herd_growth` be the only
+    > brake, pre-commit no extra wheat.** That policy wins both opponent arms ($31,465 /
+    > $25,326). Capping the target at a "realistic" 12 is the *worst* option tested — it
+    > buys nothing and forfeits the ask. Call `routing.feedable_herd_growth`, do not
+    > re-derive it.
+    >
+    > Two corrections to the handover's expectations: better pacing does **not** reduce
+    > the day-25+ starvation (that is driven by melon posture — `lost≥25` falls 5.62 →
+    > 0.38 under the winning melon rule), and the ~5-goose ceiling is **not** Layer A's
+    > to fix — the crew is 31.7% idle, so it is a dispatch/search problem. See
+    > `docs/research/simulation-results-phase4.md` §Findings 4 and 5.
+  - **Melon second cycle — RESOLVED 2026-08-09 (Open Question 3).** Always replant a full
+    15-tile second cycle once the first frees its tiles; **do not** gate on market
+    headroom (that rule is inert vs `pass` and costs $3,476 vs a real melon competitor)
+    and do not half-size it. Worth +$5,983 / +$3,539. `routing.planting_cutoff_passed`
+    already enforces the day-18 deadline, so Layer A needs no deadline logic. See §1.7.
+  - `BUY_LAND` timing — the question is *when*, gated on having the hands to care for the
+    new tiles. **Phase 3.5 shipped the mechanism** (`DayIntent.land_target`, a standing
+    quantity that retries rather than a flag on a fixed day); Phase 4 owns the *number*.
+  - **Apply Phase 3.5's deferred assignment-order fix here.** It is built, measured and
+    covered by a skipped regression test, and is worth **+$4,912 (7/8 seeds)** under the
+    portfolio policy this phase implements — but **−$1,974** under the placeholder intent,
+    which is why it did not ship earlier. Land it together with `portfolio.py` and
+    un-skip `test_unit_standing_on_a_task_keeps_it_against_a_lower_indexed_distant_unit`.
+    See `agent-design.md` §2.4b.
+
+    > **Corrected 2026-08-10 by measurement (`agent-design.md` §2.4a).** "All three
+    > quadrants pay for themselves" is **not** currently true. Buying land whenever
+    > affordable reaches 100 tiles and **loses ~$5,000** ($35,552 → $30,466 vs `pass`;
+    > $27,071 → $21,287 vs mirror) while moving the herd only 4.4 → 4.5 — the crew cannot
+    > work the tiles it already has (~48% of actions are movement). Land pays for itself
+    > only once crew throughput improves; treat the third quadrant as **not justified in
+    > v1** unless measurement says otherwise.
+    >
+    > Separately, a real Layer A bug this surfaced: expressing land intent as a **fixed
+    > day-list** silently fails. The experiments' day-10 `BUY_LAND` hit $165 against a
+    > $2,000 price and was never retried, capping the farm at 50 tiles all season — money
+    > reached $14,555 one day later. Express land intent as *"buy when affordable and
+    > capacity justifies it"*, never as a fixed day.
   - Hire count (~10/day, $143 for 240 extra actions; the fib curve turns sharply past 12;
     `HIRE` is a market order so at most 10 fit in one turn).
   - Melon posture table from §1.8, driven by melon tile counts in `farms[opp]["tiles"]`.
@@ -961,8 +1061,19 @@ economic gate.
 
 ### Resolves
 
-- **Open Question 3** — whether a second melon cycle is ever correct, or whether the
-  season-long 158-unit ceiling makes it dead capital.
+- ~~**Open Question 3** — whether a second melon cycle is ever correct, or whether the
+  season-long 158-unit ceiling makes it dead capital.~~ **RESOLVED 2026-08-09 by
+  simulation, ahead of implementation** (`agent-design.md` §1.7): yes — always replant a
+  full second cycle, never gate it on market headroom. The 158-unit ceiling is not
+  binding because the first cycle delivers ~44 units, not the ~90–100 §1.7 sized for.
+- ~~**Herd growth pacing**, handed over from Phase 3.~~ **RESOLVED 2026-08-09**
+  (`agent-design.md` §2.1a): ask for 20 from day 4, feed gate the only brake, no wheat
+  pre-commitment. No pacing policy moves the realised herd; the ~5 ceiling is a Layer B/C
+  problem, and extending `DayIntent` with a feed-reserve field is a tested null result.
+
+Both were resolved by the same 256-episode factorial — they interact, and resolving them
+sequentially would have picked the wrong pacing policy (the ranking flips depending on
+melon posture). Evidence: `docs/research/simulation-results-phase4.md`.
 
 ### Review before authorizing Phase 5
 

@@ -122,6 +122,28 @@ _FEED_DAYS_BUFFER = 3
 # the same turn, and animals starved as a direct result.
 _PICKUP_BATCH = 1
 _STEADY_STATE_DAY = 15  # section 6.5: hand off to the section 1.6 portfolio
+# Quadrants wanted during the opening, including the one the farm starts with.
+#
+# 2, not the 3 that section 6.5's opening describes, and this is a measured choice
+# rather than a transcription of the prose. The old day-pinned placeholder *intended*
+# 3 (day-0 land, then a second around day 10) but only ever *achieved* 2, because the
+# day-10 attempt met $165 against a $2,000 price and was never retried. Phase 3.5's
+# retry finally makes the 3rd quadrant reachable -- and measuring it shows reaching it
+# is a **loss**: -$900 vs `pass` and -$862 vs mirror over 8 seeds, with plant losses
+# rising 0.00 -> 0.50. That is the same effect section 2.4a measured at full scale
+# (buying all four quadrants loses ~$5,000): the crew cannot work the tiles it already
+# has, so more land is more watering obligation with no more hands.
+#
+# So the retry is the fix, and the target stays where measurement puts it. Keeping 2
+# is not a no-op: the old code reached 2 only because day 0 happens to be affordable
+# ($3,000 starting money against a $1,000 first quadrant). A standing target reaches
+# it on whatever day funds allow instead of depending on that.
+#
+# **Phase 4 owns this number.** Revisit once crew throughput improves -- land pays for
+# itself only when there is capacity to work it. Note the tradeoff if it is revisited:
+# a target of 3 loses the money above but also loses *fewer animals* (0.75/episode
+# against 2.38), because the extra tiles dilute the crop-tile churn.
+_LAND_TARGET_QUADRANTS = 2
 _LIQUIDATION_DAY = 25  # section 2.5: front-run the opponent's forced endgame dump
 
 
@@ -450,6 +472,15 @@ def refresh_assignments(
     can_build = _can_build(farm, private)
     n_growers = max(1, int(len(positions) * _GROWER_SHARE)) if len(positions) > 2 else 0
 
+    # NOTE (Phase 3.5, 2026-08-10): this loop assigns in *unit-index* order, so a unit
+    # standing ON a tile (distance 0) can lose it to a distant, lower-indexed unit
+    # processed first -- measured at only 44.3% of plants watered by their own planter
+    # (section 2.4a). A distance-0 pre-pass fixing that was built and measured, and is
+    # **deliberately not applied here**: it is worth +$4,912 under the portfolio intent
+    # Phase 4 selected, but -$1,974 under the `default_intent` that currently ships,
+    # tripling animal losses. The fix is real; its benefit is conditional on Layer A.
+    # See section 2.4b and Phase 4's plan entry -- it should land *with* portfolio.py,
+    # not before it.
     for idx, position in enumerate(positions):
         if idx in kept:
             continue
@@ -752,14 +783,25 @@ def _hire_orders(farm: dict[str, Any], hour: int, hands_wanted: int) -> list[lis
 
 
 def _land_orders(farm: dict[str, Any], intent: "DayIntent") -> list[list[str]]:
-    """Section 6.5: `BUY_LAND` before any animal purchase, whenever the intent
-    asks for it and the next quadrant is affordable. Sequencing (this function
-    running before `_animal_orders` in `_market_orders` below) is what
-    enforces "land first" -- not a flag checked at purchase time, since both
-    are ordinary market orders with no inherent precedence to the engine."""
-    if not intent.buy_land:
+    """Section 6.5: `BUY_LAND` before any animal purchase, while the intent still
+    wants more quadrants and the next one is affordable. Sequencing (this function
+    running before `_animal_orders` in `_market_orders` below) is what enforces
+    "land first" -- not a flag checked at purchase time, since both are ordinary
+    market orders with no inherent precedence to the engine.
+
+    `land_target` is a **standing quantity**, not a one-shot request, and the retry
+    behaviour falls out of that: every turn the intent still wants land, this asks
+    again, and the affordability check below simply defers the purchase to a turn
+    that can pay for it. The previous interface was a `buy_land` bool that
+    `default_intent` raised on two fixed days -- when the day-10 attempt met $165
+    against a $2,000 price it was silently abandoned for the rest of the episode,
+    capping the farm at 50 tiles while money reached $14,555 one day later
+    (section 2.4a). A quantity cannot fail that way; only a schedule can.
+    """
+    unlocked = len(farm["unlocked_quadrants"])
+    if unlocked >= intent.land_target:
         return []
-    n_unlocked_extra = len(farm["unlocked_quadrants"]) - 1
+    n_unlocked_extra = unlocked - 1
     if n_unlocked_extra >= len(constants.LAND_PRICES):
         return []
     if farm["money"] < constants.LAND_PRICES[n_unlocked_extra]:
@@ -934,7 +976,11 @@ class DayIntent:
     """
 
     hire_hands: int = 10
-    buy_land: bool = False
+    # Total quadrants wanted, *including* the one the farm starts with -- so 1 means
+    # "no expansion" and 3 means "buy two more". A standing quantity rather than a
+    # per-day flag, so an attempt deferred for lack of funds is retried rather than
+    # abandoned; see `_land_orders`.
+    land_target: int = 1
     geese_target: int = 0
     sheep_target: int = 0
     crop_targets: dict[str, int] = field(default_factory=dict)
@@ -947,16 +993,25 @@ def default_intent(day: int) -> DayIntent:
 
     Encodes *only* the decisions already resolved elsewhere in this document:
     section 6.5's opening (land first, wheat/carrot seed, geese from day 4
-    gated by `feedable_herd_growth`, a second land purchase around day 10) and
+    gated by `feedable_herd_growth`, a second land purchase in the opening) and
     section 1.6's steady-state targets from day 15 on. It makes no new
     strategic choices -- melon posture (section 1.8), the endgame liquidation
-    schedule's exact timing, and land-purchase pacing beyond "day 0 and
-    day ~10" all remain Phase 4 scope.
+    schedule's exact timing, and how much land is actually worth buying all
+    remain Phase 4 scope.
+
+    Land is expressed as a target of `_LAND_TARGET_QUADRANTS` held for the whole
+    opening rather than as purchases scheduled on particular days: section 6.5
+    resolved that land comes first and that a second quadrant follows once egg
+    revenue is running, but not the exact day, and a day-pinned schedule silently
+    loses the purchase whenever that day happens to be short of cash
+    (section 2.4a). The target lapses at `_STEADY_STATE_DAY` because a quadrant
+    bought after that cannot pay for itself before the season ends -- that is a
+    deliberate stop, not the one-shot failure this replaced.
     """
     if day < _STEADY_STATE_DAY:
         return DayIntent(
             hire_hands=10,
-            buy_land=(day == 0 or day == 10),
+            land_target=_LAND_TARGET_QUADRANTS,
             geese_target=0 if day < 4 else 12,  # section 6.5: "Day 4 onward: first geese"
             sheep_target=0,
             crop_targets={"CARROT": 14, "WHEAT": 16},
@@ -964,7 +1019,7 @@ def default_intent(day: int) -> DayIntent:
         )
     return DayIntent(
         hire_hands=10,
-        buy_land=False,
+        land_target=1,  # steady state: no further expansion (see the docstring)
         geese_target=20,
         sheep_target=2,
         crop_targets={"WHEAT": 16, "MELON": 12},
