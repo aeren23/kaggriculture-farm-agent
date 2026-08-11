@@ -5,9 +5,24 @@
 
 **Last updated:** 2026-08-12
 
+> ## ⚠ THE LADDER AGENT IS NOT WHAT THIS REPO CONTAINS
+>
+> **The live Kaggle submission (`55434445`) runs the geese-centric portfolio. `master`
+> runs cows.** Phase 5's bundle was built and submitted before Phase 4b existed, so every
+> ladder episode you can download — and every rating number below — describes the
+> **superseded** agent, not the one in the repository. Local acceptance says the current
+> code is worth ~$59.6k against the submitted build's ~$40k.
+>
+> **This does not fix itself.** `kaggle competitions submit` is a manual developer step
+> (this project's standing boundary: Claude Code prepares the bundle, the developer
+> runs the submit). Until someone runs it, the gap stays open and ladder data keeps
+> describing the old agent. See Next Steps #2.
+
 ## Current Phase
 
-### **Phase 4b — IMPLEMENTED on branch `phase-4b-cow-portfolio`, awaiting review, not merged.** Replaces geese with cows as v1's core animal engine per §1.6's 2026-08-11 reversal (below). Fresh acceptance run at the live `townCenterSellInterval: 24`: **$59,644 mean vs `starter` / $59,386 vs `random`, 20/20 episodes above the $25,000 gate, zero animal losses across all 40 episodes** — supersedes Phase 4's $40,065 geese-centric baseline, not an additional data point alongside it. Full detail in `docs/project_plan.md`'s Phase 4b section and `agent-design.md` §1.9. 286 tests pass. Next: review pass, then merge.
+### **Phase 4b — MERGED to `master` 2026-08-12 after a full review pass.** Replaces geese with cows as v1's core animal engine per §1.6's 2026-08-11 reversal (below). Fresh acceptance run at the live `townCenterSellInterval: 24`: **$59,644 mean vs `starter` / $59,386 vs `random`, 20/20 episodes above the $25,000 gate, zero animal losses across all 40 episodes** — supersedes Phase 4's $40,065 geese-centric baseline, not an additional data point alongside it. Full detail in `docs/project_plan.md`'s Phase 4b section and `agent-design.md` §1.9. 286 tests pass.
+
+**The review verified rather than accepted the implementation's claims.** Independently: a 4,860-state sweep confirmed `geese_target` is 0 in every reachable state; a real episode confirmed the coop path is not merely deprioritized but never fires (0 coops, 0 `BUILD_COOP`, 0 goose purchases, 0 geese in shed — against a working control of 7 pastures built); the engine source was re-read to confirm `fertilizer_available` is set with no species check; and the animal-loss counter was proven to **discriminate** by running the superseded geese policy through the same detector and same seeds, which reported 5 losses where cows report 0. Four minor documentation/test defects were found and fixed during the review (below).
 
 ### **Phase 5 — SUBMITTED and on the ladder. Canary data is in and has already paid for itself twice: the derate is far better than assumed, and it caught a live-configuration mismatch that invalidated a season of local melon evidence.**
 
@@ -280,15 +295,14 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
 - `docs/research/strategy-analysis-critique.md` is authoritative where it conflicts with
   `strategy-analysis.md`. Key reversals: the two players farm *physically separate
   boards*; the engine runs at **0.129 ms/step full-board**, making search affordable;
-  geese/eggs are the scalable engine, melon is a bounded prize, tomato/strawberry are
-  traps.
+  melon is a bounded prize, tomato/strawberry are traps. (Its "geese/eggs are the
+  scalable engine" call was itself overturned 2026-08-11 — cows are; see §1.6.)
 - `docs/architecture/agent-design.md` — the implementation document: committed portfolio,
   the three-layer module design, per-tier "done" definitions, non-goals, open risks.
 - `docs/project_plan.md` — nine review-gated phases, updated in place.
 
-**Code — Phases 0-4 merged to `master`; Phase 5 canary instrumentation on `master` and
-submitted; Phase 4b (cow portfolio) implemented on `phase-4b-cow-portfolio`, not yet
-merged**
+**Code — Phases 0-4 and 4b merged to `master`; Phase 5 canary instrumentation on
+`master`. The submitted bundle is older than `master` — see the banner at the top.**
 - `agent/constants.py` — every engine constant, covered by `tests/test_constants.py`
   (assertions import the engine's own objects), plus the project's own policy
   thresholds in a separately-verified section.
@@ -334,19 +348,20 @@ merged**
 ## Next Steps
 
 1. ~~Portfolio re-evaluation experiment.~~ **DONE 2026-08-11 — cows win decisively.**
-2. ~~Implement the cow portfolio.~~ **DONE 2026-08-12 — Phase 4b, branch
-   `phase-4b-cow-portfolio`.** `DayIntent.cow_target`, the two `routing.py` patches,
-   `geese_target → 0` / `cow_target = 16` in `portfolio.py`, the `constants.py` entry with
-   its rule 7 evidence, test coverage, and a fresh acceptance baseline at
-   `townCenterSellInterval: 24` all landed and verified end-to-end through the real
-   submission path. **Not yet merged — needs a review pass** (same workflow as every
-   prior phase; this is a large enough change to warrant a full pass, not a
-   confirmation-only one).
-3. **Review and merge `phase-4b-cow-portfolio`**, then **resubmit to Kaggle** — the live
-   ladder submission still runs the superseded geese-centric policy (Phase 5's bundle
-   predates this change). Resubmission is a new externally-visible action and should get
-   the same deliberate go/no-go treatment Phase 5's first submission got, not be folded in
-   silently.
+2. **RESUBMIT TO KAGGLE — the one open action, and a manual developer step.** The ladder
+   is running the superseded geese build (see the banner at the top of this file).
+   Rebuild `submission.tar.gz` from the merged `master` and run
+   `kaggle competitions submit`. Per this project's standing boundary, Claude Code
+   prepares the bundle; **the developer runs the submit command.** Treat it with the same
+   deliberate go/no-go as Phase 5's first submission — it is externally visible and
+   consumes a day's submission budget — but note the cost of *not* doing it is now
+   concrete: roughly $19k/episode of local-measured performance the ladder never sees.
+3. ~~Implement the cow portfolio.~~ **DONE and MERGED 2026-08-12 — Phase 4b.**
+   `DayIntent.cow_target`, the two `routing.py` patches, `geese_target → 0` /
+   `cow_target = 16` in `portfolio.py`, the `constants.py` entry with its rule 7
+   evidence, test coverage, and a fresh acceptance baseline at
+   `townCenterSellInterval: 24` all landed, reviewed and verified end-to-end through the
+   real submission path.
 4. **Close out Phase 5's bookkeeping**: write the measured derate (1.46x/3.16x) into
    `agent-design.md` §6.1, the recomputed rollout budget (~170 day-rollouts/turn) into
    §2.3, the vendor-or-import decision, and the ladder results into Phase 5's Done Means.

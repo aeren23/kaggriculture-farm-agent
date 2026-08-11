@@ -109,6 +109,14 @@ _SEASON_DAYS = 30
 # An earlier revision of this comment claimed "every value above 2" delays the
 # opening; that was an overgeneralisation from the 4-and-6 evidence, never
 # tested at 3, and the 2026-08-09 review disproved it.
+#
+# CLAUDE.md rule 7 -- **every figure above was measured with a goose herd**, before
+# section 1.6's 2026-08-11 correction made cows the core engine. The value was NOT
+# re-derived for cows and is carried forward unchanged; Phase 4b's acceptance run
+# (0 animal losses across 40 episodes, section 1.9) says 3 is at least safe for the
+# cow herd, but says nothing about whether it is still *optimal*. The gate is what
+# caps the herd at ~5-6 regardless of the ask, so re-deriving it for cows is tracked
+# as Known Risk R1 (a stock test that should be a flow test), owner Phase 6.
 _FEED_DAYS_BUFFER = 3
 # A unit only ever feeds ONE animal per assignment cycle under this module's
 # 1-unit-per-1-task model (no route-batching where one unit visits several

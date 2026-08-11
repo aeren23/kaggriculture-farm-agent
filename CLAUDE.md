@@ -178,7 +178,8 @@ writing any action logic:**
   200–400 add only ~$200 total. Take a position (~10–20 tiles), not an all-in bet, and
   sell early.
 - **Wool:** 1–2 sheep opportunistically. First ~50 units ≈ $7.7k, then nothing.
-- **Wheat:** grow it, primarily as goose feed (1 wheat/goose/day). Buying instead drains
+- **Wheat:** grow it, primarily as **herd feed** (every species eats 1 wheat/animal/day —
+  so the switch from geese to cows leaves feed demand unchanged). Buying instead drains
   market inventory and pushes wheat's steep scarcity curve against you.
 - **Skip tomato and strawberry** except as marginal tile filler.
 

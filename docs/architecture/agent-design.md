@@ -561,6 +561,15 @@ were tested, plus a capped-target variant: 4 pacing policies × 4 melon policies
 Do not pre-commit extra wheat tiles, do not ramp the target gradually, and do not lower
 the ask to match what is achievable.**
 
+> **Species superseded 2026-08-11/12; the *pacing rule* stands.** §1.6's correction
+> replaced geese with cows, so what ships is "ask 16 **cows** from day 4", not 20 geese —
+> `geese_target` is now unconditionally 0. Everything else in this section survives
+> unchanged and is what `portfolio.py` still cites: ask high, let `feedable_herd_growth`
+> be the only brake, pre-commit no extra wheat, and never lower the ask to something
+> "realistic". The money figures in the table below were measured with geese and are
+> retained as the pacing factorial's record, not as current performance (§1.9 carries
+> the shipped baseline).
+
 | Pacing policy | Money vs `pass` | Money vs mirror | Herd reached |
 |---|---|---|---|
 | **Target 20 from day 4, feed gate the only brake** | **$31,465** | **$25,326** | 4.7 / 5.1 |

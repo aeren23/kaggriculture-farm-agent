@@ -70,11 +70,19 @@ def test_decide_does_not_mutate_the_state_it_is_given():
 
 
 def test_decide_carries_no_history_across_out_of_order_calls():
-    """Calling day 25 then day 3 must give day 3's answer, not a state-machine's."""
+    """Calling day 25 then day 3 must give day 3's answer, not a state-machine's.
+
+    Asserted on `cow_target`, not `geese_target`: since section 1.6's 2026-08-11
+    correction the goose target is unconditionally 0, so a `geese_target == 0` check
+    here passes for *every* state and could no longer catch the stateful-decide bug it
+    was written for. `cow_target` now carries the day-4 gating (0 before, 16 from), so a
+    `decide` that returned day 25's cached answer for a day-3 query fails this line --
+    which is the point of the test.
+    """
     portfolio.decide(_parsed(day=25))
     early = portfolio.decide(_parsed(day=3))
     assert early == portfolio.decide(_parsed(day=3))
-    assert early.geese_target == 0, "day 3 precedes section 6.5's day-4 first geese"
+    assert early.cow_target == 0, "day 3 precedes section 6.5's day-4 first animals"
 
 
 # --- Targets are standing quantities, never one-shot flags -----------------
