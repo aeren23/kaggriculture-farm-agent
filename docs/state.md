@@ -3,9 +3,11 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-11
+**Last updated:** 2026-08-12
 
 ## Current Phase
+
+### **Phase 4b — IMPLEMENTED on branch `phase-4b-cow-portfolio`, awaiting review, not merged.** Replaces geese with cows as v1's core animal engine per §1.6's 2026-08-11 reversal (below). Fresh acceptance run at the live `townCenterSellInterval: 24`: **$59,644 mean vs `starter` / $59,386 vs `random`, 20/20 episodes above the $25,000 gate, zero animal losses across all 40 episodes** — supersedes Phase 4's $40,065 geese-centric baseline, not an additional data point alongside it. Full detail in `docs/project_plan.md`'s Phase 4b section and `agent-design.md` §1.9. 286 tests pass. Next: review pass, then merge.
 
 ### **Phase 5 — SUBMITTED and on the ladder. Canary data is in and has already paid for itself twice: the derate is far better than assumed, and it caught a live-configuration mismatch that invalidated a season of local melon evidence.**
 
@@ -126,13 +128,20 @@ purchased first and consume the feed gate's allowance, so both middle candidates
 inside noise. The change **replaces** geese (`geese_target` → 0), it does not supplement
 them.
 
-**`agent/portfolio.py` is unchanged** — this was a planning pass. The follow-up is scoped
-in `docs/research/simulation-results-cow-portfolio.md`: `DayIntent.cow_target` plus two
-small `routing.py` patches (reference implementations in `sim_cow_portfolio.py`), the
-portfolio targets, a constants entry, test coverage, and a fresh acceptance baseline.
+**Implemented 2026-08-12 (Phase 4b, branch `phase-4b-cow-portfolio`, not yet merged).**
+`DayIntent.cow_target` shipped as a retry-safe standing quantity; `geese_target` is 0
+unconditionally, `cow_target` gated to `constants.COW_TARGET = 16` from day 4; the two
+`routing.py` patches (`_animal_orders`, `_market_orders`) landed. A fresh acceptance run
+(`docs/research/sim_phase4b_acceptance.py`, real `env.run(["main.py", opponent])`, 20
+episodes each vs `starter`/`random`, live `townCenterSellInterval: 24`) confirmed the
+research figures reproduce end-to-end through the actual submission path, not just the
+research harness: **$59,644 mean vs `starter` / $59,386 vs `random`, 20/20 above the
+$25,000 gate, zero animal losses across all 40 episodes** (research sweep had projected
+2.4 → 0.0; the full acceptance run landed at exactly 0). 286 tests pass. Full detail:
+`docs/project_plan.md`'s Phase 4b section, `agent-design.md` §1.9/§5.3.
 
-**Still open:** sheep/wool got no equivalent test (wool realises ~$229/unit) — now Open
-Question 8.
+**Still open:** sheep/wool got no equivalent test (wool realises ~$229/unit) — still Open
+Question 8, out of this phase's scope.
 
 ---
 
@@ -231,7 +240,8 @@ is in `docs/project_plan.md`'s Phase 5 "Handoff" section.
 
 ---
 
-**Superseded — Phase 4's closeout, kept for context:**
+**Superseded — Phase 4's closeout, kept for context (see the current-phase section above
+for the Phase 4b figures that replace the $40,065 headline below):**
 
 Phase 4 (Layer A / portfolio) reviewed and approved for merge 2026-08-11; v1 is
 feature-complete and clears its gate. Measured over 20 episodes vs `starter` and 20 vs
@@ -276,8 +286,9 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   the three-layer module design, per-tier "done" definitions, non-goals, open risks.
 - `docs/project_plan.md` — nine review-gated phases, updated in place.
 
-**Code — Phases 0-4 merged to `master`; Phase 5 canary instrumentation on `master`, not
-yet submitted**
+**Code — Phases 0-4 merged to `master`; Phase 5 canary instrumentation on `master` and
+submitted; Phase 4b (cow portfolio) implemented on `phase-4b-cow-portfolio`, not yet
+merged**
 - `agent/constants.py` — every engine constant, covered by `tests/test_constants.py`
   (assertions import the engine's own objects), plus the project's own policy
   thresholds in a separately-verified section.
@@ -290,16 +301,21 @@ yet submitted**
 - `agent/routing.py` (Layer B) — the priority loop, persistent greedy-nearest dispatch,
   shed-outward clustering, wheat-pickup-then-feed logistics, market orders, and (Phase 4)
   the two-pass distance-0 assignment order.
-- `agent/portfolio.py` (Layer A, Phase 4) — standing quantities only, never one-shot
-  flags; ask 20 geese from day 4; always replant melon; `land_target = 2`; melon posture;
-  the §2.5 liquidation schedule.
+- `agent/portfolio.py` (Layer A, Phase 4; animal engine reversed in Phase 4b) — standing
+  quantities only, never one-shot flags; **ask 16 cows from day 4, geese target 0
+  unconditionally** (Phase 4b, 2026-08-12; was 20 geese / 0 cows through Phase 4); always
+  replant melon; `land_target = 2`; melon posture; the §2.5 liquidation schedule.
 - `main.py` — the real Layer A → Layer B pipeline, behind an exception guard that
   degrades a raising turn to `PASS` rather than forfeiting the episode, plus (Phase 5)
-  temporary canary instrumentation clearly delimited for later removal.
+  temporary canary instrumentation clearly delimited for later removal. The submitted
+  build predates Phase 4b — the live submission is still running the geese-centric
+  policy until a resubmission lands.
 - `agent/telemetry.py` — episode metrics, `run_log.jsonl`, the two-source no-op counter,
   board inspector.
 - `submission.tar.gz` — built, reproducible, 41.3 KiB, validated by fresh extraction.
-- **285 tests pass** (`uv run pytest`).
+  Built from the pre-Phase-4b (geese-centric) tree; not yet rebuilt against the cow
+  portfolio.
+- **286 tests pass** (`uv run pytest`).
 
 ## What's In Progress / Unfinished
 
@@ -318,23 +334,25 @@ yet submitted**
 ## Next Steps
 
 1. ~~Portfolio re-evaluation experiment.~~ **DONE 2026-08-11 — cows win decisively.**
-   Superseded by the item below.
-2. **Implement the cow portfolio.** Tightly scoped in
-   `docs/research/simulation-results-cow-portfolio.md`: `DayIntent.cow_target` and two
-   `routing.py` patches (reference implementations already written in
-   `sim_cow_portfolio.py`), `geese_target` → 0 with `cow_target` ~16 in `portfolio.py`,
-   a constants entry with its rule 7 evidence, test coverage, and a fresh acceptance
-   baseline at `townCenterSellInterval: 24`. This is the highest-value change available:
-   +$21,759/episode under the decisive arm, against a current live mean of $30.8k.
-3. **Close out Phase 5's bookkeeping**: write the measured derate (1.46x/3.16x) into
+2. ~~Implement the cow portfolio.~~ **DONE 2026-08-12 — Phase 4b, branch
+   `phase-4b-cow-portfolio`.** `DayIntent.cow_target`, the two `routing.py` patches,
+   `geese_target → 0` / `cow_target = 16` in `portfolio.py`, the `constants.py` entry with
+   its rule 7 evidence, test coverage, and a fresh acceptance baseline at
+   `townCenterSellInterval: 24` all landed and verified end-to-end through the real
+   submission path. **Not yet merged — needs a review pass** (same workflow as every
+   prior phase; this is a large enough change to warrant a full pass, not a
+   confirmation-only one).
+3. **Review and merge `phase-4b-cow-portfolio`**, then **resubmit to Kaggle** — the live
+   ladder submission still runs the superseded geese-centric policy (Phase 5's bundle
+   predates this change). Resubmission is a new externally-visible action and should get
+   the same deliberate go/no-go treatment Phase 5's first submission got, not be folded in
+   silently.
+4. **Close out Phase 5's bookkeeping**: write the measured derate (1.46x/3.16x) into
    `agent-design.md` §6.1, the recomputed rollout budget (~170 day-rollouts/turn) into
    §2.3, the vendor-or-import decision, and the ladder results into Phase 5's Done Means.
-4. **Re-run the v1 acceptance batch at `townCenterSellInterval: 24`** — now doubly owed,
-   since the $40,065 headline describes both the wrong config *and* the superseded
-   portfolio. Folds naturally into step 2.
 5. **R1's feed-flow gate** — still worth fixing, and the sequencing logic held: the feed
-   gate is exactly what caps the cow herd at ~5-6, so it should be re-derived for the new
-   animal mix rather than the old one.
+   gate is exactly what caps the herd size, so it should be re-derived for the cow mix
+   rather than the old geese-era numbers.
 6. **Test sheep/wool the way cows were just tested** (Open Question 8) — wool realises
    ~$229/unit and was held fixed at 2 throughout this experiment.
 7. **Phase 6 — v2 planner**, sized to the measured budget. Has roughly one extra week of
@@ -351,9 +369,11 @@ yet submitted**
   forgets is measuring a game the competition is not running. The v1 acceptance numbers
   in §1.9/§5.3 were all taken at 12.
 - ~~Is §1.6's portfolio right?~~ **RESOLVED 2026-08-11: no — cows replace geese**
-  (+$21,759, 8/8 seeds, mirror-decisive). The cow rejection *did* rest on reading milk's
-  76-unit standing-oversupply threshold as a season cap. Now a scoped implementation task,
-  not an open question. **Sheep/wool remains untested** (Open Question 8).
+  (+$21,759, 8/8 seeds, mirror-decisive), **and implemented 2026-08-12** (Phase 4b,
+  `phase-4b-cow-portfolio`, $59,644/$59,386 mean, 20/20 gate, 0 animal losses across 40
+  acceptance episodes — not yet merged or resubmitted). The cow rejection *did* rest on
+  reading milk's 76-unit standing-oversupply threshold as a season cap. **Sheep/wool
+  remains untested** (Open Question 8).
 - **The feed gate is a stock test, not a flow test (R1).** Reproduces live (animal losses
   2.70/episode vs 2.85 local). Confirmed *not* to be what decides games. Tracked under
   Known Risks; sequenced after the portfolio question.

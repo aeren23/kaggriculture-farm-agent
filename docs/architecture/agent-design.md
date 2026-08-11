@@ -439,6 +439,45 @@ as v1 runs.
 > $35,975), so the *decisions* the model informed hold even though its magnitude did not.
 > §5.3's v2/v3 tiers were set from this model and are now flagged there too.
 
+> **Re-measured again (2026-08-12, Phase 4b) after section 1.6's animal-engine reversal.**
+> The Phase 4 row above describes a geese-centric portfolio that no longer ships and a
+> `townCenterSellInterval` of 12 that the live competition does not run (§6.8). Re-run
+> under the corrected configuration -- CLAUDE.md rule 7: shipped `main.py` through
+> `env.run(["main.py", opponent])`, 20 episodes each vs `starter`/`random`,
+> `townCenterSellInterval: 24` (live), harvested-unit counting throughout (R3's fix,
+> not the shed-delta method that needed fixing the first time). Harness:
+> `docs/research/sim_phase4b_acceptance.py`.
+>
+> | Line | Phase 4 (geese, interval 12) | **Phase 4b (cows, interval 24 -- LIVE)** |
+> |---|---|---|
+> | Eggs | 144 units | **0 units** — geese target is 0 |
+> | **Milk** | *(not produced)* | **~94 units** — the new core engine |
+> | Melon | 115 units | **~116 units** — unaffected by the portfolio change, as expected |
+> | Fertilizer | 89 units (88% capture) | **~104 units (100% capture)** |
+> | Wool | ~4 units | **~10-11 units** — sheep target unchanged at 2; more crew time free |
+> | **Net final money** | $40,065 vs `starter`, $40,261 vs `random` | **$59,644 vs `starter`, $59,386 vs `random`** |
+> | Health | 0 no-ops, 0 plant losses, 0 discards, **57 animal losses (2.85/ep)** | 0 no-ops, 0 plant losses, 0 discards, **0 animal losses, all 40 episodes** |
+>
+> Net-money detail: vs `starter` min $51,895, max $65,097, 20/20 above the gate; vs
+> `random` min $50,535, max $64,046, 20/20. Fertilizer's higher capture rate tracks the
+> crowding fix freeing crew time (§1.6a), not a change to the collection mechanism.
+>
+> **Two effects compound here and are not attributed to a single cause.** The portfolio
+> change (cows replacing geese) is the larger one, measured in isolation under mirror
+> self-play at +$21,759/+82% (`docs/research/simulation-results-cow-portfolio.md`); the
+> interval correction alone costs roughly -$2,400 against `pass` on melon
+> (`docs/research/simulation-results-town-interval.md`). The two do not simply add,
+> since the earlier Phase 4 figure was measured under neither of the current
+> corrections -- this row is the honest combined result, not a decomposition.
+>
+> **The animal-loss trade Phase 4 reported as "a knowing trade, but a trade" is gone, not
+> merely smaller.** Zero animal losses across all 40 episodes, matching the mirror-arm
+> finding (2.4 -> 0.0) and now confirmed through the real submission path. This was an
+> explicit Phase 4 Done Means item that had **not** been met; it now is.
+>
+> §5.3's v1 row is updated to this figure below. v2/v3 tiers remain projections from
+> §1.9's original arithmetic model and are still flagged as unvalidated.
+
 | Line | Amount |
 |---|---|
 | Eggs — 20 geese × ~45 units (placed staggered, not day 0) ≈ 900 units | **+$36,000** |
@@ -1147,14 +1186,16 @@ way, not as a strength signal.
 
 ### 5.3 Milestone targets per tier
 
-Derived from the §1.9 model. **v1's row is now measured; v2/v3 remain projections from a
-model that overshot by ~35% (§1.9), so treat them as unvalidated.**
+Derived from the §1.9 model. **v1's row is now measured twice -- Phase 4 (geese) and
+Phase 4b (cows, live config) -- and the second measurement replaces the first, not just
+supplements it. v2/v3 remain projections from a model that overshot by ~35% (§1.9), so
+treat them as unvalidated.**
 
 | Tier | Final money vs. `starter` | Head-to-head gate | Interpretation |
 |---|---|---|---|
 | Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
-| **v1** | **≥ $25,000** — **MET: $40,065 mean, 20/20 episodes, min $35,975** (Phase 4, 2026-08-11) | — | Portfolio and care loop are correct; no production leaking. |
-| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. |
+| **v1** | **≥ $25,000** — **MET: $59,644 mean, 20/20 episodes, min $51,895** (Phase 4b, 2026-08-12, cow-centric portfolio at the live `townCenterSellInterval`; supersedes Phase 4's $40,065 geese-centric figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes. |
+| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. **Note: v1 alone now exceeds this money target** (§1.9) -- the target predates the cow-centric portfolio and was not revisited here, since this task's scope was re-measuring v1, not re-setting v2's bar. Worth a deliberate look before Phase 6 treats $40,000 as a meaningful step up. |
 | v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
 
 ### 5.4 Health metrics tracked every run

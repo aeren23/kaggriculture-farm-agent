@@ -849,7 +849,17 @@ def _animal_orders(
     metrics: EpisodeMetrics, farm: dict[str, Any], shed: dict[str, int], intent: "DayIntent"
 ) -> list[list[str]]:
     orders: list[list[str]] = []
-    for animal, target in (("GOOSE", intent.geese_target), ("SHEEP", intent.sheep_target)):
+    # Order matters: `feedable_herd_growth` approves roughly one animal per species per
+    # eligible turn, so whichever species is listed first consumes that turn's allowance
+    # first. Section 1.6's shipped policy asks 0 geese, so this doesn't currently ration
+    # between species -- but the ordering is exactly what made "20 geese + N cows"
+    # measure as inside noise during the re-evaluation (geese, listed first, starved
+    # cows of the gate's allowance every turn). Left as GOOSE, SHEEP, COW rather than
+    # reordered, since the shipped targets make the order moot; a future policy that
+    # revives a nonzero goose target should re-derive this ordering, not assume it.
+    for animal, target in (
+        ("GOOSE", intent.geese_target), ("SHEEP", intent.sheep_target), ("COW", intent.cow_target),
+    ):
         if target <= 0:
             continue
         held_or_placed = shed.get(animal, 0) + sum(
@@ -958,8 +968,8 @@ def _market_orders(
         orders += _animal_orders(metrics, farm, private["shed"], intent)
         orders += _seed_orders(metrics, farm, private, intent, day)
     herd_size = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
-    placed_or_held = herd_size + private["shed"].get("GOOSE", 0) + private["shed"].get("SHEEP", 0)
-    wants_more_animals = placed_or_held < intent.geese_target + intent.sheep_target
+    placed_or_held = herd_size + sum(private["shed"].get(a, 0) for a in ("GOOSE", "SHEEP", "COW"))
+    wants_more_animals = placed_or_held < intent.geese_target + intent.sheep_target + intent.cow_target
     orders += _sell_orders(
         metrics, market_state, private["shed"], intent, herd_size, wants_more_animals
     )
@@ -990,6 +1000,10 @@ class DayIntent:
     land_target: int = 1
     geese_target: int = 0
     sheep_target: int = 0
+    # Section 1.6, corrected 2026-08-11: cows replace geese as the core revenue engine
+    # (`docs/research/simulation-results-cow-portfolio.md`). A standing quantity, same
+    # contract as every other target here.
+    cow_target: int = 0
     crop_targets: dict[str, int] = field(default_factory=dict)
     sell_floor: dict[str, int] = field(default_factory=dict)
 

@@ -83,7 +83,7 @@ def test_every_purchase_target_is_a_quantity_not_a_boolean():
     """Phase 3.5's bug class: a one-shot flag silently gives up when funds are short.
     Layer B re-derives `target - held` each turn, so integers retry for free."""
     intent = portfolio.decide(_parsed(day=10))
-    for field in ("hire_hands", "land_target", "geese_target", "sheep_target"):
+    for field in ("hire_hands", "land_target", "geese_target", "sheep_target", "cow_target"):
         value = getattr(intent, field)
         assert isinstance(value, int) and not isinstance(value, bool), (
             f"{field} must be an int quantity, got {type(value).__name__}"
@@ -93,11 +93,25 @@ def test_every_purchase_target_is_a_quantity_not_a_boolean():
 
 # --- Resolved decisions (section 2.1a, 1.7, 2.4b) -------------------------
 
-def test_geese_target_is_twenty_from_day_four():
-    """Section 2.1a: ask high and let the feed gate brake. A capped 12 was measured worst."""
-    assert portfolio.decide(_parsed(day=3)).geese_target == 0
+def test_geese_target_is_always_zero():
+    """Section 1.6, corrected 2026-08-11: cows replace geese as the core engine. Not
+    merely lowered -- zero, every day, unconditionally. A nonzero goose target would
+    crowd cows out of `feedable_herd_growth`'s per-turn allowance (see the module
+    docstring's crowding warning) and silently reproduce the measured-worse "20 geese +
+    5 cows" result instead of the winning cow-only one."""
+    for day in (0, 3, 4, 10, 20, 29):
+        assert portfolio.decide(_parsed(day=day)).geese_target == 0
+
+
+def test_cow_target_is_sixteen_from_day_four():
+    """Section 1.6, corrected 2026-08-11: mirror self-play (the decisive arm) measured
+    +$21,759 on 8/8 seeds for this target, replacing the geese-centric baseline. Same
+    day-4 gating geese used to have -- `feedable_herd_growth` is what actually paces
+    purchases, so asking early costs nothing (section 2.1a's reasoning, now applied to
+    cows)."""
+    assert portfolio.decide(_parsed(day=3)).cow_target == 0
     for day in (4, 10, 20, 29):
-        assert portfolio.decide(_parsed(day=day)).geese_target == 20
+        assert portfolio.decide(_parsed(day=day)).cow_target == 16
 
 
 def test_land_target_is_two_and_lapses_at_steady_state():

@@ -165,8 +165,15 @@ writing any action logic:**
   output — measured over 30 days: goose 27 → **56**, cow 12 → **39**, sheep 9 → **38**.
 
 **Crop portfolio — start here, don't re-derive it:**
-- **Geese/eggs are the core engine.** Un-crashable price, uncapped production, 56
-  units/animal/season with daily `CARE`. The only product that scales indefinitely.
+- **Cows/milk are the core engine, not geese.** Corrected 2026-08-11/12
+  (`docs/architecture/agent-design.md` §1.6, §1.6's superseded-row note): geese's
+  un-crashable *price curve* is true and irrelevant — egg's $50 base is the lowest of
+  any animal product, and milk's "76-unit floor" is a standing-oversupply threshold that
+  never binds at any herd size the feed gate allows (milk's season absorption is ~520
+  units, 7.4× melon's). Measured under mirror self-play: +$21,759/+82%, 8/8 seeds. **Ask
+  0 geese, ~16 cows** — the two must be paired, since a nonzero goose target crowds cows
+  out of the feed gate's per-turn allowance. Full evidence:
+  `docs/research/simulation-results-cow-portfolio.md`.
 - **Melon is a bounded prize worth racing for.** First ~100 units ≈ **$21.7k**; units
   200–400 add only ~$200 total. Take a position (~10–20 tiles), not an all-in bet, and
   sell early.
@@ -236,9 +243,10 @@ i.e. **~41 full-day rollouts per turn**, or a complete 720-turn rollout in ~0.75
 > `strategy-analysis.md` where they conflict).
 
 **v1 (MVP) — heuristic, corrected portfolio.** Priority-ordered care loop with routing;
-geese-with-daily-`CARE` as the core engine; own-grown wheat as feed; measured 10–20 tile
-melon position; ~10 hands/day; continuous selling; explicit `WEED` handling. Build it so
-its state can be handed to the real `interpreter()`.
+cows-with-daily-`CARE` as the core engine (corrected 2026-08-11/12 from geese — see
+above); own-grown wheat as feed; measured 10–20 tile melon position; ~10 hands/day;
+continuous selling; explicit `WEED` handling. Build it so its state can be handed to the
+real `interpreter()`.
 
 **v2 — single-agent rollout planning.** Enumerate candidate day-plans, roll each forward
 1–3 days through `interpreter()` on a copied state, score by money delta. **This is the

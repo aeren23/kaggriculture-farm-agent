@@ -13,16 +13,31 @@ or hands.
 
 What is settled here, and where the evidence lives:
 
-  * Herd pacing -- ask 20 geese from day 4, no wheat pre-commitment; the feed-security
-    gate is the only brake (section 2.1a, 256-episode factorial). Capped targets and
-    18/22/26-tile wheat pre-commitments were tested and lost.
+  * Animal engine -- **cows, not geese** (section 1.6, corrected 2026-08-11). Zero geese,
+    ~16 cows asked from day 4. Milk's "76-unit floor" is standing oversupply, not a
+    season cap, and never binds at any herd size the feed gate allows; per animal at
+    realised prices a cow is worth ~4x a goose. Measured under mirror self-play (the
+    decisive arm): +$21,759, 8/8 seeds, separated
+    (`docs/research/simulation-results-cow-portfolio.md`). The herd-pacing *mechanism*
+    below is unchanged by this -- only which species fills the ~5-6 slots it settles at.
+  * Herd pacing -- ask high from day 4, no wheat pre-commitment; the feed-security gate
+    is the only brake (section 2.1a, 256-episode factorial). Capped targets and
+    18/22/26-tile wheat pre-commitments were tested and lost. This mechanism paces geese
+    in the cited factorial and cows identically -- `feedable_herd_growth` counts the
+    whole herd, not by species.
   * Melon -- always replant a second cycle (section 1.7, won or tied 24/24 cells). A
     market-headroom-gated conditional was tested and rejected.
   * Land -- `land_target = 2` quadrants. Reaching the 3rd loses money under both measured
     configurations and breaks the health gate against a mirror opponent (section 2.4b).
   * Fertilizer -- a required revenue stream, not a detail: free on visits the crew is
     already making, ~493 units of permanently-glutted headroom shared with the opponent
-    (section 1.6a).
+    (section 1.6a). Collected on every animal visit regardless of species.
+
+**Do not reintroduce a nonzero `geese_target` without re-measuring.** Cows only win
+because geese are zeroed out: `routing._animal_orders` buys species in a fixed order and
+`feedable_herd_growth` approves roughly one animal per species per eligible turn, so a
+nonzero goose target crowds cows out of that allowance. "20 geese + 5 cows" measured as
+inside noise (-$372) against cow-only's +$21,759 -- see the results doc.
 """
 
 from __future__ import annotations
@@ -39,12 +54,23 @@ from agent.state import ParsedState
 
 # --- Opening / steady-state boundary (section 6.5) ------------------------
 _STEADY_STATE_DAY = constants.STEADY_STATE_DAY
-_FIRST_GEESE_DAY = 4          # section 6.5: "day 4 onward: first geese"
+# section 6.5's "day 4 onward: first geese" opening, now paced identically for cows
+# (section 1.6, corrected 2026-08-11) -- `feedable_herd_growth` is what actually paces
+# purchases regardless of species, so asking early costs nothing and a later start
+# would forfeit production the season cannot recover (cow first_yield_day is 8, not 4,
+# so a day-4 ask gives the feed gate room to approve a purchase as soon as capacity
+# allows rather than waiting on an arbitrary later day). Verified under this exact
+# gating in the mirror-arm measurement cited below.
+_FIRST_ANIMAL_DAY = 4
 
 # --- Asset targets (section 1.6, as measured in section 2.1a's factorial) --
 # These are the winning cell of that factorial, not a fresh reading of section 1.6's
 # prose: P2 (ask 20 from day 4, feed gate the only brake) x M2 (always replant melon).
-_GEESE_TARGET = 20
+# GEESE_TARGET is 0, not merely absent -- see the module docstring's crowding warning
+# and `constants.COW_TARGET`'s rule 7 evidence for why this must stay paired with a
+# nonzero cow target, not read as an independent choice.
+_GEESE_TARGET = 0             # section 1.6, corrected 2026-08-11 -- cows replace geese
+_COW_TARGET = constants.COW_TARGET
 _SHEEP_TARGET = 2             # section 1.6: 1-2; a third sells wool into the floor
 _WHEAT_TILES = 16             # section 1.6's ~15-17, sized to feed the herd
 _CARROT_TILES_OPENING = 14    # section 6.5's opening; drops to 0 at steady state
@@ -166,9 +192,16 @@ def decide(parsed: ParsedState) -> DayIntent:
         # Standing quantity: `_land_orders` retries until it is met or affordable
         # (section 2.4b). Lapses at steady state -- land bought later cannot pay back.
         land_target=_LAND_TARGET_QUADRANTS if day < _STEADY_STATE_DAY else 1,
+        # Geese are zero, unconditionally -- section 1.6's corrected decision. Left as
+        # an explicit field rather than dropped, since `DayIntent.geese_target` still
+        # exists (routing.py's Phase 3 `default_intent` placeholder still uses it) and
+        # a bare 0 here is the clearest way to say "deliberately none", not "forgot to
+        # ask".
+        geese_target=_GEESE_TARGET,
         # Ask for the full herd from day 4 and let `feedable_herd_growth` brake it.
-        # Asking high costs nothing; a lower "realistic" target was measured worst.
-        geese_target=0 if day < _FIRST_GEESE_DAY else _GEESE_TARGET,
+        # Asking high costs nothing; a lower "realistic" target was measured worst
+        # for geese (section 2.1a) and the same mechanism applies here.
+        cow_target=0 if day < _FIRST_ANIMAL_DAY else _COW_TARGET,
         sheep_target=0 if day < _STEADY_STATE_DAY else _SHEEP_TARGET,
         crop_targets=_crop_targets(day, opponent_farm),
         sell_floor=_sell_floor(day, opponent_farm),

@@ -178,3 +178,38 @@ SELL_PRICE_FLOORS: dict[str, int] = {
 # is capacity to work it. Note the tradeoff: a target of 3 loses the money above
 # but also loses *fewer animals* (0.75/episode against 2.38).
 LAND_TARGET_QUADRANTS = 2
+
+# Section 1.6, corrected 2026-08-11: cows replace geese as the core revenue engine.
+# `docs/research/simulation-results-cow-portfolio.md`.
+#
+# "Milk floors at 76 units" (the original reason geese were chosen) is a *standing
+# oversupply* threshold, not a season cap -- milk's season absorption (~520 units,
+# three shops plus the town centre) drains 7.4x faster than melon's, so the floor is
+# never approached at any herd size the shipped feed gate lets an agent reach.
+#
+# Measured configuration (CLAUDE.md rule 7): `portfolio.decide` as the base Layer A
+# with only the animal allocation varied, driving shipped `routing.py`, 8 seeds,
+# `townCenterSellInterval: 24` (the live value, see `TOWN_CENTER_SELL_INTERVAL` above
+# for the package default this is NOT -- every prior simulation used 12 by omission).
+# Mean final money, geese-centric baseline (20 geese, 0 cows) vs this value (0 geese,
+# 16 cows):
+#
+#   vs pass                    38,103 -> 60,247   (+22,144, 8/8 seeds)
+#   vs mirror (DECISIVE)       26,413 -> 48,172   (+21,759, 8/8 seeds, separated --
+#                              per-seed sd $6,522, comfortably outside noise)
+#   vs a ladder cow archetype  27,239 -> 48,172   (+20,933, 8/8 seeds)
+#
+# Mirror is the arm that matters: it is the scenario that should collapse milk through
+# its 76-unit floor if the premium were a free-rider effect, and it does not -- milk
+# finishes 194 units *below* `I0` even with both players running cows. Break-even
+# against eggs needs an opponent fielding ~26 cows, against a ladder maximum ever
+# observed of 11 and a herd the shipped feed gate cannot exceed anyway.
+#
+# **This value only wins paired with `geese_target = 0` in portfolio.py, not alongside
+# a nonzero one.** `_animal_orders` buys species in a fixed order and
+# `feedable_herd_growth` approves roughly one animal per species per eligible turn, so a
+# nonzero goose target consumes the gate's allowance first and crowds cows out --
+# measured as -$372 (inside noise, 4/8 seeds) for "20 geese + 5 cows" against this
+# value's +$21,759. Adding cows without zeroing geese silently reproduces the null, not
+# the win.
+COW_TARGET = 16
