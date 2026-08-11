@@ -184,6 +184,7 @@ Each turn, up to `maxMarketOrdersPerTurn` (default 10) market actions can be sub
 - Total demand grows monotonically as more shops unlock.
 - Each unlocked shop consumes **1 of every product it demands** every `townShopSellInterval` turns (default 4 turns → 6 units/day per demanded product). **Single-product shops consume 2x.**
 - The **town center** consumes 1 of every product (excluding fertilizer) every `townCenterSellInterval` turns (default 12). After day 10 → 2 of each; after day 20 → 4 of each.
+  > **Live-competition note (added 2026-08-11, extension — the default above is stated correctly):** the actual Kaggriculture competition runs `townCenterSellInterval` at **24**, not the package default of 12, confirmed across three downloaded live episodes. Town-center absorption in live play is therefore **half** what the default gives. This matters most for **melon**, the only product with no shop demand and hence no other sink. See `docs/architecture/agent-design.md` §6.8.
 
 | Shop Type | Increases Demand For |
 |---|---|
@@ -399,7 +400,7 @@ env.render(mode="ipython", width=800, height=800)
 | `weedSpawnChance` | 0.005 | Per-tile probability of a weed spawning on an empty unlocked tile during end-of-day refresh |
 | `townShopUnlockInterval` | 3 | Days between successive town shop unlocks |
 | `townShopSellInterval` | 4 | Turns between consumption ticks by every unlocked town shop |
-| `townCenterSellInterval` | 12 | Turns between consumption ticks by the town center |
+| `townCenterSellInterval` | 12 | Turns between consumption ticks by the town center. **The live competition overrides this to 24** — see the live-competition note in the Town Demand section and `agent-design.md` §6.8 |
 | `seed` | null | Optional input seed for deterministic episode generation; cleared from config after read so it stays out of agent observations |
 
 ---

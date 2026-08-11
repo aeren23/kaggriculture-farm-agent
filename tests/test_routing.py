@@ -41,14 +41,33 @@ the assignment-order fix landed in Phase 4 takes plants watered by their own pla
 from 46.9% to 100.0%), `postcondition_failures` and `shed_discard_events` **0/8**, mean
 money **~$40,464** against Phase 3's ~$20,086.
 
-Animal losses are **higher**, not lower: 19 across 8 seeds (mean 2.4, max 5) against
-Phase 3's mean 1.47, and this is reported rather than smoothed over. The farm now runs a
-larger, faster-turning operation for roughly double the money, and end-of-season
-starvation after wheat's day-26 cutoff still accounts for the bulk of it. Money is the
-scoring function and losses are not a gate at this level, so the trade is taken
-knowingly -- but it is a trade, not a free win. `test_seed_*_zero_losses` pins two seeds
-that came back exactly clean; `test_multi_seed_loss_rate_bounded` pins the honest
-aggregate rather than a universal zero the measurements do not support.
+Animal losses were **higher**, not lower under that configuration: 19 across 8 seeds
+(mean 2.4, max 5) against Phase 3's mean 1.47, driven by end-of-season starvation after
+wheat's day-26 cutoff. This is history, not the current figure -- see the correction
+below.
+
+> **Re-measured 2026-08-11 (CLAUDE.md rule 7 -- same configuration: this module's
+> `_run_episode` helper, `portfolio.decide` as shipped, 8 seeds, `pass` opponent,
+> package-default `townCenterSellInterval` since this file does not override it).**
+> Section 1.6's portfolio changed from a geese-centric to a cow-centric core engine
+> (`docs/research/simulation-results-cow-portfolio.md`) after the figures above were
+> recorded. Re-run rather than assumed unchanged:
+>
+> | | geese-centric (above, historical) | cow-centric (current) |
+> |---|---|---|
+> | mean money | ~$40,464 | **~$64,557** |
+> | animal losses, 8 seeds | 19 total (mean 2.4, max 5) | **0 total, every seed** |
+> | plant losses / health gate | 0 / clean | 0 / clean, unchanged |
+>
+> **Animal losses did not just improve, they went to exactly zero** -- consistent with
+> the cow re-evaluation's mirror-arm finding (2.4 -> 0.0), and now confirmed through this
+> project's actual test harness rather than only the research script that produced the
+> decision. The "money roughly doubled, losses roughly doubled" trade the paragraph above
+> described no longer describes what ships: money is up ~60% further and the animal-loss
+> trade is gone, not merely smaller. `test_seed_*_zero_losses` and
+> `test_multi_seed_loss_rate_bounded`'s bounds are unchanged (all zero was always inside
+> their stated tolerance) but now hold as exact zeros rather than at their tolerance
+> boundary; see each test for specifics.
 """
 
 import os
@@ -152,21 +171,20 @@ def test_seed_3_zero_losses():
 
 
 def test_multi_seed_loss_rate_bounded():
-    """Aggregate honesty check across a broad seed sample (see module
-    docstring for the measured 15-seed distribution this is drawn from):
-    postcondition failures and shed discards must always be zero (those are
-    real bugs, not population-dynamics risk, and stayed clean on all 15
-    seeds measured); plant/animal losses must stay bounded and non-cascading
-    rather than strictly zero on every seed, because what remains is
-    end-of-season feed exhaustion after WHEAT's day-26 planting cutoff, not a
-    dispatch failure (see the module docstring for the measured split).
+    """Aggregate honesty check across a broad seed sample.
 
-    The bounds are set just above the measured worst case on these eight seeds
-    (animals: 3 on one seed, mean 0.75; plants: 1, mean 0.25) -- tight enough
-    that a regression is caught, loose enough not to fail on seed-to-seed
-    variation. They were 12/seed and mean 6.0 before B1/B2 landed; if a future
-    change needs them relaxed again, that is a signal to investigate, not to
-    raise the number.
+    **Re-measured 2026-08-11 after section 1.6's cow-centric portfolio change** (see the
+    module docstring's correction). Animal losses on this 8-seed sample are now an exact
+    0/8, not merely bounded -- tightened from `<= 7`/`< 3.5` (measured against the
+    superseded geese-centric policy's 19-total/mean-2.4 result) to match, the same way
+    B1/B2 tightened this bound from 12/seed and mean 6.0 previously. Per-seed and mean
+    are asserted together as exact zero (matching how plant losses are already asserted
+    just below) rather than left with slack, precisely so that if a future change
+    reintroduces even one isolated loss -- plausible, since the underlying cause (feed
+    exhaustion after WHEAT's day-26 cutoff) still exists structurally -- both assertions
+    fail together instead of the per-seed check silently tolerating what the mean check
+    would have caught. If these need relaxing again, that is a signal to investigate,
+    not to raise the number.
     """
     seeds = [1, 2, 3, 4, 5, 6, 7, 8]
     total_plants_lost = 0
@@ -176,13 +194,13 @@ def test_multi_seed_loss_rate_bounded():
         assert collected.postcondition_failures == 0, f"seed={seed}: telemetry-detected silent no-op"
         assert collected.shed_discard_events == 0, f"seed={seed}: shed discard (Phase 3's done-means bar)"
         assert collected.plants_lost_unwatered == 0, f"seed={seed}: {collected.plants_lost_unwatered} plants lost"
-        assert collected.animals_lost_unfed <= 7, f"seed={seed}: {collected.animals_lost_unfed} animals lost"
+        assert collected.animals_lost_unfed == 0, f"seed={seed}: {collected.animals_lost_unfed} animals lost"
         total_plants_lost += collected.plants_lost_unwatered
         total_animals_lost += collected.animals_lost_unfed
     mean_plants = total_plants_lost / len(seeds)
     mean_animals = total_animals_lost / len(seeds)
     assert mean_plants == 0.0, f"mean plants lost/episode={mean_plants:.2f}"
-    assert mean_animals < 3.5, f"mean animals lost/episode={mean_animals:.2f}"
+    assert mean_animals == 0.0, f"mean animals lost/episode={mean_animals:.2f}"
 
 
 # --- PLANT firing rate (this phase's harness bug: zero PLANT firing) ------

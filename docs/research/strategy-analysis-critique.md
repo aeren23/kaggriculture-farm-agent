@@ -276,7 +276,11 @@ Computed from `SHOPS` and `market_price` directly:
 Wheat and egg use `above_func: "log"` with `above_target: 0.20`, which makes their glut
 curves effectively flat — egg holds ~$38 even after 800 cumulative units sold. Melon
 appears in no entry of `SHOPS`; its only sink is the town center (2/day, rising to 4 after
-day 10 and 8 after day 20 — roughly 140 units across the whole season).
+day 10 and 8 after day 20 — roughly 140 units across the whole season) [**corrected
+2026-08-11**: those rates are the package default `townCenterSellInterval: 12`; the live
+competition runs **24**, halving absorption to **~70 units/season** — see
+`agent-design.md` §6.8. The argument below is unaffected in direction; melon is simply a
+smaller bounded prize than stated here].
 
 Cumulative revenue from selling N units into an untouched market:
 

@@ -29,7 +29,8 @@
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
 | 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Done — confirmation review passed 2026-08-10, approved for merge** |
 | 4 | Portfolio layer (Layer A) and v1 completion | **Done — merge review passed 2026-08-11, approved for merge** |
-| 5 | First live submission + hardware canary | **In progress — CLI/auth/bundle/canary done and locally validated 2026-08-11; `kaggle competitions submit` not yet run, by design (see Phase 5's Handoff section)** |
+| 5 | First live submission + hardware canary | **Submitted and on the ladder — see Phase 5's section for the canary/timing results; the deferred Done Means bookkeeping items (§6.1/§2.3 write-up) remain open** |
+| 4b | Cow/milk portfolio reversal (Layer A amendment, found via Phase 5 ladder data) | **Done — deep review passed 2026-08-12, approved and merged** |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
@@ -1631,6 +1632,187 @@ candidate set must shrink — better to know before writing the planner than aft
 > deadline rather than landing right against it. Not adjusted here per instruction —
 > noted so it isn't silently absorbed into planning as if the deadline had always been
 > September 30.
+
+---
+
+## - [x] Phase 4b — Cow/Milk Portfolio Reversal (Layer A amendment)
+
+**Done. Deep review passed 2026-08-12 — approved and merged.** Branch
+`phase-4b-cow-portfolio`. **286 passed.** Reviewed at full depth rather than as a
+confirmation pass, since it replaces v1's core economic engine.
+
+### Review outcome
+
+**Verdict: merge, with four minor defects found and fixed during the review.** The
+review re-derived every load-bearing claim from its own runs rather than accepting the
+implementation report:
+
+- **`geese_target` is 0 in every reachable state** — a 4,860-state sweep (day × hour ×
+  money incl. $0 and $100k × opponent melon commitment × unlocked quadrants) found zero
+  exceptions, and `cow_target` was confirmed state-independent apart from its day-4 gate.
+- **The coop path is not merely deprioritized, it never fires.** A full episode census:
+  0 COOP tiles ever on the board, 0 `BUILD_COOP` actions, 0 `BUY_ANIMAL GOOSE` orders, 0
+  geese ever in the shed — against a **working control** of 7 pastures built, so the
+  check is not vacuous. The "45 coops, idle crew" waste pattern the ladder analysis found
+  cannot recur under this policy. Both coop code paths (`_can_build`, `_guarded_op`) are
+  gated on shed goose count, which the zeroed target makes permanently unreachable; they
+  are correct generic logic, not dead species-specific code, and `default_intent` still
+  exercises them.
+- **Fertilizer re-derived from engine source, not accepted on report.**
+  `_daily_refresh_animals` sets `fertilizer_available = True` outside any species
+  conditional (engine line 818), reachable by every animal surviving the day. Measured
+  100% capture in the acceptance run.
+- **The cadence question had a cleaner answer than expected: there is no interval /
+  `max_held` arithmetic anywhere in `routing.py` or `actions.py`.** Harvest scheduling is
+  purely reactive to tile state (`yield_units > 0`), so there was no goose-math to port
+  wrongly. The reactive scheme is also *strictly safer* for cows than it was for geese —
+  cows cap at 6 units on a 2-day interval (12 days of neglect to lose production) against
+  geese's 4 on a 1-day interval (4 days).
+- **The zero-animal-losses claim was tested for discrimination**, per the R5/A5
+  "test that cannot fail" concern. The superseded geese policy was run through the *same
+  detector, same seeds, same code path* and reported **5 losses**, where cows report 0.
+  The detector demonstrably fires; the zero is a real result.
+- **Acceptance numbers reproduce independently.** A fresh 5-seed re-run returned $58,452
+  vs `starter` / $58,233 vs `random`, matching the reported per-seed values exactly.
+  `run_log.jsonl` carries 54 `v1-phase4b-cow` rows (27/27 above gate per opponent, 0
+  animal losses, 0 no-ops, 0 plant losses).
+- **`_hire_orders` has no new interaction** — hiring runs at `hour == 0` and animal
+  purchases at `hour == 1`, different turns, so the cow price ($400 vs the goose's $300)
+  cannot starve hiring within a turn's order queue. The pre-existing risk is unchanged.
+- **The two-pass assignment-order fix is untouched and species-agnostic** — it operates
+  on tiers and positions; structure *kind* is chosen downstream in `_guarded_op`. No
+  reintroduction of the index-ordering bug.
+- **Dependency direction clean**, non-scope respected (sheep/wool, melon and fertilizer
+  logic are byte-identical in the diff — SHEEP appears only where the tuple was extended
+  to add COW).
+
+**Four defects found and fixed in the review, all minor:**
+
+1. **`CLAUDE.md` still said wheat is "primarily goose feed"** — in the same file the
+   implementation claimed to have de-staled. Corrected to "herd feed", noting every
+   species eats 1 wheat/animal/day so the switch leaves feed demand unchanged.
+2. **`tests/test_portfolio.py`'s out-of-order purity test had gone vacuous.** Its
+   `assert early.geese_target == 0` could no longer fail for any state once the goose
+   target became unconditionally 0, so it had lost the ability to catch the
+   stateful-`decide` bug it was written for. Re-pointed at `cow_target`, which now
+   carries the day-4 gating.
+3. **`agent-design.md` §2.1a still headlined "ask for 20 geese from day 4"** with no
+   superseding pointer, readable as current policy. Given a note distinguishing the
+   *pacing rule* (which stands) from the *species* (which does not).
+4. **`docs/state.md` did not surface the live/repo desync at the top.** It was recorded
+   three times lower down but a reader glancing at the current-phase banner would have
+   missed it. Now a banner above everything else.
+
+**One thing noted and deliberately not fixed:** `_FEED_DAYS_BUFFER = 3`'s entire
+justification comment is stated in goose terms ("first goose slips to day 23"), and the
+value was carried forward without re-derivation for cows. Phase 4b's 0-loss acceptance
+run shows 3 is *safe* for the cow herd but says nothing about whether it is still
+*optimal*, and this gate is what caps the herd at ~5-6 regardless of the ask. Flagged in
+the code with a rule 7 note pointing at Known Risk **R1**, whose owner is Phase 6 — the
+right place for it, since R1 is already the "stock test that should be a flow test"
+item.
+
+**Goal:** replace geese with cows as v1's core animal revenue engine, per the decision in
+`agent-design.md` §1.6/§1.6a, and re-establish the v1 acceptance baseline under that
+portfolio instead of the superseded geese-centric one.
+
+### Why this exists
+
+Public ladder data (`docs/research/ladder-performance-analysis.md`) raised the question
+this phase resolves; `docs/research/simulation-results-cow-portfolio.md` answered it
+before any code changed. Mirror self-play — the decisive arm, since a `pass` opponent
+cannot refute a shared-market-headroom question — measured cows replacing geese at
++$21,759 on 8/8 seeds, separated from the geese-centric baseline. The ladder archetype arm
+(a cow-heavy opponent) agreed: +$20,933. **This is a replacement, not an addition:**
+mixing geese and cows was measured worse than either pure policy, because
+`_animal_orders` iterates species in a fixed tuple and whichever species is listed first
+consumes `feedable_herd_growth`'s per-turn purchase allowance, starving the other. "20
+geese + 5 cows" measured inside noise; "0 geese + 16 cows" won decisively.
+
+### What shipped
+
+- **`DayIntent.cow_target: int`** (`agent/routing.py`) — a standing quantity, same
+  retry-safe contract as `land_target` (Phase 3.5) and every other target on the intent,
+  not a one-shot flag.
+- **`agent/constants.py`: `COW_TARGET = 16`**, added under the project-policy-thresholds
+  heading Phase 3.5 established, with the full rule-7 evidence table (mirror vs pass,
+  mirror vs ladder archetype) recorded at the definition, plus an explicit warning that the
+  value only wins paired with `geese_target = 0`.
+- **`agent/portfolio.py`**: `_GEESE_TARGET` set to `0` unconditionally (not lowered — zero,
+  every day), `_COW_TARGET = constants.COW_TARGET` gated on the same day-4 opening geese
+  used (`_FIRST_ANIMAL_DAY`, renamed from `_FIRST_GEESE_DAY`). Module docstring updated
+  with a "do not reintroduce a nonzero `geese_target` without re-measuring" warning.
+- **`agent/routing.py`**: `_animal_orders`'s species tuple extended to include `COW`
+  (kept in `GOOSE, SHEEP, COW` order since the shipped targets make ordering moot with
+  geese at zero, but documented for whoever revives a nonzero goose target later); the
+  `wants_more_animals` calculation in `_market_orders` extended to count `COW` alongside
+  `GOOSE`/`SHEEP` toward the wheat sell-reserve decision.
+- Confirmed generic, unchanged: `_carried_animal_action`, `_fetch_animal_from_shed`,
+  `_can_build`'s pasture-vs-coop selection (falls to pasture when no goose is in the
+  shed), and the FEED/CARE/HARVEST/COLLECT_FERTILIZER scan tiers — all already driven by
+  tile state rather than hardcoded species, so cows' `interval=2, max_held=6` care cadence
+  and fertilizer collection (`_daily_refresh_animals` sets `fertilizer_available`
+  regardless of species) needed no code changes, only verification.
+- Phase 3's `default_intent` placeholder (still used by three Phase 3-era regression
+  tests unrelated to the shipped policy) deliberately left untouched — it is historical
+  reference, not the path this phase amends.
+
+### Fresh acceptance baseline (supersedes Phase 4's, not an addition to it)
+
+Phase 4's $40,065/$25,000-gate figure was measured with geese and at
+`townCenterSellInterval: 12` (the package default, not the live value of 24 — §6.8). A new
+harness, `docs/research/sim_phase4b_acceptance.py`, re-ran the full pre-submission
+checklist against the shipped `main.py` through `env.run`, 20 episodes each vs `starter`
+and `random`, at the live interval, counting harvested units rather than shed deltas
+(fixing Phase 4 review finding R3's undercount along the way since accurate volumes were
+needed for the write-up regardless):
+
+| | Phase 4 (geese, interval 12) | **Phase 4b (cows, interval 24 — live)** |
+|---|---|---|
+| Net money vs `starter` / `random` | $40,065 / $40,261 | **$59,644 / $59,386**, 20/20 episodes above the $25,000 gate |
+| Animal losses | 57 (2.85/episode) | **0, across all 40 episodes** |
+| Plant losses, silent no-ops, shed discards | 0 | 0 (unchanged) |
+
+Full detail, including the fertilizer/wool/melon volume breakdown and why the money delta
+is not attributable to the portfolio change alone (interval correction and the crowding
+fix compound), is in `agent-design.md` §1.9's Phase 4b correction block. §5.3's v1 row is
+updated to this figure.
+
+### Done means
+
+- [x] `cow_target` implemented as a retry-safe `DayIntent` field; `geese_target` set to 0
+      unconditionally; confirmed no mixed-purchase crowding (the failure mode a naive
+      "add cows alongside geese" patch would silently reproduce).
+- [x] `routing.py`'s two patches (`_animal_orders`, `_market_orders`) integrated and
+      re-verified against current shipped code, not assumed from the research script.
+- [x] Fertilizer collection confirmed working unchanged for cows (verified, not assumed,
+      since `_daily_refresh_animals` sets availability unconditionally regardless of
+      species).
+- [x] Cow-specific care cadence (`interval=2, max_held=6`) confirmed correctly driven by
+      generic tile-state scanning, not copy-pasted geese numbers.
+- [x] Fresh ≥20-episode acceptance run vs `starter` and `random` at the live
+      `townCenterSellInterval`, gate confirmed, all rows in `replays/run_log.jsonl`
+      (`strategy_tag="v1-phase4b-cow"`).
+- [x] `agent-design.md` §1.9 and §5.3 updated with the new baseline, marked as superseding
+      Phase 4's, not an additional data point. `docs/spec.md` checked and confirmed to
+      carry no v1 money baseline to update (prize-pool figures only) — the actual baseline
+      lives in `agent-design.md`.
+- [x] `portfolio.py` purity re-verified — still a pure function of parsed state, no
+      accumulated history; existing dependency-direction test still passes.
+- [x] Full test suite green (286 passed), including two tests updated for the new policy
+      (`test_geese_target_is_always_zero` replacing the old day-four-twenty test,
+      `test_cow_target_is_sixteen_from_day_four` new) and `test_routing.py`'s multi-seed
+      loss-rate bound tightened from `<=7`/`<3.5` mean to exact zero, matching the
+      acceptance run's 0-loss result.
+- [x] No dependency-direction violations introduced (`test_portfolio_module_respects_the_
+      dependency_direction`, `test_routing_module_does_not_import_disallowed_modules`
+      both pass, unchanged).
+
+### Non-scope (held)
+
+- Sheep/wool logic untouched; Open Question 8 not addressed here.
+- Melon and fertilizer posture logic untouched beyond the integration verification above.
+- No search/planner work (Phase 6's scope).
 
 ---
 

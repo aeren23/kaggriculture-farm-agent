@@ -24,6 +24,17 @@
 
 ### 1.1 The decision in one paragraph
 
+> **⚠ Corrected 2026-08-11 — "geese are the business" is refuted; cows are.** The
+> paragraph below reasons entirely from the *price curve's shape* (egg is un-crashable)
+> and never from its *level* (egg's $50 base is the lowest of any animal product) or from
+> how fast the town drains each good. Measured: at the same achievable herd size a cow
+> returns ~4× a goose, and a cow portfolio beats the geese one by **+$21,759 on 8/8
+> seeds** under mirror self-play. The un-crashability argument is *true and irrelevant* —
+> egg's price barely falls, but it barely falls from a low base, while milk's supposedly
+> fragile 76-unit floor is never reached because its absorption is 7.4× melon's. See
+> §1.6's superseded-row note and `docs/research/simulation-results-cow-portfolio.md`.
+> The rest of this paragraph — melon, wool, wheat-as-feed, tomato/strawberry — stands.
+
 **Geese are the business.** Eggs are the only product in the game with an
 effectively un-crashable price curve *and* uncapped lifetime production, so egg volume
 is the one thing that converts extra tiles, extra hands and extra days into linearly
@@ -78,6 +89,21 @@ via the engine's own `_shape`/price functions):
 | Carrot | 18 | 842 | $1,482 | $2,738 | $4,832 | $7,853 | $10,596 |
 | Tomato | 12 | 529 | — | — | — | — | — |
 | Strawberry | 24 | 62 | — | — | — | — | — |
+
+> **Re-verified 2026-08-11 under the live configuration, and unchanged.** The Phase 5
+> canary found that the live competition runs `townCenterSellInterval: 24` where every
+> prior simulation used the package default of 12 (§6.8). **None of the numbers in this
+> table move**: `market.price(item, inventory)` is a pure function of inventory with no
+> step/day/interval term, so units-to-$1-floor and "cumulative revenue for *N* units into
+> an untouched market" are properties of the price curve alone. All figures recomputed
+> and reproduced exactly.
+>
+> What the interval *does* change is a different quantity, and it lives in §1.7: the
+> **season-long absorption that offsets your sells**. This table says how far the price
+> falls per unit of *standing* oversupply; §1.7 says how fast the town drains that
+> oversupply back out. Only melon is materially affected, because it is the only product
+> whose sole sink is the town centre. Evidence:
+> `docs/research/simulation-results-town-interval.md`.
 
 Marginal price decay tells the same story more sharply:
 
@@ -143,14 +169,45 @@ the base-price table.
 Target steady-state allocation at full land (100 tiles). Tile counts are targets for the
 economic layer (§2.1), not hard constants.
 
+> ## ⚠ SUPERSEDED 2026-08-11 on the animal row — cows replace geese as the core engine
+>
+> **The "Goose + coop: ask ~20" and "Cow: 0" rows below are wrong and are retained only
+> as the record of what was assumed.** Measured under mirror self-play at the live
+> configuration, a cow-based portfolio beats the shipped geese-centric one by
+> **+$21,759 (+82%), 8/8 seeds, separated from seed variance**; the same result holds vs
+> `pass` (+$22,144) and vs a ladder cow archetype (+$20,933). Evidence:
+> `docs/research/simulation-results-cow-portfolio.md`.
+>
+> | Asset | **Corrected target** | Why |
+> |---|---|---|
+> | **Cow + pasture** | **~16 asked, expect ~5–6** | Milk base **$160** against egg's $50, and it trades *above* base all season because the town absorbs **~520 milk units/season** against a field that supplies far less. Costs ~⅓ the harvest actions of a goose (interval 2 / `max_held` 6 → harvest every ~6 days, vs the goose's every ~2). Animal losses fall **2.4 → 0.0**. |
+> | **Goose + coop** | **0** | 167 eggs at ~$43–55 realised is worth ~$7.2k against 111 milk units at ~$290 ≈ $32k, at the *same* herd size. **The target must be 0, not merely lower** — see the crowding note below. |
+>
+> **Why the original reasoning failed.** "Milk floors at 76 units" was read as a season
+> cap. It is a *standing oversupply* threshold, and milk's absorption drains 7.4× faster
+> than melon's — so the floor is never approached: mirror self-play finishes with milk
+> **194 units *below* `I0`**, i.e. still scarce with both players running cows. Break-even
+> against eggs needs an opponent fielding ~**26 cows**, against a ladder maximum of 11.
+> This is the same *standing-oversupply vs flow* conflation that produced the
+> `townCenterSellInterval` error (§6.8) — the second time it has caused a wrong portfolio
+> conclusion.
+>
+> **Implementation warning — adding cows alongside geese does not work.**
+> `routing._animal_orders` buys species in a fixed order and `feedable_herd_growth`
+> approves ~one animal per species per turn, so geese consume the allowance and crowd
+> cows out. Candidates holding `geese_target = 20` *and* adding 5 or 12 cows measured
+> **inside noise** (−$372, 4/8 seeds). The winning change **replaces** geese, it does not
+> supplement them. `agent/portfolio.py` is unchanged pending the scoped follow-up in the
+> results doc.
+
 | Asset | Target count | Role | Sizing logic |
 |---|---|---|---|
-| **Goose + coop** | **ask ~20, expect ~5** | Core revenue engine | Uncapped and un-crashable *at the market*, but **~20 is not reachable in v1**: measured 4.3–5.6 steady state across all 32 policy cells, and no pacing policy moves it. Still **ask** for 20 — asking high costs nothing and the feed gate enforces safety — but build nothing that assumes it. The ceiling is a Layer B/C dispatch problem, not a portfolio one. **See §2.1a.** |
-| **Wheat tiles** | **~15–17** | Feed | ~1.2 units/tile/day (6 units per ~5-day cycle). Sized to cover goose feed + a sellable surplus. |
+| **Goose + coop** | ~~**ask ~20, expect ~5**~~ **→ 0, superseded above** | ~~Core revenue engine~~ | Uncapped and un-crashable *at the market*, but **~20 is not reachable in v1**: measured 4.3–5.6 steady state across all 32 policy cells, and no pacing policy moves it. Still **ask** for 20 — asking high costs nothing and the feed gate enforces safety — but build nothing that assumes it. The ceiling is a Layer B/C dispatch problem, not a portfolio one. **See §2.1a.** *(The ceiling finding stands and applies equally to cows; what changed is which species fills those ~5–6 slots.)* |
+| **Wheat tiles** | **~15–17** | Feed | ~1.2 units/tile/day (6 units per ~5-day cycle). Sized to cover goose feed + a sellable surplus. *(Unchanged: every species eats WHEAT at 1/day, so feed demand is unaffected by the switch.)* |
 | **Melon tiles** | **~10–15** | Bounded prize | See §1.7. |
-| **Sheep + pasture** | **1–2** | Bounded prize | 2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor. |
+| **Sheep + pasture** | **1–2** | Bounded prize | 2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor. *(Untested in the cow experiment — wool realises ~$229/unit on the ladder, so this row deserves the same scrutiny cows just received.)* |
 | **Fertilizer** | byproduct | **Third bounded prize** | Free — 1/animal/day, collected on a visit the unit is already making. ~$20k–$25k/season. See §1.6a. |
-| **Cow** | **0** | — | Milk floors at 76 units, costs $400, and yields 39/season — strictly worse than a goose per dollar and per action. Only consider if a cow tile would otherwise sit empty. |
+| **Cow** | ~~**0**~~ **→ ~16 asked, superseded above** | ~~—~~ **Core revenue engine** | ~~Milk floors at 76 units, costs $400, and yields 39/season — strictly worse than a goose per dollar and per action.~~ **Refuted by measurement 2026-08-11**: the 76-unit figure is standing oversupply, not a season cap, and milk's 520-unit absorption means it never binds. Per animal at realised prices a cow is worth ~4× a goose, for fewer actions. |
 | **Tomato / strawberry** | **0** | Excluded | 4 units of *lifetime* production for a 12–16 day tile occupancy. Filler only if tiles genuinely have no better use. |
 | **Carrot** | **0–filler** | Filler | 842 units of headroom but only $10.6k at N=800. Low value density; use to fill idle tiles late.|
 
@@ -175,10 +232,46 @@ $1 floor**, and **nothing ever drains fertilizer inventory** — `TOWN_CENTER_PR
 excludes it and no `SHOPS` entry demands it — so the glut is permanent within a season and
 the 493-unit headroom is **shared with the opponent**, exactly like melon.
 
+> **Re-validated 2026-08-11 under the live `townCenterSellInterval: 24` — unaffected, and
+> structurally so.** When §6.8's configuration finding landed, fertilizer was the obvious
+> second candidate for a town-centre-only sink. It is not one: `TOWN_CENTER_PRODUCTS =
+> [p for p in PRODUCTS if p != "FERTILIZER"]` (`kaggriculture.py:101`) excludes it from
+> the centre block entirely, so **the parameter has no path to fertilizer at any value** —
+> its absorption is 0 at interval 12 and 0 at interval 24. The table above and the
+> 493-unit figure were recomputed anyway and reproduce to the dollar.
+>
+> The claim above that "nothing ever drains fertilizer inventory" is now confirmed
+> against live play, not just source: in episode 91997638 the fertilizer market inventory
+> is **monotonically non-decreasing across all 720 steps** (10,000 → 10,216). "Sell
+> continuously and early" stands unchanged. Evidence:
+> `docs/research/simulation-results-town-interval.md` §Q3.
+
 **Treat it as melon's structural twin:** collect on every animal visit, sell continuously
 and early, and stop caring once the price nears the floor. The cost is ~20 actions/day out
 of the ~240 that 10 hands provide, on visits already being made — roughly a tenth of the
 action budget for revenue comparable to the entire melon position.
+
+> **Re-checked 2026-08-11 against the cow experiment — guidance unchanged, and the
+> "bounded prize" framing sharpened.** Fertilizer is produced by *every* surviving animal
+> regardless of species (`_daily_refresh_animals` does not discriminate), so the switch
+> from geese to cows (§1.6) leaves this stream intact.
+>
+> The experiment did establish that **"bounded headroom" alone does not tell you whether
+> a bound matters** — the deciding ratio is season *absorption* to achievable
+> *production*:
+>
+> | product | units to $1 floor | season absorption (live) | achievable output | floor binds? |
+> |---|---|---|---|---|
+> | Melon | 158 | **70** | ~112/player | **yes** (floored in 4/20 live episodes) |
+> | **Fertilizer** | 493 | **0** | ~89/player | eventually — nothing ever drains it |
+> | Milk | **76** | **520** | ~111/player | **no** — needs ~26 opposing cows |
+> | Wool | 59 | 286 | ~13/player | no at current output |
+>
+> Fertilizer is the extreme case: its headroom is the *largest* of the four but its
+> absorption is **zero**, so it is the one product where the glut is genuinely permanent
+> and "sell early" is load-bearing rather than decorative. Milk has the *smallest* floor
+> and is the *least* constrained by it. Full reasoning:
+> `docs/research/simulation-results-cow-portfolio.md`.
 
 Note the same item is also an input: `FERTILIZE` doubles a plant's per-day yield bonus for
 3 days on days the plant is also watered. Whether applying beats selling is unanalysed and
@@ -195,9 +288,16 @@ The market ceiling is the binding constraint, not the tile count:
 
 - Total headroom to the $1 floor is **158 units**, and that headroom is **shared with the
   opponent** — every melon they sell consumes ours.
-- Town center absorption is ~140 units across the whole season (2/day, 4 after day 10,
-  8 after day 20), and **no shop demands melon at all** (`SHOPS` contains no `MELON`
-  entry), so drained inventory recovers only slowly.
+- Town center absorption is **~70 units across the whole season at the live
+  `townCenterSellInterval: 24`** (1/day, 2 after day 10, 4 after day 20), and **no shop
+  demands melon at all** (`SHOPS` contains no `MELON` entry), so drained inventory
+  recovers only slowly. **Corrected 2026-08-11** from ~140, which was this figure at the
+  package *default* interval of 12 — the value every simulation in this project used
+  before the live configuration was known (§6.8). Melon is the **only** product this
+  correction touches, because it is the only one whose sole sink is the town centre.
+- **Consequence, worth stating as its own number:** the total melon *both players
+  combined* can sell across a season before flooring is `absorption + 158` — **298 units
+  at the old assumed interval, but only 228 live.**
 - Marginal price is already down to **$150 at unit 100** and **$81 at unit 130**.
 
 **Sizing rule:** target **~90–100 units delivered across the season**, i.e. **~15 tiles
@@ -212,10 +312,47 @@ visible in `farms[opp]["tiles"]` the moment they plant, this race is both observ
 reactable — see §4.
 
 #### Second cycle — RESOLVED by simulation (2026-08-09). Always replant.
+#### RE-VALIDATED 2026-08-11 under the live `townCenterSellInterval: 24`. Decision stands.
 
 ~~Is a second melon cycle ever correct?~~ **Open Question 3, resolved.** 256 full seasons
 driving the shipped `agent/routing.py`, 4 pacing policies × 4 melon policies × 8 seeds ×
 2 opponents. Evidence: `docs/research/simulation-results-phase4.md`.
+
+> **Re-validation (2026-08-11), because the original was measured at the wrong interval.**
+> The grid below ran at `townCenterSellInterval: 12`; live is 24, which halves melon's
+> season absorption (§6.8). Re-run with `agent/portfolio.py` **as shipped** as the base
+> Layer A and only `crop_targets["MELON"]` varying — 8 seeds, both opponents, both
+> intervals, health gate clean in all 24 cells. Evidence:
+> `docs/research/simulation-results-town-interval.md`.
+>
+> | opponent | interval | **always (shipped)** | never | half-size |
+> |---|---|---|---|---|
+> | `pass` | 12 (as originally measured) | **$40,464** | $31,740 | $33,801 |
+> | `pass` | **24 (LIVE)** | **$38,103** | $30,481 | $32,140 |
+> | mirror | 12 (as originally measured) | **$31,502** | $27,356 | $28,438 |
+> | mirror | **24 (LIVE)** | **$26,413** | $25,658 | $25,481 |
+>
+> **Always-replant still wins every arm, so the decision is unchanged and no code change
+> is warranted — but its margin under live contention is now inside the seed spread, and
+> that is the honest finding.** Against `pass` the halved absorption costs ~$2,400 and
+> changes nothing. Under **mirror × interval 24** the advantage over never-replant falls
+> from **+$4,146 to +$755**, against a per-seed sd of **$2,318** (6/8 seeds better) — about
+> a third of a standard deviation, i.e. **not separated**. The comfortable +$3,539 margin
+> the original finding rested on is specific to the interval-12 configuration it was
+> measured under. Always-replant remains the right call because it is never the loser and
+> an empty tile still earns nothing; but this is now a weak preference under contention,
+> not a strong one.
+>
+> Mechanism, visible in the end state: at mirror × 24 the melon market finishes at a
+> **+147 glut and a $35 price** — effectively floored, matching live episode 91997638's
+> +158 / $1 by day 22. Both players' second cycles land in a saturated market.
+>
+> **First-cycle sizing re-checked in the same pass and holds decisively.** The intuition
+> that halved absorption should favour a smaller, earlier position is **refuted in all
+> four arms**: 15 tiles beats 10 and 6 everywhere (live `pass`: $38,103 / $28,024 /
+> $21,475; live mirror: $26,413 / $22,974 / $19,590). A smaller position does not capture
+> more of the reduced headroom — it just produces less, and it *raises* animal losses
+> (2.38 → 4.62 → 6.00) because melon revenue funds the rest of the operation.
 
 **Decision: replant a full second melon cycle as soon as the first cycle's tiles free up.
 Do not gate it on market headroom, and do not half-size it.**
@@ -302,6 +439,45 @@ as v1 runs.
 > $35,975), so the *decisions* the model informed hold even though its magnitude did not.
 > §5.3's v2/v3 tiers were set from this model and are now flagged there too.
 
+> **Re-measured again (2026-08-12, Phase 4b) after section 1.6's animal-engine reversal.**
+> The Phase 4 row above describes a geese-centric portfolio that no longer ships and a
+> `townCenterSellInterval` of 12 that the live competition does not run (§6.8). Re-run
+> under the corrected configuration -- CLAUDE.md rule 7: shipped `main.py` through
+> `env.run(["main.py", opponent])`, 20 episodes each vs `starter`/`random`,
+> `townCenterSellInterval: 24` (live), harvested-unit counting throughout (R3's fix,
+> not the shed-delta method that needed fixing the first time). Harness:
+> `docs/research/sim_phase4b_acceptance.py`.
+>
+> | Line | Phase 4 (geese, interval 12) | **Phase 4b (cows, interval 24 -- LIVE)** |
+> |---|---|---|
+> | Eggs | 144 units | **0 units** — geese target is 0 |
+> | **Milk** | *(not produced)* | **~94 units** — the new core engine |
+> | Melon | 115 units | **~116 units** — unaffected by the portfolio change, as expected |
+> | Fertilizer | 89 units (88% capture) | **~104 units (100% capture)** |
+> | Wool | ~4 units | **~10-11 units** — sheep target unchanged at 2; more crew time free |
+> | **Net final money** | $40,065 vs `starter`, $40,261 vs `random` | **$59,644 vs `starter`, $59,386 vs `random`** |
+> | Health | 0 no-ops, 0 plant losses, 0 discards, **57 animal losses (2.85/ep)** | 0 no-ops, 0 plant losses, 0 discards, **0 animal losses, all 40 episodes** |
+>
+> Net-money detail: vs `starter` min $51,895, max $65,097, 20/20 above the gate; vs
+> `random` min $50,535, max $64,046, 20/20. Fertilizer's higher capture rate tracks the
+> crowding fix freeing crew time (§1.6a), not a change to the collection mechanism.
+>
+> **Two effects compound here and are not attributed to a single cause.** The portfolio
+> change (cows replacing geese) is the larger one, measured in isolation under mirror
+> self-play at +$21,759/+82% (`docs/research/simulation-results-cow-portfolio.md`); the
+> interval correction alone costs roughly -$2,400 against `pass` on melon
+> (`docs/research/simulation-results-town-interval.md`). The two do not simply add,
+> since the earlier Phase 4 figure was measured under neither of the current
+> corrections -- this row is the honest combined result, not a decomposition.
+>
+> **The animal-loss trade Phase 4 reported as "a knowing trade, but a trade" is gone, not
+> merely smaller.** Zero animal losses across all 40 episodes, matching the mirror-arm
+> finding (2.4 -> 0.0) and now confirmed through the real submission path. This was an
+> explicit Phase 4 Done Means item that had **not** been met; it now is.
+>
+> §5.3's v1 row is updated to this figure below. v2/v3 tiers remain projections from
+> §1.9's original arithmetic model and are still flagged as unvalidated.
+
 | Line | Amount |
 |---|---|
 | Eggs — 20 geese × ~45 units (placed staggered, not day 0) ≈ 900 units | **+$36,000** |
@@ -384,6 +560,15 @@ were tested, plus a capped-target variant: 4 pacing policies × 4 melon policies
 **Decision: ask for 20 geese from day 4 and let `feedable_herd_growth` be the only brake.
 Do not pre-commit extra wheat tiles, do not ramp the target gradually, and do not lower
 the ask to match what is achievable.**
+
+> **Species superseded 2026-08-11/12; the *pacing rule* stands.** §1.6's correction
+> replaced geese with cows, so what ships is "ask 16 **cows** from day 4", not 20 geese —
+> `geese_target` is now unconditionally 0. Everything else in this section survives
+> unchanged and is what `portfolio.py` still cites: ask high, let `feedable_herd_growth`
+> be the only brake, pre-commit no extra wheat, and never lower the ask to something
+> "realistic". The money figures in the table below were measured with geese and are
+> retained as the pacing factorial's record, not as current performance (§1.9 carries
+> the shipped baseline).
 
 | Pacing policy | Money vs `pass` | Money vs mirror | Herd reached |
 |---|---|---|---|
@@ -1010,14 +1195,16 @@ way, not as a strength signal.
 
 ### 5.3 Milestone targets per tier
 
-Derived from the §1.9 model. **v1's row is now measured; v2/v3 remain projections from a
-model that overshot by ~35% (§1.9), so treat them as unvalidated.**
+Derived from the §1.9 model. **v1's row is now measured twice -- Phase 4 (geese) and
+Phase 4b (cows, live config) -- and the second measurement replaces the first, not just
+supplements it. v2/v3 remain projections from a model that overshot by ~35% (§1.9), so
+treat them as unvalidated.**
 
 | Tier | Final money vs. `starter` | Head-to-head gate | Interpretation |
 |---|---|---|---|
 | Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
-| **v1** | **≥ $25,000** — **MET: $40,065 mean, 20/20 episodes, min $35,975** (Phase 4, 2026-08-11) | — | Portfolio and care loop are correct; no production leaking. |
-| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. |
+| **v1** | **≥ $25,000** — **MET: $59,644 mean, 20/20 episodes, min $51,895** (Phase 4b, 2026-08-12, cow-centric portfolio at the live `townCenterSellInterval`; supersedes Phase 4's $40,065 geese-centric figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes. |
+| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. **Note: v1 alone now exceeds this money target** (§1.9) -- the target predates the cow-centric portfolio and was not revisited here, since this task's scope was re-measuring v1, not re-setting v2's bar. Worth a deliberate look before Phase 6 treats $40,000 as a meaningful step up. |
 | v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
 
 ### 5.4 Health metrics tracked every run
@@ -1198,6 +1385,49 @@ tree, GitHub remote at `aeren23/kaggriculture-farm-agent`. No `git init` is need
 is genuinely missing is a `.gitignore` (for `replays/`, `.venv/`, `__pycache__/`) and a
 branch convention; both are covered by `docs/project_plan.md` Phase 0.
 
+### 6.8 The live competition configuration is not the package default — record it here
+
+*Added 2026-08-11, from the Phase 5 canary. This section exists because the project had
+no record of what configuration it was measuring under, and that silence cost a season's
+worth of melon evidence.*
+
+**The live competition runs `townCenterSellInterval: 24`. The pip package's schema
+default — which every simulation in this project used, because none of them set it — is
+`12`.** Confirmed identical across all three downloaded live episodes (91997046,
+91997638, 91998588) and against `kaggriculture.json`'s schema. Every other configuration
+value matches the default.
+
+| Parameter | Live | Package default | Matters? |
+|---|---|---|---|
+| `townCenterSellInterval` | **24** | **12** | **Yes — halves melon's season absorption, 140 → 70 (§1.7)** |
+| `townShopSellInterval` | 4 | 4 | — |
+| `townShopUnlockInterval` | 3 | 3 | — |
+| `episodeSteps` | 720 | 720 | — |
+| `actTimeout` | 1 | 1 | — |
+| `shedCapacity` / `boardSize` / `startingMoney` / `turnsPerDay` / `weedSpawnChance` / `farmHandCostMult` / `maxMarketOrdersPerTurn` | 100 / 10 / 3000 / 24 / 0.005 / 1 / 10 | same | — |
+
+**Scope of the impact — narrow, and verified rather than assumed.** Only **melon** is
+materially affected: it is the sole product whose *only* market sink is the town centre
+(`SHOPS` contains no `MELON` entry). Fertilizer is **not** affected at all — it is
+excluded from `TOWN_CENTER_PRODUCTS` outright, so its absorption is 0 at either interval
+(§1.6a). The seven shop-demanded products each lose the same 70 units of centre
+absorption, which is 10–20% of their total and economically irrelevant for the two that
+matter (wheat and egg ride a near-flat `log` glut curve). §2.1a's herd/geese decisions
+have no exposure to this parameter.
+
+**Re-validation outcome: both §1.7 decisions survived** (always-replant, ~15-tile first
+cycle), so no code changed. §1.3's and §1.6a's numbers were re-derived and are unaffected,
+being pure price-curve properties. Full evidence:
+`docs/research/simulation-results-town-interval.md`.
+
+**Standing requirement, added to this project's practice (CLAUDE.md rule 7).** Any future
+measurement touching melon must state the `townCenterSellInterval` it ran under. Local
+`make("kaggriculture", ...)` still defaults to 12 unless the configuration sets 24
+explicitly — **a harness that does not set it is measuring a game the competition is not
+running.** More generally: when a live configuration value is discovered, record it here
+rather than in a session note.
+
+
 ---
 
 ## Open Questions Requiring a Decision Before v1 Ships
@@ -1206,6 +1436,10 @@ branch convention; both are covered by `docs/project_plan.md` Phase 0.
 |---|---|---|---|
 | 1 | Day 0–10 build order: how much carrot/wheat cash-cropping funds the goose fleet? (§6.5) | v1 opening | **RESOLVED 2026-08-08** — buy land day 0, geese from day 4 gated on feed security. See §6.5. |
 | 2 | Tile layout: does clustering coops adjacent to the shed (for wheat pickup) beat spreading them to shorten watering walks? | Layer B routing | **RESOLVED 2026-08-08** — cluster shed-outward (+15.6 coverage pts); greedy router, not zone. See §2.2a. |
-| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture | **RESOLVED 2026-08-09** — yes, always replant a full second cycle; do **not** gate it on market headroom. Worth +$5,983 / +$3,539. See §1.7. |
+| 3 | Is a 2nd melon cycle ever correct, or does the season-long 158-unit ceiling make it dead capital? (§1.7) | Layer A posture | **RESOLVED 2026-08-09** — yes, always replant a full second cycle; do **not** gate it on market headroom. Worth +$5,983 / +$3,539. **RE-VALIDATED 2026-08-11** under the live `townCenterSellInterval: 24` (§6.8): decision stands and wins all four arms, but its margin under mirror contention drops to +$755 against a per-seed sd of $2,318 — inside noise. First-cycle sizing (~15 tiles) holds decisively. See §1.7. |
 | 3a | Herd growth pacing against wheat throughput (raised by Phase 3's measured 3–8 vs §1.6's ~20) | Layer A targets | **RESOLVED 2026-08-09** — ask for 20 from day 4, feed gate the only brake; no wheat pre-commitment. The ~5 ceiling is a Layer B/C problem, not a portfolio one. See §2.1a. |
 | 4 | Measured `actTimeout` headroom on Kaggle hardware (§6.1) | v2 scope | Open — gated on Phase 5 canary |
+| 5 | Does the live configuration differ from the package defaults our simulations use? (§6.8) | every measurement | **RESOLVED 2026-08-11** — yes, in exactly one parameter: `townCenterSellInterval` is **24** live, **12** by default. Only melon is materially affected; both §1.7 decisions re-validated and stand. Live config now recorded in §6.8; melon measurements must state the interval. |
+| 6 | Is always-replant still right against a melon-*heavy* opponent (24–25 tiles), as opposed to a mirror capped at 15? (§6.3) | Layer A posture | Open — mirror self-play contests melon only with our own 15-tile posture cap, but live episode 91997638's opponent committed 24–25 tiles and floored the market by day 22. Second independent pointer at §6.3. |
+| 7 | Is §1.6's geese-centric portfolio right, given the ladder field runs cows and no geese? | Layer A targets | **RESOLVED 2026-08-11 — no. Cows replace geese.** Mirror self-play (the decisive arm, since it is where a free-rider premium would collapse): **+$21,759, 8/8 seeds, separated**; milk stays under-supplied even with both players running cows, and break-even needs ~26 opposing cows against a ladder max of 11. §1.6's "milk floors at 76 units" read a *standing oversupply* threshold as a season cap. **Requires an `agent/portfolio.py` + `routing.py` change, scoped but not implemented** — see `docs/research/simulation-results-cow-portfolio.md`. |
+| 8 | Should sheep/wool get the same treatment cows just did? | Layer A targets | Open — wool realises ~$229/unit on the ladder against a $200 base and 286 units of absorption, but the cow experiment held sheep fixed at 2 and did not test it. Same shape as Question 7 before it was measured. |
