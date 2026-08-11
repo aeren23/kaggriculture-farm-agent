@@ -6,7 +6,9 @@
 > notebooks on kaggle.com are client-rendered (JS SPA) and returned no extractable text
 > through available fetch tooling — only page titles came back. Search-engine snippets
 > confirmed the competition is genuinely new (launched ~August 2026, deadline September
-> 23, 2026) with a $50k total pool, so there is not yet a mature discussion/notebook
+> 23, 2026 [**corrected 2026-08-11**: September 23 is the Entry Deadline; the Final
+> Submission Deadline is September 30, 2026 — `docs/spec.md` §1]) with a $50k total pool,
+> so there is not yet a mature discussion/notebook
 > corpus to mine even if the pages were fetchable. Precedent research (§2) instead draws
 > on Halite, Lux AI Challenge Season 2, Kore Fleets, Hungry Geese, and Rock-Paper-Scissors
 > simulation-competition write-ups, which are well documented in static, fetchable form.
@@ -88,8 +90,11 @@ reasons.** A small MLP or gradient-boosted model is trivially fast at CPU infere
 solvable in principle. The actual constraint is **schedule and sample-efficiency risk**:
 designing a state/action encoding for a heterogeneous board (tiles, coop/pasture,
 market vector, town demand, private shed/seed/inventory) and training a policy that
-generalizes across a 720-turn economic game, within the September 23, 2026 deadline, is
-a much larger undertaking than a heuristic — and precedent (§2) shows raw self-play RL
+generalizes across a 720-turn economic game, within the September 23, 2026 deadline
+[**corrected 2026-08-11**: the actual Final Submission Deadline is September 30, 2026 —
+`docs/spec.md` §1 — a week later than assumed here, which does not change the
+conclusion], is a much larger undertaking than a heuristic — and precedent (§2) shows
+raw self-play RL
 rarely wins these competitions outright; the RL entries that did place well (e.g., Lux
 AI Season 2, 4th place) required imitation learning, architecture search, and transfer
 learning on top of RL, not RL alone. A **learned value function scoring the leaves of a
@@ -339,7 +344,9 @@ competitive submission.
 - **Self-play RL from scratch as the primary architecture.** Precedent (§2) shows this
   path is expensive and rarely wins outright without heavy auxiliary engineering
   (imitation learning, architecture search) that isn't schedule-compatible with a
-  September 23, 2026 deadline for a project starting from zero bots to imitate.
+  September 23, 2026 deadline [**corrected 2026-08-11**: the actual Final Submission
+  Deadline is September 30, 2026 — `docs/spec.md` §1 — which does not change this
+  conclusion] for a project starting from zero bots to imitate.
 - **Predictive opponent-behavior modeling.** The live shared market already gives most
   of this value for free (§4); the two opponent-aware mechanisms worth building (portfolio
   tiebreak, endgame risk dial) are cheap enough to fold directly into v1.

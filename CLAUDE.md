@@ -281,9 +281,12 @@ abstract base classes, interface-per-component, and dependency injection through
 this project, those two principles are deliberately scoped down.** This is a stated,
 justified exception to the global standard, not an oversight or a silent contradiction.
 
-**Why:** this is a ~7-week, solo-developer, single-competition codebase with a fixed
-deadline (September 23, 2026) and a known, unchanging target — one game, one engine, one
-submission format. The architecture is already decided end-to-end (see above), so the
+**Why:** this is a ~8-week, solo-developer, single-competition codebase with a fixed
+code-submission deadline (September 30, 2026 — `docs/spec.md` §1's Final Submission
+Deadline; corrected 2026-08-11 from an earlier September 23 figure, which is the
+competition's separate Entry Deadline, not the code deadline) and a known, unchanging
+target — one game, one engine, one submission format. The architecture is already
+decided end-to-end (see above), so the
 extensibility that OCP and DIP buy has no anticipated consumer. There will be no second
 implementer to insulate, no alternative backend to swap, and no long-lived maintenance
 phase to amortize the abstraction cost against. Building ABC hierarchies and injection

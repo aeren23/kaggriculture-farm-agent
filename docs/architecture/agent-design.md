@@ -1048,9 +1048,9 @@ day-rollouts per turn to ~16 and Layer C's candidate set must shrink accordingly
 **Mitigation — do this before committing engineering time to v2:** submit an early
 **canary** — v1 with an instrumented timing loop that runs a fixed number of `interpreter()`
 steps per turn and logs wall-clock to the downloadable agent log. Submissions are free
-(prizes are decided once, after the deadline; the only cost of over-submitting is rating
-noise, per `docs/spec.md` §4), and 5/day are available. There is no reason to guess at
-this number.
+(prizes are decided once, after the Final Submission Deadline; the only cost of
+over-submitting is rating noise, per `docs/spec.md` §§1/4), and 5/day are available.
+There is no reason to guess at this number.
 
 ### 6.2 The §1.9 economics are a model, not a measurement
 

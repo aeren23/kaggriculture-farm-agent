@@ -7,132 +7,108 @@
 
 ## Current Phase
 
-### **Phase 4 reviewed and APPROVED FOR MERGE (2026-08-11). Phase 5 — first live submission + hardware canary — is authorized to begin. v1 is feature-complete and clears its gate.**
+### **Phase 5 (first live submission + hardware canary) — in progress. CLI/auth/bundle/canary done and locally validated; `kaggle competitions submit` not yet run, by explicit design.**
 
-`agent/portfolio.py` (Layer A) exists and `main.py` runs the real Layer A → Layer B
-pipeline. **262 tests pass.**
+Everything up to the actual submission is finished and independently verified this
+session. **285 tests pass** (was 274, +11 for `tests/test_canary.py`), and the canary
+wiring is confirmed behaviour-neutral: seeds 1-5 vs `starter` finish at exactly their
+pre-canary totals.
 
-**Measured over 20 episodes vs `starter` and 20 vs `random`**, driving `main.py` through
-the real submission path (CLAUDE.md rule 7 configuration: `portfolio.py` as shipped,
-driving `routing.py`, seeds 1-20):
+**Kaggle CLI, auth, membership — done, with one real bug found and fixed.** `kaggle` was
+already a pinned dev dependency and credential files already existed, but auth failed
+with a `UnicodeEncodeError`. Root cause: `~/.kaggle/access_token` was UTF-16-encoded with
+a BOM (a classic PowerShell `Out-File`/`Set-Content` default-encoding trap), not a
+missing or invalid credential. Decoded, confirmed the underlying token was the expected
+plain-ASCII string, rewrote the file as clean ASCII. Auth then succeeded immediately.
+`kaggle competitions list --group entered` shows `userHasEntered: True` — the competition
+was already joined in an earlier session.
 
-| | vs `starter` | vs `random` |
-|---|---|---|
-| Mean final money | **$40,065** | **$40,261** |
-| ≥ $25,000 gate | **20/20** (min $35,975) | 20/20 |
-| Record | **20W-0L-0T** | 20W-0L-0T |
-| Silent no-ops / shed discards | 0 / 0 | 0 / 0 |
-| Plant losses | **0** | **0** |
-| Animal losses | 57 total (2.85/ep) | 57 total |
-| Worst single turn | 111.8 ms (budget 1,000) | 90.2 ms |
+**Bundle — built and validated three independent ways.** `tar -czf submission.tar.gz
+main.py agent/` produces **41.3 KiB** (99.96 MiB of headroom). Reproducibility confirmed
+(two builds, byte-identical contents). Self-containment confirmed by extracting to a temp
+directory and running `env.run()` from a **neutral working directory** — neither the
+project root nor the extraction directory — using an absolute path to the extracted
+`main.py`; confirmed `import agent` genuinely fails first (so the test isn't vacuous),
+then confirmed both `env.run([..., "random"])` and `env.run([..., "starter"])` succeed,
+`starter` reproducing the project-directory run's exact $47,123 seed-1 figure. Full
+health checklist re-run against those same bundle-driven episodes: zero no-ops, zero
+plant/animal losses, zero shed discards, worst turn 103.2 ms / 8.2 ms against the 1,000
+ms `actTimeout`.
 
-**The v1 gate is met with a 60% margin.**
+**Canary instrumentation — implemented in `main.py`, in a clearly delimited, removable
+block.** Answers the two questions `agent-design.md` §6.1 has left open since the design
+was written:
+- **Engine-import probe.** Attempts `from kaggle_environments.envs.kaggriculture.
+  kaggriculture import interpreter` at module load, reports lazily (`CANARY_ENGINE_
+  IMPORT=OK`/`FAILED: <error>`) on `agent()`'s first call rather than at import time —
+  Kaggle's per-turn stdout/stderr capture wraps the call to the agent function itself
+  (traced in `kaggle_environments/agent.py`), not module-level import code.
+- **Timing probe.** At 4 sampled turns (steps 100/300/500/700 of ~719), times
+  `_CANARY_PROBE_CALLS = 10` real `interpreter()` calls on a deep-copied engine-format
+  state, with deepcopy and interpreter cost timed **separately** so each can be compared
+  against `agent-design.md` §2.3's two dev-machine baselines (0.39 ms deepcopy, 0.129
+  ms/step interpreter-only) independently. Reuses our own private state as a structural
+  stand-in for the opponent's, since theirs is never visible to us.
+- **Cost measured before the design was trusted, not after.** A standalone benchmark on
+  a real mirror self-play episode found worst observed probe cost ~22 ms at 10 calls
+  (one noisy outlier hit ~108 ms at 20 calls) — shipped with 10. Re-confirmed once wired
+  into the real `agent()` path: worst combined cost 14.9 ms on a full mirror episode.
+- **A real local-testing gotcha found and worked around:** `env.run(..., debug=True)`
+  takes a code path that does *not* redirect stdout/stderr into `env.logs` at all — 0
+  canary lines captured that way vs 35 with `debug=False`, which is the mode that
+  matches what `kaggle competitions logs` actually downloads.
+- `tests/test_canary.py` (11 tests): local import baseline, log-once guard, well-formed
+  output, cost bounded under 300 ms, **the probe never mutates the live observation**
+  (a direct property test), interpreter failures inside the probe are caught not
+  propagated, and canary code cannot change what `agent()` returns even if every canary
+  function is made to raise.
 
-### What the merge review independently confirmed
+**One finding flagged during Phase 5, resolved the same day.** The live Kaggle API had
+reported the deadline as `2026-09-30` against `docs/spec.md`'s then-stated `2026-09-23`.
+Confirmed against the official competition rules page: both dates are real. September 23
+is the **Entry Deadline** (rule acceptance, already satisfied) and Team Merger Deadline;
+September 30 is the separate **Final Submission Deadline** that actually governs code
+submission — a week later than this project had planned against. `docs/spec.md` §1 now
+carries the full timeline (Start Date, Entry/Team Merger Deadline, Final Submission
+Deadline, the post-deadline evaluation window). This does not change Phase 5's urgency or
+any submission-cadence recommendation — flagged for Phase 6 planning in
+`docs/project_plan.md`'s Phase 5 section instead of silently adjusted.
 
-The review re-derived every load-bearing claim from its own runs rather than the
-implementation report. All of these reproduce: the money and gate figures (exactly,
-against all 40 raw `run_log.jsonl` rows); the health gate; the assignment-order fix
-(**+$4,912 vs `pass`, +$4,431 vs mirror, 7/8 seeds each, self-watered 46.9% → 100.0%**,
-re-measured with master's single-pass loop restored as the baseline); `land_target = 2`
-respected in 20/20 episodes; N3's closure; Layer A purity (four direct probes, not the
-test's word); zero unsold egg/melon/wool/fertilizer at episode end; dependency direction;
-non-scope; the 120.1 KiB bundle (91.8 KiB as an actual tarball); and 262 passing tests.
-`env.run(["main.py", "main.py"])` — the shape of Phase 5's Validation Episode — also runs
-clean on both sides.
-
-### Three diagnoses the review corrected — none changes a shipping decision
-
-- **R1 — the animal-loss regression's stated cause is wrong.** The *timing* holds (all 57
-  deaths on day ≥ 23, 84% on day ≥ 25) and, importantly, **no death involved stranded or
-  undelivered wheat**, so this is not a recurrence of Phase 3's B2. But it is not
-  "starvation after wheat's day-26 planting cutoff": the shed hits zero wheat on **day
-  24**, with wheat still being planted through day 27. The real mechanism is that
-  `feedable_herd_growth` gates on a shed **stock** and never on **flow** — Phase 4's
-  throughput gain banks ~16 wheat mid-season, the gate converts it into animals, and the
-  herd then runs a permanent deficit against ~4 units/day of real production. Now tracked
-  under Known Risks with its measurement; owner **Phase 6**.
-- **R2 — §1.8's melon posture: the floor is live, only the *variation* is inert.** The
-  floor capped the sell below holdings on **201 turns** of mirror self-play. The original
-  reason given ("the farm never holds enough for it to bite") inverts the mechanism —
-  binding depends on the **shared market** filling, not on our holdings. **Do not delete
-  this floor as dead code.** What is genuinely inert: the posture never changed a sell
-  versus a fixed 120, and row 3 (16+ opponent tiles) has never fired.
-- **R3 — §1.9's "measured" volumes were undercounted ~25%** by a helper that reads the
-  shed delta on sell turns, against a design that deliberately does same-turn
-  `HARVEST → PLACE → SELL`. True per-episode: eggs ~144 (reported 110), melon ~115 (86),
-  fertilizer ~89 (64), wool ~3.9 (2). §1.9 corrected. Its conclusion is unchanged, and
-  the net-money row was never affected.
-
-Two research-tooling defects, **both fixed in the housekeeping pass below**: **R4** —
-`sim_phase4_assignment_order.py` bound its baseline arm to the now-fixed
-`routing.refresh_assignments`, so it could no longer reproduce the numbers it is cited for
-(the numbers themselves were genuine). **R5** — the p95 double-multiplication fix was only
-half applied; the per-episode progress line printed `p95=548.00ms` where the summary
-correctly printed `0.55 ms`.
-
-**Inherited items, all discharged:** the assignment-order fix was re-measured under the
-real portfolio and **landed with its own evidence**, neither Phase 3.5 figure inherited;
-`_hire_orders`' risk was reviewed, is unchanged by Phase 4's hiring logic (still a flat
-10/day), and is correctly **not** claimed as incidentally fixed; §1.9 was rewritten here
-using this phase's runs, as its own Done Means item specified.
-
-Also closed: **N3**, the Layer A/B seam — the endgame liquidation schedule moved out of
-`routing._sell_orders` into `portfolio._sell_floor`, so Layer B no longer outvotes Layer A
-on a portfolio decision.
-
-**One Done Means item is not met and is reported as such:** "zero animal losses" fails at
-2.85/episode against Phase 3's 1.47, while plant losses went to zero and money roughly
-doubled. Money is the scoring function, so the trade is taken knowingly — but it is a
-trade, and R1 now records what actually causes it.
-
-### Post-review housekeeping (2026-08-11), merged with Phase 4
-
-Six follow-ups closed. **274 tests pass** (was 262), and the refactor is verified
-behaviour-neutral: seeds 1-5 vs `starter` finish at exactly their pre-refactor totals.
-
-1. **`CLAUDE.md` now lives at the repository root** — the standard location Claude Code
-   reads automatically. Stale `docs/CLAUDE.md` pointers updated (its own structure
-   diagram, `strategy-analysis.md`); `docs/project_log.md`'s append-only entries are
-   left alone, since they correctly record where the file was at the time.
-2. **`main.py` can no longer forfeit an episode.** `agent()` wraps `_decide_turn()` and
-   degrades to a legal `PASS` payload on any `Exception`, printing the traceback to
-   stderr so it lands in Kaggle's downloadable agent log. `KeyboardInterrupt`/`SystemExit`
-   still propagate. `tests/test_main.py` (9 tests) injects faults at every stage —
-   parsing, Layer A, Layer B — and asserts an episode with intermittent failures still
-   runs to completion instead of being marked ERROR.
-3. **Rule 4 dedup.** `LIQUIDATION_DAY`, `LIQUIDATION_PRICE_FLOOR`, `STEADY_STATE_DAY`,
-   `SELL_PRICE_FLOORS` and `LAND_TARGET_QUADRANTS` moved into `agent/constants.py` under
-   a "project policy thresholds — NOT engine mirrors" heading; `portfolio.py` and
-   `routing.py` both read from there. `tests/test_constants.py` gained a two-list
-   coverage guard plus an AST test that fails if a literal copy is reintroduced. The
-   `constants` import in `portfolio.py` is now genuinely used, so it stays.
-4. **R4 fixed** — the assignment-order harness carries its own copy of the pre-Phase-4
-   single-pass loop as the baseline, and refuses to run if the two arms are the same
-   object. Re-run confirms **+$4,912 vs `pass` / +$4,431 vs mirror, 7/8 seeds each,
-   46.9% → 100.0%**, straight from the committed script.
-5. **R5 fixed** — every use of `turn_ms_percentile` audited; the only double-multiply was
-   the progress line, now `p95=0.70ms` matching its summary. Keys renamed `p95_ms` /
-   `worst_ms` so the unit is in the name.
-6. **Process gap fixed** — Phase 3 and Phase 4 header checkboxes were still `[ ]` after
-   merge approval. Marked, and **`CLAUDE.md` rule 8** now makes the five close-out edits
-   an explicit checklist with the header checkbox called out first, since "update the
-   plan" had been read as the prose edits alone.
+**What's left, and why it stopped here:** the actual `kaggle competitions submit` call,
+per explicit instruction not to run it this session — this is the project's first
+externally-visible action on a live competition ladder, and every prior phase's mistakes
+were recoverable by reverting a branch; a bad submission consumes a day's budget and
+produces real ladder noise. Full handoff (exact commands, what to check, what to record)
+is in `docs/project_plan.md`'s Phase 5 "Handoff" section.
 
 ---
 
-**Superseded — Phase 3's closeout, kept for context:**
+**Superseded — Phase 4's closeout, kept for context:**
 
-Phase 3 went through three review passes and was approved for merge with **245 tests
-passing**. Final measured state, 15 seeds: animal losses 52 → 22, plant losses 11 → 9,
-mean money $15,082 → $20,086, `postcondition_failures` **0/15**, `shed_discard_events`
-**0/15**, worst per-turn p95 **0.84 ms**, §6.5's day-4 goose opening intact. The three
-blockers were B1 (`_FEED_DAYS_BUFFER` 2 → 3, rejected on evidence that never tested it),
-B2 (§2.2's `DELIVER` tier missing while the docstring claimed it), and B3 (a bootstrap
-deadlock B2 exposed, where the wheat sell-reserve pinned the shed at 1 unit and no animal
-was ever bought). Phase 3.5 then shipped the land-purchase retry
-(`DayIntent.land_target`) and deliberately withheld the assignment-order fix, whose sign
-depended on the Layer A it ran under — the incident that produced CLAUDE.md rule 7.
+Phase 4 (Layer A / portfolio) reviewed and approved for merge 2026-08-11; v1 is
+feature-complete and clears its gate. Measured over 20 episodes vs `starter` and 20 vs
+`random`: mean $40,065 / $40,261, 20/20 above the $25,000 gate, 20W-0L-0T both arms,
+zero no-ops/shed-discards/plant-losses, 57 animal losses total (2.85/episode, the one
+unmet Done Means item). The merge review re-derived every load-bearing claim from its own
+runs and corrected three diagnoses without changing any shipping decision: **R1** the
+animal-loss regression's real cause is a feed gate that tests shed *stock* rather than
+*flow*, not wheat's planting cutoff (now under Known Risks, owner Phase 6); **R2** §1.8's
+melon sell floor is live (capped sells on 201 turns of mirror self-play) — only the
+opponent-driven *variation* of it is inert; **R3** §1.9's volume figures were undercounted
+~25% by a shed-delta metric, corrected to eggs ~144 / melon ~115 / fertilizer ~89.
+A same-session housekeeping pass closed six follow-ups: `CLAUDE.md` moved to the
+repository root, `main.py` gained an exception guard so a raising turn degrades to `PASS`
+instead of forfeiting the episode, five duplicated policy thresholds were consolidated
+into `constants.py` (CLAUDE.md rule 4), the assignment-order re-measurement harness was
+fixed to use a genuine pre-fix baseline, a p95 double-multiplication bug was finished
+being fixed, and Phase 3/4's header checkboxes were marked complete — with a new CLAUDE.md
+rule 8 making that checkbox-marking step explicit so it doesn't recur.
+
+**Superseded further — Phase 3's closeout:** three review passes, approved for merge with
+245 tests passing. 15-seed measured state: animal losses 52 → 22, plant losses 11 → 9,
+mean money $15,082 → $20,086, `postcondition_failures`/`shed_discard_events` 0/15. Phase
+3.5 then shipped the land-purchase retry and deliberately withheld the assignment-order
+fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7.
 
 ## What's Done
 
@@ -152,7 +128,8 @@ depended on the Layer A it ran under — the incident that produced CLAUDE.md ru
   the three-layer module design, per-tier "done" definitions, non-goals, open risks.
 - `docs/project_plan.md` — nine review-gated phases, updated in place.
 
-**Code — Phases 0-4 merged to `master`**
+**Code — Phases 0-4 merged to `master`; Phase 5 canary instrumentation on `master`, not
+yet submitted**
 - `agent/constants.py` — every engine constant, covered by `tests/test_constants.py`
   (assertions import the engine's own objects), plus the project's own policy
   thresholds in a separately-verified section.
@@ -169,41 +146,49 @@ depended on the Layer A it ran under — the incident that produced CLAUDE.md ru
   flags; ask 20 geese from day 4; always replant melon; `land_target = 2`; melon posture;
   the §2.5 liquidation schedule.
 - `main.py` — the real Layer A → Layer B pipeline, behind an exception guard that
-  degrades a raising turn to `PASS` rather than forfeiting the episode.
+  degrades a raising turn to `PASS` rather than forfeiting the episode, plus (Phase 5)
+  temporary canary instrumentation clearly delimited for later removal.
 - `agent/telemetry.py` — episode metrics, `run_log.jsonl`, the two-source no-op counter,
   board inspector.
-- **274 tests pass** (`uv run pytest`).
+- `submission.tar.gz` — built, reproducible, 41.3 KiB, validated by fresh extraction.
+- **285 tests pass** (`uv run pytest`).
 
 ## What's In Progress / Unfinished
 
-- **Phase 5 is authorized and is the next work.** Kaggle CLI is installed but **not
-  authenticated**, and the competition rules have **not** been accepted via "Join
-  Competition" — a manual browser step that blocks submission entirely.
+- **The actual submission.** `kaggle competitions submit kaggriculture -f
+  submission.tar.gz -m "v1 heuristic + canary"` — deliberately not run this session; see
+  `docs/project_plan.md`'s Phase 5 Handoff section for the exact commands and what to
+  check/record afterward.
+- **Everything gated on that submission**: the measured hardware derate (§6.1), the
+  recomputed rollout budget (§2.3), the sandbox engine-import result, and real ladder
+  episode/rating results.
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s docstring
   documents the schema meanwhile.
-- **Zero submissions made.** The competition clock is running (deadline September 23,
-  2026 — **~6 weeks**).
-- All six Phase 4 review follow-ups are closed (see the housekeeping section above). What
-  remains open is deliberate: R1's feed-flow gate (Known Risks, owner Phase 6) and §1.8's
-  unexercised posture rows (needs a real melon opponent).
+- ~~Deadline discrepancy flagged, not resolved.~~ **Resolved** — see the current-phase
+  section above. `docs/spec.md` §1 now states the full timeline.
+- **R1's feed-flow gate** (Known Risks, owner Phase 6) and **§1.8's unexercised posture
+  rows** (needs a real melon opponent, which the ladder will provide) remain open by
+  design, not overlooked.
 
 ## Next Steps
 
-1. **Phase 5 — first live submission + hardware canary.** Not deferrable. Authenticate
-   the Kaggle CLI, accept the competition rules, bundle `main.py` + `agent/`, ship the
-   timing probe, and replace the assumed 8x hardware derate with a measured number.
-   Carry the five review notes in `project_plan.md`'s "Review before authorizing Phase 5"
-   into what gets monitored.
-3. **Phase 6 — v2 planner.** Owns the R1 feed-flow gate along with the rollout work.
-4. **Phases 7-8 — second submission, conditional v3.**
+1. **Developer runs the Phase 5 submission** (see Handoff section in
+   `docs/project_plan.md`). Everything else in Phase 5's scope is ready.
+2. **Record the results**: derate factor, rollout budget, sandbox-import decision,
+   episode/rating data — all in the specific documents Phase 5's Done Means names.
+3. **Phase 6 — v2 planner**, sized to the *measured* budget once Phase 5 completes. Owns
+   the R1 feed-flow gate along with the rollout work. Has roughly one extra week of
+   margin against the corrected September 30 deadline than previously assumed — see
+   `docs/project_plan.md`'s Phase 5 "Review before authorizing Phase 6" note.
+4. **Phases 7-8 — second submission (canary removed), conditional v3.**
 
 ## Blockers / Open Questions
 
-- **Kaggle CLI not authenticated; competition rules not accepted.** Both block Phase 5
-  entirely, and "Join Competition" is a manual browser step. Do them first.
-- **Unverified assumption: the 8x hardware derate.** Gates the v2 rollout budget —
-  resolved by the Phase 5 canary. Compare the canary's **p95** (~1 ms locally), not its
-  worst single turn (90-112 ms locally, and scheduling noise rather than agent cost).
+- **Phase 5's submission is the only remaining blocker on this phase.** Everything
+  leading up to it is done and locally validated.
+- **Unverified until submission: the 8x hardware derate.** Gates the v2 rollout budget.
+  The canary that will measure it is implemented, tested, and its own cost is confirmed
+  bounded (~15-22 ms observed locally, well under `actTimeout`).
 - **The feed gate is a stock test, not a flow test (R1).** Costs ~$800/episode and drives
   the animal-loss regression. Tracked under Known Risks; owner Phase 6.
 - **Melon-race dynamics still unvalidated.** §1.8's rows 2 and 3 are unexercised and row 3

@@ -23,8 +23,29 @@ out-ranks a volatile agent that alternates blowout wins and collapses. Design de
 should be evaluated against *win probability*, never against expected coin total.
 
 - **Competition page:** https://www.kaggle.com/competitions/kaggriculture
-- **Entry deadline:** **September 23, 2026**
 - **Total prize pool:** $50,000
+
+**Timeline** (source: the official competition rules page, confirmed 2026-08-11 by the
+developer). **All dates are 11:59 PM UTC on the stated day** — the one place in this
+project where UTC matters, since every turn/day boundary the game itself defines is
+UTC-agnostic (`CLAUDE.md`'s Game Mechanics section):
+
+| Date | Event |
+|---|---|
+| July 29, 2026 | Start Date |
+| **September 23, 2026** | **Entry Deadline** — competition rules must be accepted by this date to compete. Also the **Team Merger Deadline** — last day to join or merge teams. *Already satisfied for this project*: `kaggle competitions list --group entered` confirms `userHasEntered: True`. |
+| **September 30, 2026** | **Final Submission Deadline** — last day agent *code* can be submitted. **This is the date every "the deadline" reference elsewhere in this project's docs means when discussing submission urgency** — not the Entry Deadline above, which is a week earlier and governs rule acceptance only. |
+| October 1 – ~October 15, 2026 | Games continue running (or until leaderboard convergence) to reduce rating uncertainty — §5 below. |
+| End of that window | Leaderboard is final. |
+
+> **Correction, 2026-08-11.** This section previously stated a single "Entry deadline:
+> September 23, 2026" with no distinction from the code-submission deadline. The two are
+> different dates a week apart. Every place in this project's planning documents that
+> used "the deadline" to argue submission urgency meant the Final Submission Deadline —
+> now confirmed as September 30, 2026 — even though the date recorded at the time was
+> September 23. The discrepancy was first surfaced (but left unresolved, for lack of
+> certainty) during Phase 5's canary work, then confirmed here against the official rules
+> page. Full record: `docs/project_log.md`.
 
 ---
 
@@ -77,15 +98,17 @@ iterations and let each settle for a day or two. Over-submitting means no versio
 accumulates enough episodes to reflect its true strength.
 
 **Financial risk:** none. Prizes are determined once, at final evaluation after the
-deadline. The only cost of over-submitting is rating noise.
+Final Submission Deadline. The only cost of over-submitting is rating noise.
 
 ---
 
 ## 5. Final Evaluation
 
-1. At the deadline, further submissions are locked.
-2. Episodes continue running for **approximately two weeks** to reduce rating
-   uncertainty, especially for newer agents.
+1. At the **Final Submission Deadline (September 30, 2026, §1)**, further submissions
+   are locked.
+2. Episodes continue running from **October 1 through approximately October 15, 2026**
+   (or until leaderboard convergence) to reduce rating uncertainty, especially for newer
+   agents.
 3. A final **Bradley-Terry tournament** over those episodes produces the final
    leaderboard.
 

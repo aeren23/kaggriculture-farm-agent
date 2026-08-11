@@ -29,13 +29,15 @@
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
 | 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Done — confirmation review passed 2026-08-10, approved for merge** |
 | 4 | Portfolio layer (Layer A) and v1 completion | **Done — merge review passed 2026-08-11, approved for merge** |
-| 5 | First live submission + hardware canary | **AUTHORIZED — begins on Phase 4's merge** |
+| 5 | First live submission + hardware canary | **In progress — CLI/auth/bundle/canary done and locally validated 2026-08-11; `kaggle competitions submit` not yet run, by design (see Phase 5's Handoff section)** |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 4 complete and approved for merge (2026-08-11). Phase 5 (first
-live submission + hardware canary) is authorized to begin.**
+**Current phase: Phase 5 (first live submission + hardware canary), in progress.**
+CLI auth, competition membership, the bundle, and the canary instrumentation are done
+and locally validated (2026-08-11); the actual `kaggle competitions submit` call is the
+one remaining step, deliberately left to the developer — see Phase 5's Handoff section.
 
 Phase 4 shipped `agent/portfolio.py`, wired `main.py` to the real Layer A → Layer B
 pipeline, landed Phase 3.5's deferred assignment-order fix on its own re-measurement, and
@@ -1383,7 +1385,9 @@ the egg line; neither is a reason to delay. **Submit.**
 number.
 
 **This phase is not optional and not deferrable.** The competition clock is running
-(deadline **September 23, 2026**) and **no submission has been made**. Submit as soon as
+(**Final Submission Deadline September 30, 2026** — `docs/spec.md` §1; corrected
+2026-08-11 from an earlier September 23 figure, which is the competition's separate
+Entry Deadline, already satisfied) and **no submission has been made**. Submit as soon as
 Phase 4's gate passes, before further polish, for two time-sensitive reasons:
 
 1. **Rating reliability improves with episode count over real time.** Every submission
@@ -1395,9 +1399,17 @@ Phase 4's gate passes, before further polish, for two time-sensitive reasons:
    never been measured (§6.1). Building Phase 6 against a guess is avoidable.
 
 **Submitting carries no financial risk.** Prizes are decided once, at final evaluation
-after the deadline (`docs/spec.md` §5). The only cost of an early or imperfect submission
-is normal daily-budget usage (5/day, latest 2 active) and some rating noise. There is no
-reason to trade ladder time for polish.
+after the Final Submission Deadline (`docs/spec.md` §5). The only cost of an early or
+imperfect submission is normal daily-budget usage (5/day, latest 2 active) and some
+rating noise. There is no reason to trade ladder time for polish.
+
+> **This is a factual date correction only — it does not change Phase 5's urgency or any
+> submission-cadence recommendation.** Both reasons above hold regardless of which exact
+> date governs: rating reliability still rewards submitting sooner, and the canary still
+> gates Phase 6 either way. The corrected deadline gives roughly one extra week of
+> margin versus what was previously assumed; whether that changes downstream planning
+> (e.g. how much runway Phase 6 has) is flagged where relevant below rather than acted on
+> here.
 
 ### Scope
 
@@ -1426,6 +1438,100 @@ reason to trade ladder time for polish.
 - Confirm the **Validation Episode** (agent vs. a copy of itself) passes; a failure marks
   the submission `Error` and the agent logs are downloadable for debugging.
 
+### 2026-08-11 session — everything up through the actual `submit` call, by design
+
+Per explicit developer instruction, this session did **not** run
+`kaggle competitions submit`. Everything else in Scope above is done and locally
+validated. **285 tests pass** (was 274, +11 for `tests/test_canary.py`), and
+behaviour-neutrality holds: seeds 1–5 vs `starter` finish at exactly the pre-canary
+totals with the instrumentation wired in.
+
+**Kaggle CLI / auth / membership — done, with one real bug found and fixed.**
+`kaggle` was already a pinned dev dependency (`pyproject.toml`) and credential files
+already existed at `~/.kaggle/` from an earlier session, but
+`kaggle competitions list -s "kaggriculture"` failed with a `UnicodeEncodeError` deep in
+the HTTP client. Root cause: `~/.kaggle/access_token` was UTF-16-encoded with a BOM —
+almost certainly written by a PowerShell `Out-File`/`Set-Content` call without an
+explicit `-Encoding utf8` (a documented Windows gotcha), which is a file-corruption bug,
+not a missing credential. Decoded the token, confirmed it was the expected plain-ASCII
+`KGAT_...` string, and rewrote the file as clean ASCII with no BOM. Auth then succeeded
+immediately. `kaggle competitions list --group entered` shows `userHasEntered: True` —
+the competition was already joined in an earlier session, so no manual browser step was
+needed here.
+
+**Bundle — built, and validated three independent ways, not just built.**
+`tar -czf submission.tar.gz main.py agent/` produces a **41.3 KiB** archive (99.96 MiB of
+headroom). (1) **Reproducibility**: built twice from a clean `agent/__pycache__`, file
+listings and extracted content byte-identical both times. (2) **Fresh-extraction
+self-containment**: extracted to a temp directory, then `env.run()` invoked from a
+**neutral CWD** (neither the project root nor the extraction directory) using an
+*absolute path* to the extracted `main.py` — chosen deliberately because CWD alone
+(Python's own `''` sys.path entry) is enough to make `agent` importable and would have
+made the test vacuous; confirmed `import agent` genuinely fails first from that neutral
+CWD, then confirmed both `env.run([<absolute path>, "random"])` and
+`env.run([<absolute path>, "starter"])` succeed, both `DONE`, `starter` reproducing
+**exactly** the $47,123 seed-1 figure the project-directory run produces. (3) **Full
+health checklist** re-run against those same bundle-driven episodes: `silent_no_ops` 0,
+`plants_lost_unwatered` 0, `animals_lost_unfed` 0, `shed_discard_events` 0, worst single
+turn 103.2 ms / 8.2 ms (well under the 1,000 ms `actTimeout`), single-episode smoke check
+above the $25,000 gate. This is the strongest local evidence available that Kaggle's
+`/kaggle_simulations/agent/` unpacking will work the same way.
+
+**Canary instrumentation — implemented in `main.py`, cost measured, and confirmed
+bounded before being trusted.** Both the engine-import probe (item 4) and the timing
+probe (item 3) live in a clearly delimited, removable block, per the scope note that this
+instrumentation gets stripped once the derate is measured (Phase 7). Design decisions
+worth recording:
+- The engine import (`from kaggle_environments.envs.kaggriculture.kaggriculture import
+  interpreter`) is *attempted* at module-load time but *reported* lazily, on `agent()`'s
+  first call — printing at bare import time risks landing before Kaggle's per-turn
+  stdout/stderr capture starts, since `kaggle_environments`' own `Agent.act()` (traced in
+  `.venv/Lib/site-packages/kaggle_environments/agent.py`) only redirects stdout/stderr
+  *around the call to the agent function itself*, not around module import.
+- **A real local-testing gotcha found and worked around, not just noted:** `env.run(...,
+  debug=True)` takes a code path (`Agent.act`'s `if self.debug:` branch) that does *not*
+  redirect stdout/stderr into `env.logs` at all — prints go straight to the console, and
+  every `env.logs[turn][player]["stderr"]` reads as an empty string regardless of what
+  the agent printed. `debug=False` is the branch that actually populates `env.logs`,
+  which is what `kaggle competitions logs` downloads. Confirmed by running the same
+  episode both ways: 0 canary lines captured via `env.logs` under `debug=True`, 35 lines
+  captured under `debug=False`. Worth remembering for any future local log-inspection
+  work — the flag most people reach for to see prints live is the one that silently
+  disables the capture path being inspected.
+- The timing probe reuses **our own private state as a stand-in for the opponent's**,
+  since the opponent's shed/seeds/inventories are never visible to us, live or locally
+  (only their public tiles/money are). Stated plainly as an approximation in the code, not
+  a silent simplification: `interpreter()` cost scales with unit/shed content, which this
+  preserves the order of magnitude of.
+- **Probe cost measured before the call count was chosen, not after.** A standalone
+  benchmark against a real mid/late-game mirror-self-play episode (fuller board than
+  `starter` produces) found: at 10 `interpreter()` calls/probe, worst observed total cost
+  across 6 sampled turns was **~22 ms**; at 20 calls, one noisy outlier hit **~108 ms**.
+  Shipped with **10 calls**, 4 sampled turns (steps 100/300/500/700 of ~719), giving a
+  wide margin under the 1,000 ms `actTimeout` even under a pessimistic derate, confirmed
+  again once wired into the real `agent()` path on a full mirror episode (worst combined
+  copy+interpreter cost there: **14.9 ms**). `deepcopy` cost and `interpreter()` cost are
+  timed **separately** (not combined into one number) so each can be compared against
+  `agent-design.md` §2.3's two separate dev-machine baselines (0.129 ms/step
+  interpreter-only, 0.39 ms deepcopy of both full farms) independently once real numbers
+  come back.
+- `tests/test_canary.py` (11 tests) covers: the local import baseline, the
+  log-once guard, a well-formed `CANARY_TIMING` line, the probe's cost staying under a
+  300 ms bound, that the probe **never mutates the live observation it's given** (a
+  direct property test, not inferred from reading the code), that an `interpreter()`
+  failure inside the probe is caught rather than propagated, and that canary code cannot
+  change what `agent()` returns even if every canary function is made to raise.
+
+**One finding flagged during this phase, resolved the same day.** The live Kaggle API
+had reported the competition deadline as `2026-09-30` against `docs/spec.md`'s
+then-stated `2026-09-23`, and this section originally left it uncorrected — a CLI column
+name alone wasn't enough certainty to overwrite a load-bearing project fact. The
+developer then confirmed against the official competition rules page: both dates are
+real and distinct. September 23 is the **Entry Deadline** (rule acceptance, already
+satisfied) and Team Merger Deadline; September 30 is the separate **Final Submission
+Deadline** that actually governs code submission. `docs/spec.md` §1 now carries the full
+timeline. See `docs/project_log.md` for the correction record.
+
 ### Non-scope
 
 - No planner work — Phase 6 does not begin until the canary result is in hand.
@@ -1436,19 +1542,71 @@ reason to trade ladder time for polish.
 
 ### Done means
 
-- [ ] Kaggle CLI installed, authenticated, and competition rules accepted (verified via
-      `kaggle competitions list --group entered`).
-- [ ] `submission.tar.gz` builds reproducibly and is under 100 MiB.
-- [ ] Submission accepted and the Validation Episode **passes** (status is not `Error`).
-- [ ] Agent logs downloaded via `kaggle competitions logs`, and the **measured Kaggle
-      hardware derate factor** is recorded in `agent-design.md` §6.1, replacing the
-      assumed 8x.
-- [ ] Recomputed rollout budget written into `agent-design.md` §2.3 — day-rollouts per
-      turn at the *measured* speed, not the assumed one.
-- [ ] `kaggle_environments` import behaviour inside the sandbox is confirmed one way or
-      the other, and the vendor-or-import decision for Phase 6 is recorded.
+- [x] Kaggle CLI installed, authenticated, and competition rules accepted (verified via
+      `kaggle competitions list --group entered`). Auth was blocked by a corrupted
+      credential file (UTF-16/BOM), fixed this session; membership was already in place.
+- [x] `submission.tar.gz` builds reproducibly and is under 100 MiB — 41.3 KiB, verified
+      reproducible (two builds, byte-identical contents) and validated by fresh
+      extraction + `env.run()` from a neutral working directory (see session notes
+      above).
+- [ ] **Submission accepted and the Validation Episode passes.** Blocked on the
+      developer running the one command in the Handoff section below — cannot be done
+      from this session per explicit instruction not to submit.
+- [ ] **Agent logs downloaded, measured derate recorded in `agent-design.md` §6.1.**
+      Blocked on the same submission; an episode has to actually run on Kaggle hardware
+      first. The canary that will produce this number is implemented, tested, and its
+      own cost is confirmed bounded (see session notes) — everything up to the
+      measurement itself is ready.
+- [ ] **Recomputed rollout budget in `agent-design.md` §2.3.** Depends on the derate
+      number above.
+- [ ] **`kaggle_environments` sandbox-import behaviour confirmed.** The canary's
+      `CANARY_ENGINE_IMPORT=OK`/`FAILED` line is implemented and reports correctly
+      locally (`OK`, both opponents, both times run) — but per this item's own premise,
+      the sandbox result is only knowable from an actual submission. Local success says
+      nothing about the sandbox; that is the entire reason this check exists.
 - [ ] At least a handful of real episodes played; results and rating noted in
-      `docs/state.md`.
+      `docs/state.md`. Depends on the submission.
+
+### Handoff — the one command this session did not run
+
+Everything above the submission itself is done and locally validated. What's left:
+
+1. **Submit:**
+   ```
+   kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1 heuristic + canary"
+   ```
+   Run from the repository root, where `submission.tar.gz` already sits built and
+   validated (rebuild first with `tar -czf submission.tar.gz main.py agent/` if any file
+   under `agent/` or `main.py` changes before you submit — the committed one reflects the
+   tree as of this session's last commit).
+2. **Check acceptance and the Validation Episode:**
+   ```
+   kaggle competitions submissions kaggriculture
+   ```
+   Confirm status is not `Error`. A validation failure downloads its own logs the same
+   way as below.
+3. **Once at least one episode has run, pull the agent log for player 0:**
+   ```
+   kaggle competitions logs <EPISODE_ID> 0
+   ```
+   Grep for `CANARY_` — three line shapes to look for:
+   - `CANARY_ENGINE_IMPORT=OK` (or `FAILED: <error>`) — answers whether Phase 6 needs to
+     vendor the engine file, per this phase's scope item 4.
+   - `CANARY_TIMING step=... copy_ms_per_call=... interp_ms_per_call=...` — four of
+     these per episode (steps ~100/300/500/700). Divide each by the dev-machine
+     baselines in `agent-design.md` §2.3 (0.39 ms deepcopy, 0.129 ms interpreter-only)
+     to get the real derate factor for each component.
+   - `CANARY_WALLCLOCK step=... p50_ms=... p95_ms=... max_ms=...` — one per in-game day;
+     the last one printed is the closest to a full-episode summary.
+4. **Record the results:** the measured derate in `agent-design.md` §6.1 (replacing the
+   assumed 8x), the recomputed rollout budget in §2.3, the vendor-or-import decision for
+   Phase 6, and episode/rating results in `docs/state.md`. None of this can be done until
+   step 3 has real numbers in hand.
+5. ~~Separately, worth a two-second check before it matters: the live Kaggle API reports
+   the competition deadline as 2026-09-30...~~ **Resolved same day.** Confirmed against
+   the official rules page: September 23 is the Entry Deadline (already satisfied),
+   September 30 is the separate Final Submission Deadline that governs code submission.
+   `docs/spec.md` §1 now carries the full timeline; nothing further owed here.
 
 ### Resolves
 
@@ -1460,6 +1618,19 @@ reason to trade ladder time for polish.
 The measured derate number, and whether it changes Phase 6's scope. If the real factor is
 20x rather than 8x, the rollout budget drops from ~41 day-rollouts per turn to ~16 and the
 candidate set must shrink — better to know before writing the planner than after.
+
+> **Flagged, not acted on: the corrected Final Submission Deadline (September 30, 2026)
+> gives roughly one extra calendar week of margin versus the September 23 figure this
+> project planned against until 2026-08-11.** That week doesn't change Phase 5's urgency
+> (submit v1 as soon as the gate passes, regardless of exactly how much runway remains —
+> the rating-reliability argument only strengthens with more time, it doesn't weaken)
+> and it doesn't change Phase 6's scope. What it *could* affect, left for whoever
+> authorizes Phase 6 to judge with real information in hand rather than decided
+> speculatively here: how much schedule pressure Phase 6 is actually under, and whether
+> there is now comfortable room for a v2 submission to settle for a few days before the
+> deadline rather than landing right against it. Not adjusted here per instruction —
+> noted so it isn't silently absorbed into planning as if the deadline had always been
+> September 30.
 
 ---
 

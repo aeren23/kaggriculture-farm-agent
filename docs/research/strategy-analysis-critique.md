@@ -184,8 +184,10 @@ an ordering-sensitive component. This is the same class of problem that made Lux
 2's RL entries expensive — and the one entry that placed well there (FLG, 4th) needed
 imitation learning, architecture search, transfer learning, and dedicated performance
 engineering stacked together. That is not a ~7-week project (today is 2026-08-06; the
-deadline is 2026-09-23), and it is not a project worth starting when a cheaper method is
-available.
+code-submission deadline is 2026-09-23 [**corrected 2026-08-11**: the actual Final
+Submission Deadline is 2026-09-30 — `docs/spec.md` §1 — a week later than assumed here,
+which does not change the conclusion]), and it is not a project worth starting when a
+cheaper method is available.
 
 ### 3.3 The sparring-partner proposal: sound reasoning, wrong bottleneck
 
