@@ -28,16 +28,26 @@
 | 2 | Core state and defensive action layer | **Done — merge-gate review passed** |
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
 | 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Done — confirmation review passed 2026-08-10, approved for merge** |
-| 4 | Portfolio layer (Layer A) and v1 completion | **Implemented 2026-08-11 on `phase-4-portfolio-layer` — awaiting review, not merged** |
-| 5 | First live submission + hardware canary | **Unblocked once Phase 4 merges** |
+| 4 | Portfolio layer (Layer A) and v1 completion | **Done — merge review passed 2026-08-11, approved for merge** |
+| 5 | First live submission + hardware canary | **AUTHORIZED — begins on Phase 4's merge** |
 | 6 | Planning/search layer (Layer C, v2) | Not started |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 3 complete and approved for merge (2026-08-09), after three review
-passes. Phase 4 (Portfolio layer, Layer A) is authorized to begin.**
+**Current phase: Phase 4 complete and approved for merge (2026-08-11). Phase 5 (first
+live submission + hardware canary) is authorized to begin.**
 
-Phase 3 shipped `agent/routing.py`, G1–G7 in `agent/actions.py`, and
+Phase 4 shipped `agent/portfolio.py`, wired `main.py` to the real Layer A → Layer B
+pipeline, landed Phase 3.5's deferred assignment-order fix on its own re-measurement, and
+closed N3. **262 tests pass.** The merge review re-derived every load-bearing claim from
+its own runs rather than from the implementation report: the $25,000 gate, the assignment
+-order figures, the timing, the bundle, purity and the health metrics all reproduce
+exactly. Three recorded *diagnoses* did not survive tracing and are corrected in the
+review section below (R1 animal losses, R2 §1.8's "inert" finding, R3 §1.9's volume
+figures); none changes a shipping decision. Full detail: "Review outcome (2026-08-11)".
+
+**Superseded, kept for context — Phase 3's closeout.** Phase 3 shipped
+`agent/routing.py`, G1–G7 in `agent/actions.py`, and
 `tests/test_routing.py` on branch `phase-3-routing-execution`. Two review rounds found
 three blockers (B1 a feed-buffer value rejected on untested evidence, B2 §2.2's missing
 `DELIVER` tier, B3 a bootstrap deadlock B2 exposed); all are fixed and re-verified.
@@ -47,9 +57,22 @@ money **$15,082 → $20,086**, worst per-turn p95 **0.84 ms** against a 1,000 ms
 **245 tests pass.** Phase 4 inherits one explicit, documented item: the herd settles at
 3–8 against §1.6's ~20, which is portfolio pacing and stated in Phase 4's own Scope.
 
-Update this table *and* the phase checkboxes below as work completes. Also update
-`docs/state.md` and append to `docs/project_log.md` at each phase boundary, per
-`docs/rules/logging-standards.md`.
+**Closing a phase is a five-item checklist, not one instruction — see `CLAUDE.md` rule 8.**
+Each is a separate edit in a separate place, and a review that does four of them has not
+finished the phase:
+
+1. The phase's own **header checkbox** below: `## - [ ] Phase N` → `## - [x] Phase N`.
+2. That phase's **row in this table** (and the next phase's row, if the merge authorizes it).
+3. That phase's **"Done means" items**, each marked against measured evidence — `[~]` with
+   the number beats `[x]` on a hopeful reading.
+4. **`docs/state.md`**, overwritten to the post-merge status.
+5. **`docs/project_log.md`**, appended per `docs/rules/logging-standards.md`.
+
+Item 1 is called out first because it is the one that gets skipped: Phases 3 and 4 were
+both merged with their header checkboxes still reading `[ ]`, since "update the plan" was
+read as the prose edits (2 and 3) and the one-character change at the top of the section
+went with neither. Cross-check with
+`grep -n "^## - \[" docs/project_plan.md` against `git log master`.
 
 ---
 
@@ -519,7 +542,7 @@ begin, carrying G1–G7 and the two informational gaps (F3, F5) forward.
 
 ---
 
-## - [ ] Phase 3 — Routing and Execution (Layer B)
+## - [x] Phase 3 — Routing and Execution (Layer B)
 
 **Goal:** a farm that stays alive and productive. Not yet a farm that chooses well.
 
@@ -969,7 +992,7 @@ is held for Phase 4 and its regression test is skipped with that reason recorded
   fewer hands for that whole day with no retry later in the day. Unlike land this
   self-corrects daily, so it is flagged, not fixed.
 
-## - [ ] Phase 4 — Portfolio Layer (Layer A) and v1 Completion
+## - [x] Phase 4 — Portfolio Layer (Layer A) and v1 Completion
 
 **Goal:** v1 is feature-complete per `agent-design.md` §3.1 and clears the absolute
 economic gate.
@@ -1098,9 +1121,15 @@ in Phase 4, driving `agent/routing.py`; seeds 1-20. Harness:
       40 episodes — Phase 3's plant residual is gone, because the assignment-order fix
       takes plants watered by their own planter from 46.9% to 100%. **Animal losses are
       57 across 20 episodes (2.85/episode), up from Phase 3's 1.47.** The farm now runs a
-      larger, faster-turning operation for roughly double the money; end-of-season
-      starvation after wheat's day-26 cutoff still accounts for the bulk of it (§2.4a).
-      Money is the scoring function and this is a knowing trade, but it is a trade.
+      larger, faster-turning operation for roughly double the money. Money is the scoring
+      function and this is a knowing trade, but it is a trade.
+
+      > **Cause corrected 2026-08-11 by the merge review (finding R1).** This item
+      > originally attributed the bulk to "end-of-season starvation after wheat's day-26
+      > cutoff". The *timing* holds — 100% of the 57 deaths fall on day ≥ 23 and 84% on
+      > day ≥ 25 — and so does the important safety check: **not one death involved
+      > stranded or undelivered wheat**, so this is not a recurrence of Phase 3's B2. But
+      > the day-26 planting cutoff is not the mechanism. See R1 below.
 - [x] Fertilizer collected on essentially every animal-visit turn — **88% of all units the
       herd made available** (87 of ~98 per episode) were banked. An earlier version of this
       metric reported 7.3% and was wrong: it asked "did the unit collect on this visit?",
@@ -1129,12 +1158,25 @@ in Phase 4, driving `agent/routing.py`; seeds 1-20. Harness:
 
 ### Known gaps recorded, not silently carried
 
-- **§1.8's melon posture is implemented but currently inert.** It varies the melon sell
-  floor by opponent commitment (measured firing: 14 days at floor 120, 16 at 80 in a
-  mirror episode), but the floor binds on *shed holdings* and melon is harvested and sold
-  incrementally, so the farm never holds enough at once for even the tightest floor to
-  bite. It costs nothing and will matter if holdings ever grow; flagged so it is not
-  mistaken for a validated lever.
+- **§1.8's melon posture — corrected 2026-08-11 by the merge review (finding R2). The
+  *floor* is live and load-bearing; only the opponent-driven *variation* of it is
+  inert.** The original note said the floor "never bites because the farm never holds
+  enough at once". That inverts the mechanism and is wrong: binding is
+  `market.max_units_above_price(inventory, floor) < held`, and the cap collapses as the
+  **shared market** fills, not as our holdings grow. Measured over 4 mirror self-play
+  seasons, the melon floor **capped the sell below holdings on 201 turns**, at its
+  tightest 14 units below what the shed held. (Re-derivation: cap at floor 120 is 115
+  units when melon inventory sits at `I0`, but only **15** once 100 units have gone into
+  the market — which is exactly the contested case.) It reads inert against
+  `starter`/`random` only because those opponents sell no melon.
+  **Do not delete this floor as dead code** — against a real melon competitor it is what
+  stops the agent dumping into a crash, which is §2.5's whole point.
+  What genuinely *is* inert: the posture **variation**. Across those same seasons the
+  posture floor never produced a different sell quantity than a fixed 120 would have
+  (0 turns), and **row 3 (16+ opponent tiles) never fires at all** — peak observed
+  opponent melon commitment is 12 tiles, because both agents target 15 and sustain ~12.
+  So the melon *tile target* never drops to 8 either. §6.3's "melon-race dynamics
+  unvalidated" therefore remains open, and rows 2–3 of §1.8 are still unexercised.
 - **§1.6's "1-2 sheep" is unrealised** — 2 sheep are bought but only ~2 wool units sell
   per episode, because the season ends before wool accumulates. Worth revisiting on its
   own evidence rather than assumed.
@@ -1155,12 +1197,183 @@ Both were resolved by the same 256-episode factorial — they interact, and reso
 sequentially would have picked the wrong pacing policy (the ranking flips depending on
 melon posture). Evidence: `docs/research/simulation-results-phase4.md`.
 
-### Review before authorizing Phase 5
+### Review outcome (2026-08-11) — **APPROVED FOR MERGE. Phase 5 authorized.**
 
-The $25,000 gate, and the gap between measured and estimated season economics. If actual
-finishes land far below §1.9's model, find out which line is wrong *before* submitting —
-but do not let that investigation delay Phase 5 by more than a day (see Phase 5's
-rationale).
+Fresh-context merge review. Every load-bearing claim was re-derived from this review's
+own runs rather than taken from the implementation report, per the standing practice that
+produced F1, B1/B2 and §2.4b.
+
+**Re-derived and confirmed — recorded so they are not re-litigated:**
+
+| Claim | Re-derivation | Result |
+|---|---|---|
+| $25,000 gate, 20 eps vs `starter` | fresh `env.run(["main.py","starter"])`, seeds 1-20 | **mean $40,065, min $35,975, max $48,828, 20/20 above gate** — exact match, and matches all 40 raw `run_log.jsonl` rows |
+| vs `random` | same | mean $40,168 this run vs $40,261 reported (`random` is not seed-stable); 20/20, 20W |
+| Health gate | telemetry over the same 40 episodes | `silent_no_ops` **0**, `shed_discard_events` **0**, `plants_lost_unwatered` **0** |
+| Assignment-order fix | **master's single-pass loop restored** as the baseline, under `portfolio.decide`, 8 seeds, both opponents | **+$4,912 vs `pass`, +$4,431 vs mirror, 7/8 seeds each, self-watered 46.9% → 100.0%**, postcondition failures and discards 0 — reproduces to the dollar |
+| `_LAND_TARGET_QUADRANTS = 2` | final `unlocked_quadrants` in all 20 episodes | **2 in 20/20**. Not silently raised |
+| `_hire_orders` | diff + Known Risks | untouched by this phase (`hire_hands` is still a flat 10), still tracked as unmeasured. Correctly **not** claimed as incidentally fixed |
+| N3 | source | `_LIQUIDATION_DAY` is gone from `routing._sell_orders`; the schedule lives in `portfolio._sell_floor`; nothing else in `routing.py` overrides `intent.sell_floor` |
+| Layer A purity | four direct probes, not the test's word | mutating a returned intent does not leak into module state; identical results across 19 real mid-episode states in shuffled order; `decide` mutates nothing it is handed |
+| Endgame liquidation | final shed + unit inventories, 8 seeds | **zero** egg / melon / wool / fertilizer left unsold. §2.5 rule 2 is working |
+| Dependency direction | imports | `portfolio → {constants, routing, state}`; `routing` does not import `portfolio`; no cycles; `planner.py` still a docstring-only stub |
+| Non-scope | diff | no `planner.py`, no rollouts, no Kaggle CLI, `pyproject.toml`/`uv.lock` untouched |
+| Bundle | `ls` + real `tar -czf` | `main.py` + `agent/*.py` = **120.1 KiB**; the actual Phase 5 tarball is **91.8 KiB**. Both far under 100 MiB |
+| Timing | `env.logs` durations, all 40 episodes | worst single turn **111.8 ms** is a genuine max, not an average; an independent 20-episode re-run peaked at 89.0 ms. p95 is ~1 ms, so these are OS-scheduling outliers, not systematic cost |
+| Full suite | `uv run pytest` | **262 passed** |
+| Phase 5 validation shape | `env.run(["main.py","main.py"])` | both agents `DONE`, no stderr, $35,234 / $37,413 — de-risks the Validation Episode ahead of submission |
+
+**Three recorded diagnoses did not survive tracing. None changes a shipping decision;
+all three are corrected in place, because a wrong claim in a design doc that later code
+faithfully implements is this project's most expensive failure mode.**
+
+- **R1 — the animal-loss regression is real and late-season, but the stated cause is
+  wrong.** Confirmed first: all 57 deaths fall on day ≥ 23 (84% on day ≥ 25) and **not
+  one** of them has stranded or undelivered wheat anywhere in the two days before it, so
+  this is *not* a recurrence of Phase 3's B2 and not a dispatch failure. But
+  "end-of-season starvation after wheat's day-26 planting cutoff" is not the mechanism.
+  Day-by-day tracing of an affected seed shows the shed hits zero wheat on **day 24**,
+  two days before the cutoff can bite, with wheat still being planted on days 24-27. What
+  actually happens: the herd reaches 6-7 while sustained wheat throughput is ~4 units/day
+  from the 4-6 wheat tiles the crew keeps standing against a 16-tile target, so the farm
+  runs a permanent feed deficit for the last week. **`feedable_herd_growth` tests a shed
+  *stock* (`_FEED_DAYS_BUFFER × (herd + 1)`), never a *flow*.** Phase 4's assignment-order
+  fix raised throughput enough to bank a 16-unit stock across days 17-21, and the gate
+  converts that stock into animals whose ongoing demand production cannot cover.
+  Two corollaries: a goose bought after ~day 25 cannot produce at all (`first_yield_day`
+  4), and animals occasionally end the episode unplaced in the shed (one seed finished
+  holding 2 GOOSE + 2 SHEEP = $1,600 of capital scoring zero). A same-shape corrective was
+  measured — stop buying animals from day 22 — and is worth **+$364 vs `pass` / +$454 vs
+  mirror with animal losses unchanged at 2.38/episode**, which confirms the losses are a
+  *flow* problem, not a purchase-*timing* one. Recorded under Known Risks; not fixed here.
+- **R2 — §1.8's "inert" finding is right about the posture variation and wrong about the
+  floor.** Full correction in "Known gaps recorded" above. Short version: the floor binds
+  on 201 turns of mirror self-play; the posture's *variation* of it never changes a sell,
+  and row 3 never fires.
+- **R3 — §1.9's rewritten "measured" column was produced by an undercounting metric.**
+  `sim_phase4_acceptance._sold_units` reads the shed delta on turns carrying a `SELL`, but
+  §2.2's design is same-turn `HARVEST → PLACE → SELL`, so same-turn deliveries cancel part
+  of the delta. True per-episode volumes over 8 seeds, with zero of any of these left
+  unsold at episode end: **eggs ~144 (reported 110), melon ~115 (86), fertilizer ~89 (64),
+  wool ~3.9 (2)** — every line understated by roughly a quarter. §1.9 is corrected. The
+  conclusion it drives is unchanged (the model's ~900-egg line was never reachable, now
+  ~6x rather than ~8x), and the **net money** row was never affected because it comes from
+  `run_log.jsonl`. Note the corrected figures also reverse one sub-claim: the model did not
+  "get melon right", it *undershot* melon (~90 modelled vs ~115 delivered).
+
+**Two reproducibility defects in the research tooling (non-blocking, worth fixing before
+they mislead someone):**
+
+- **R4 — `docs/research/sim_phase4_assignment_order.py` no longer reproduces the result it
+  is cited for.** Its baseline arm binds to `routing.refresh_assignments`, which *is* the
+  two-pass fix now that Phase 4 landed it, so both arms are identical: running it today
+  prints `shipped (index order) … self-watered 100.0%` with a 0/8 delta. The reported
+  figures are genuine — this review reproduced them exactly by restoring master's
+  single-pass loop — but CLAUDE.md rule 7 asks that the script be re-runnable, and it is
+  not. Fix: give the harness its own copy of the pre-fix loop as the baseline arm.
+- **R5 — the p95 double-multiplication fix is only half applied.** `summarise()` is
+  correct, but `run_batch()`'s per-episode progress line still multiplies an
+  already-in-ms value by 1,000. On the same episode where the summary correctly reports
+  `worst p95 0.55 ms`, the progress line prints **`p95=548.00ms`** against a 1,000 ms
+  `actTimeout` — the exact false-alarm shape rule 6 exists to stop.
+
+**Housekeeping noted, not blocking — all of the actionable items below were closed by the
+2026-08-11 housekeeping pass; see its section after this one.**
+
+- ~~The working tree is **not clean**: `docs/CLAUDE.md` deleted, untracked root
+  `CLAUDE.md` in its place.~~ **Closed.** The root location is correct and is now the
+  documented one; stale pointers updated.
+- ~~`agent/portfolio.py` imports `constants` and never uses it.~~ **No longer true** after
+  the dedup below — the import is used in four places and stays. (Re-checked rather than
+  acted on: the review note had gone stale under its own remedy.)
+- ~~Three values are duplicated between `portfolio.py` and `routing.py` with no single
+  source: `_LIQUIDATION_DAY = 25`, `_LAND_TARGET_QUADRANTS = 2`, and the sell-floor dict
+  `{MELON: 120, WOOL: 100, FERTILIZER: 40, MILK: 80}`.~~ **Closed** — consolidated into
+  `agent/constants.py` with an AST test that fails if a literal copy returns. Note
+  `routing.default_intent` is used only by three tests, which is exactly why its copy
+  could have drifted from the shipping one unnoticed.
+- `docs/project_plan.md` cites "worst p95 0.97 ms"; that is the `starter` arm. The
+  `random` arm's worst p95 in the same `run_log.jsonl` is 1.018 ms. Both are ~0.1% of
+  budget.
+- §1.9's fertilizer cell reads "89 units (88% of what the herd made available)". Those are
+  two different quantities — 88% is *collected ÷ available* (87 of 98). Kept because both
+  are informative, flagged so they are not read as one number.
+- §2.1 says Layer A adjusts targets "for current money and unlocked tiles".
+  `portfolio.decide` is invariant to both (verified directly) — it is a pure function of
+  `day` and the opponent's melon tiles, and Layer B does the affordability work. That is
+  the *right* design given Phase 3.5's standing-quantity lesson, but §2.1's text no longer
+  describes the implementation.
+- ~~`main.py` has no exception guard around `route_turn`. One unhandled exception on the
+  live ladder forfeits the whole episode.~~ **Closed** — `agent()` now degrades to a legal
+  `PASS` and logs the traceback to stderr; `tests/test_main.py` injects faults at every
+  stage of the decision path.
+
+### Housekeeping pass (2026-08-11) — all six follow-ups closed, merged with Phase 4
+
+Committed directly on the Phase 4 branch rather than as a new reviewed phase, since none
+of it changes agent behaviour. **274 tests pass** (was 262), and the constants refactor is
+verified behaviour-neutral: seeds 1-5 vs `starter` through `env.run(["main.py","starter"])`
+finish at exactly their pre-refactor totals ($47,123 / $37,484 / $45,798 / $37,324 /
+$42,495).
+
+1. **`CLAUDE.md` moved to the repository root** and its stale `docs/CLAUDE.md` pointers
+   updated — including its own structure diagram, which was the last thing still asserting
+   the old location, and its "only the `docs/` tree exists today" status note.
+   `docs/project_log.md`'s historical references are deliberately untouched: the log is
+   append-only and those entries correctly record where the file was at the time.
+2. **`main.py` exception safety** — see the closed item above. Catches `Exception`, not
+   `BaseException`, so `KeyboardInterrupt`/`SystemExit` still propagate; the fallback is
+   built fresh per call so a mutating caller cannot corrupt the next turn's; `_router_state`
+   is only rebound on a successful `route_turn`, so a failed turn cannot leave it
+   half-updated. All four properties are asserted, not assumed.
+3. **Rule 4 dedup** — `LIQUIDATION_DAY`, `LIQUIDATION_PRICE_FLOOR`, `STEADY_STATE_DAY`,
+   `SELL_PRICE_FLOORS`, `LAND_TARGET_QUADRANTS` moved into `agent/constants.py` under a
+   **"project policy thresholds — NOT engine mirrors"** heading. That heading is
+   load-bearing: everything above it is diffed against engine source, and these cannot be,
+   so they are verified instead by pinning each shipped value and by an AST test that
+   rejects a reintroduced literal copy in either module. The land-target constant's rule 7
+   measurement record moved *with* the value.
+4. **R4 closed** — the assignment-order harness carries its own copy of the pre-Phase-4
+   single-pass loop and refuses to run if both arms resolve to the same object. Re-run from
+   the committed script: **+$4,912 vs `pass`, +$4,431 vs mirror, 7/8 seeds each,
+   46.9% → 100.0%**. Rule 7's re-runnability standard is satisfied again.
+5. **R5 closed** — every use of `turn_ms_percentile`/`turn_ms_max` audited across the repo.
+   The only genuine double-multiply was the progress line; `test_routing.py:334`'s
+   `p95*1000` is correct because that value is a raw `perf_counter` delta in seconds. Keys
+   renamed `p95_ms`/`worst_ms`, since the confusion was only possible while `p95` did not
+   say what it was.
+6. **Process gap closed** — Phase 3 and Phase 4 header checkboxes marked after
+   cross-checking `git log master` and the log's merge-approval entries, and **`CLAUDE.md`
+   rule 8** now makes closing a phase five separately-listed edits with the header checkbox
+   first. Rule 8 states the diagnosis rather than just the remedy: every phase-review prompt
+   in this project already ended with "update `docs/project_plan.md`", so another such
+   instruction would not have helped — the gap was that "update the plan" reads as prose,
+   and the one-character edit belongs to no prose category while being the only one a
+   reader scanning `## - [ ] Phase N` headers actually sees. Not added to
+   `docs/rules/logging-standards.md`, which `CLAUDE.md` scopes as a global, cross-project
+   standard.
+
+### Review before authorizing Phase 5 — done; Phase 5 is authorized
+
+The $25,000 gate is met with a 60% margin and reproduces exactly. §1.9's gap to measured
+economics was investigated (R3) and is a metric error plus a genuine ~6x over-estimate of
+the egg line; neither is a reason to delay. **Submit.**
+
+**What Phase 5 should carry into the canary and the first ladder results:**
+
+1. **Watch animal losses, not plant losses, and read them through R1.** The ladder's
+   opponents are unknown; if a real opponent contests wheat or melon, the last-week feed
+   deficit R1 describes gets worse, not better. The number to watch in the agent log is
+   the herd's size in the final week against standing wheat tiles.
+2. **Do not remove the melon sell floor (R2).** It reads dead against `starter`/`random`
+   and is live against anything that grows melon — which the ladder will contain.
+3. **§1.8's rows 2 and 3 remain unvalidated** (row 3 has never fired). Ladder replays are
+   the first chance to see a genuinely committed melon opponent — §6.3's open question.
+4. **The worst-turn figure to compare the canary against is ~90-112 ms wall clock with a
+   ~1 ms p95**, i.e. the tail is scheduling noise rather than agent cost. If the canary's
+   *p95* moves materially, that is the real derate signal; a single slow turn is not.
+5. Phase 5's own instrumentation should reuse `EpisodeMetrics.turn_ms_percentile`
+   **without** re-multiplying by 1,000 (R5).
 
 ---
 
@@ -1397,6 +1610,39 @@ tractable where a learned policy is not.
 Distinct from the Backlog below: these are **defects or defect-shaped risks in code that
 already ships**, not ideas. None is currently authorized work, but none should be
 rediscovered from scratch either. Fix them when a phase is already touching that code.
+
+### The feed-security gate tests a stock, not a flow (found by the Phase 4 review, not fixed)
+
+`routing.feedable_herd_growth` approves a `BUY_ANIMAL` when the **shed holds**
+`_FEED_DAYS_BUFFER × (herd + 1)`. That is a stock test. It says nothing about whether
+wheat *production* can sustain the herd afterwards, and the two diverge exactly when
+throughput improves: Phase 4's assignment-order fix let the farm bank ~16 shed wheat
+across days 17-21, the gate spent that stock on animals, and the herd then ran a
+permanent deficit against ~4 units/day of actual wheat throughput from the 4-6 wheat
+tiles the crew keeps standing against a 16-tile target. **This is the real mechanism
+behind Phase 4's 1.47 → 2.85 animal-loss regression** (finding R1); the previously
+recorded cause, wheat's day-26 planting cutoff, is refuted — the shed reaches zero on
+day 24 with wheat still being planted through day 27.
+
+Two adjacent leaks of the same shape: a goose bought after ~day 25 cannot produce at all
+(`first_yield_day` 4) and is a straight $300 loss, and animals sometimes finish the
+episode unplaced in the shed (one seed ended holding 2 GOOSE + 2 SHEEP = $1,600 scoring
+zero). `_crop_targets` already applies a planting cutoff per §2.5; `geese_target` /
+`sheep_target` have no equivalent.
+
+**Measured, so it is a finding and not a hypothesis (CLAUDE.md rule 7 — configuration:
+`portfolio.decide` as shipped, 8 seeds, both opponents).** Adding an endgame animal-purchase
+cutoff at day 22 is worth **+$364 vs `pass` and +$454 vs mirror, with animal losses
+unchanged at 2.38/episode**. That is the point: capping *when* we buy recovers a little
+wasted capital but does **not** fix the losses, because the losses are a flow problem.
+A flow-aware gate (approve against sustained wheat throughput, not banked stock) is the
+actual fix and is not a one-line change.
+
+**Why not fixed here:** it costs ~$800/episode against a $40,065 mean and the phase is at
+its merge gate; the competition clock, not this, is the binding constraint (Phase 5's
+rationale). Natural owner: **Phase 6**, which is already re-deciding purchase timing
+through rollouts and can answer "how large a herd is sustainable" empirically rather than
+by another hand-tuned threshold.
 
 ### `_hire_orders` shares the land bug's shape (found during Phase 3.5, not fixed)
 

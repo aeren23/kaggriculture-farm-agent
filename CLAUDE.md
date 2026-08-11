@@ -23,6 +23,7 @@ so reducing variance beats chasing the leaderboard top.
 
 ```
 kaggriculture-farm-agent/
+├── CLAUDE.md                  # this file — read every session (lives at the ROOT)
 ├── main.py                    # single entry point submitted to Kaggle
 ├── agent/
 │   ├── __init__.py
@@ -35,7 +36,6 @@ kaggriculture-farm-agent/
 ├── replays/                    # generated HTML replays + JSON run logs (gitignored)
 ├── requirements.txt
 └── docs/
-    ├── CLAUDE.md               # this file — read every session (lives HERE, not root)
     ├── spec.md                 # ← SINGLE SOURCE OF TRUTH: goals, scoring, hardware
     ├── state.md                # current status — OVERWRITTEN each update
     ├── project_plan.md         # phased build sequence — UPDATED IN PLACE (check boxes)
@@ -56,11 +56,17 @@ kaggriculture-farm-agent/
         └── observability.md     # not yet written
 ```
 
-> **Status:** only the `docs/` tree exists today. `main.py`, `agent/`, `tests/`, and
-> `replays/` are the *target* layout, not current reality — see `docs/state.md`. The
-> `agent/` module list above is superseded by `docs/architecture/agent-design.md` §2.6,
-> which splits the decision logic into `portfolio.py` / `routing.py` / `actions.py` /
-> `planner.py` / `telemetry.py`.
+> **Status:** the `agent/` module list above is superseded by
+> `docs/architecture/agent-design.md` §2.6 — there is no `heuristic.py`; the decision
+> logic is split into `portfolio.py` (Layer A) / `routing.py` (Layer B) / `actions.py` /
+> `planner.py` (Layer C, still a stub) / `telemetry.py`. As of Phase 4 everything above
+> exists except `planner.py`'s body and `docs/architecture/observability.md`; see
+> `docs/state.md` for current status.
+>
+> **`CLAUDE.md` lives at the repository root**, which is where Claude Code reads it from
+> automatically. It was moved there from `docs/` during Phase 4 housekeeping; anything
+> still citing `docs/CLAUDE.md` is stale, except the append-only entries in
+> `docs/project_log.md`, which correctly record where the file was at the time.
 
 ---
 
@@ -410,7 +416,42 @@ exception rather than treating it as precedent.
 
    Corollary: **a single-configuration result may be recorded, but it may not be used to
    justify a merge, a phase gate, or a design-doc decision** until the second
-   configuration is measured. Cite the script and the seed set so it can be re-run.
+   configuration is measured. Cite the script and the seed set so it can be re-run, and
+   make sure the script still *does* what it claims — see rule 8's checklist item on
+   re-runnable evidence.
+
+8. **A phase is not closed until its checkboxes are checked. Marking them is a step of
+   the merge, not a follow-up to it.**
+
+   When a phase review returns "approved for merge", **all five** of the following are
+   required before the phase counts as closed. They are listed separately because they
+   are separate edits to separate places, and a review that does four of them has not
+   finished:
+
+   - [ ] **`docs/project_plan.md` — the phase's own header checkbox** `## - [ ] Phase N`
+         → `## - [x] Phase N`.
+   - [ ] **`docs/project_plan.md` — the Status Board row** for that phase, and the
+         next phase's row if the merge authorizes it.
+   - [ ] **`docs/project_plan.md` — the phase's "Done means" items**, each `[x]`, `[~]`
+         or `[ ]` against measured evidence. `[~]` with the number beats `[x]` on a
+         hopeful reading.
+   - [ ] **`docs/state.md`** overwritten to the post-merge status.
+   - [ ] **`docs/project_log.md`** appended per `docs/rules/logging-standards.md`.
+
+   **Why this is a rule and not an obvious step.** Phases 3 and 4 were both reviewed,
+   approved and merged with their header checkboxes still reading `[ ]`, and it went
+   unnoticed through several sessions. Every phase-review prompt in this project's
+   history already ended with "update `docs/project_plan.md`" — so the gap was never a
+   missing instruction. It was that "update the plan" reads as *prose*: the review
+   outcome, the corrected diagnoses, the Status Board. The one-character edit at the top
+   of the section is the easiest thing in the file to skip and the only one that a reader
+   scanning `## - [ ] Phase N` headers will actually see. Naming it as its own item is
+   what makes it checkable.
+
+   **Reviewer's cross-check, cheap and worth doing:** `grep -n "^## - \[" docs/project_plan.md`
+   and compare it against `git log master` and `docs/project_log.md`'s merge-approval
+   entries. Any phase whose work is on `master` and whose log entry says "approved for
+   merge" must read `[x]`.
 
 ---
 

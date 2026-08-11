@@ -7,10 +7,10 @@
 
 ## Current Phase
 
-### **Phase 4 implemented on `phase-4-portfolio-layer` — awaiting review, not merged. v1 is feature-complete and clears its gate.**
+### **Phase 4 reviewed and APPROVED FOR MERGE (2026-08-11). Phase 5 — first live submission + hardware canary — is authorized to begin. v1 is feature-complete and clears its gate.**
 
-`agent/portfolio.py` (Layer A) exists and `main.py` now runs the real
-Layer A → Layer B pipeline. **262 tests pass.**
+`agent/portfolio.py` (Layer A) exists and `main.py` runs the real Layer A → Layer B
+pipeline. **262 tests pass.**
 
 **Measured over 20 episodes vs `starter` and 20 vs `random`**, driving `main.py` through
 the real submission path (CLAUDE.md rule 7 configuration: `portfolio.py` as shipped,
@@ -26,363 +26,189 @@ driving `routing.py`, seeds 1-20):
 | Animal losses | 57 total (2.85/ep) | 57 total |
 | Worst single turn | 111.8 ms (budget 1,000) | 90.2 ms |
 
-**The v1 gate is met with a 60% margin.** Phase 5 (first live submission) is unblocked
-once this merges.
+**The v1 gate is met with a 60% margin.**
 
-**Two things reported rather than smoothed over:**
+### What the merge review independently confirmed
 
-- **Animal losses rose**, 1.47/episode in Phase 3 to 2.85 now, while plant losses went to
-  zero and money roughly doubled. The farm runs a larger, faster-turning operation; the
-  bulk is still end-of-season starvation after wheat's day-26 cutoff. A knowing trade,
-  but a trade — the "zero animal losses" Done Means item is **not** met.
-- **§1.9's economics model was ~35% high overall and ~8x high on its largest line**
-  (900 egg units modelled against 110 measured). §1.9 and §5.3's v1 row now carry the
-  measured numbers; v2/v3 tiers remain projections from that same model and are flagged
-  as unvalidated.
+The review re-derived every load-bearing claim from its own runs rather than the
+implementation report. All of these reproduce: the money and gate figures (exactly,
+against all 40 raw `run_log.jsonl` rows); the health gate; the assignment-order fix
+(**+$4,912 vs `pass`, +$4,431 vs mirror, 7/8 seeds each, self-watered 46.9% → 100.0%**,
+re-measured with master's single-pass loop restored as the baseline); `land_target = 2`
+respected in 20/20 episodes; N3's closure; Layer A purity (four direct probes, not the
+test's word); zero unsold egg/melon/wool/fertilizer at episode end; dependency direction;
+non-scope; the 120.1 KiB bundle (91.8 KiB as an actual tarball); and 262 passing tests.
+`env.run(["main.py", "main.py"])` — the shape of Phase 5's Validation Episode — also runs
+clean on both sides.
+
+### Three diagnoses the review corrected — none changes a shipping decision
+
+- **R1 — the animal-loss regression's stated cause is wrong.** The *timing* holds (all 57
+  deaths on day ≥ 23, 84% on day ≥ 25) and, importantly, **no death involved stranded or
+  undelivered wheat**, so this is not a recurrence of Phase 3's B2. But it is not
+  "starvation after wheat's day-26 planting cutoff": the shed hits zero wheat on **day
+  24**, with wheat still being planted through day 27. The real mechanism is that
+  `feedable_herd_growth` gates on a shed **stock** and never on **flow** — Phase 4's
+  throughput gain banks ~16 wheat mid-season, the gate converts it into animals, and the
+  herd then runs a permanent deficit against ~4 units/day of real production. Now tracked
+  under Known Risks with its measurement; owner **Phase 6**.
+- **R2 — §1.8's melon posture: the floor is live, only the *variation* is inert.** The
+  floor capped the sell below holdings on **201 turns** of mirror self-play. The original
+  reason given ("the farm never holds enough for it to bite") inverts the mechanism —
+  binding depends on the **shared market** filling, not on our holdings. **Do not delete
+  this floor as dead code.** What is genuinely inert: the posture never changed a sell
+  versus a fixed 120, and row 3 (16+ opponent tiles) has never fired.
+- **R3 — §1.9's "measured" volumes were undercounted ~25%** by a helper that reads the
+  shed delta on sell turns, against a design that deliberately does same-turn
+  `HARVEST → PLACE → SELL`. True per-episode: eggs ~144 (reported 110), melon ~115 (86),
+  fertilizer ~89 (64), wool ~3.9 (2). §1.9 corrected. Its conclusion is unchanged, and
+  the net-money row was never affected.
+
+Two research-tooling defects, **both fixed in the housekeeping pass below**: **R4** —
+`sim_phase4_assignment_order.py` bound its baseline arm to the now-fixed
+`routing.refresh_assignments`, so it could no longer reproduce the numbers it is cited for
+(the numbers themselves were genuine). **R5** — the p95 double-multiplication fix was only
+half applied; the per-episode progress line printed `p95=548.00ms` where the summary
+correctly printed `0.55 ms`.
 
 **Inherited items, all discharged:** the assignment-order fix was re-measured under the
-real portfolio (**+$4,912 / +$4,431, 7/8 seeds each**, self-watered 46.9% → 100%) and
-**landed with its own evidence**, neither Phase 3.5 figure inherited; `_hire_orders`'
-risk was reviewed and is unchanged by Phase 4's hiring logic (still a flat 10/day, so no
-new dependence on hitting a count reliably); §1.9 was rewritten here, as its own Done
-Means item specified, using this phase's runs rather than the narrower pacing experiments.
+real portfolio and **landed with its own evidence**, neither Phase 3.5 figure inherited;
+`_hire_orders`' risk was reviewed, is unchanged by Phase 4's hiring logic (still a flat
+10/day), and is correctly **not** claimed as incidentally fixed; §1.9 was rewritten here
+using this phase's runs, as its own Done Means item specified.
 
 Also closed: **N3**, the Layer A/B seam — the endgame liquidation schedule moved out of
 `routing._sell_orders` into `portfolio._sell_floor`, so Layer B no longer outvotes Layer A
 on a portfolio decision.
 
+**One Done Means item is not met and is reported as such:** "zero animal losses" fails at
+2.85/episode against Phase 3's 1.47, while plant losses went to zero and money roughly
+doubled. Money is the scoring function, so the trade is taken knowingly — but it is a
+trade, and R1 now records what actually causes it.
+
+### Post-review housekeeping (2026-08-11), merged with Phase 4
+
+Six follow-ups closed. **274 tests pass** (was 262), and the refactor is verified
+behaviour-neutral: seeds 1-5 vs `starter` finish at exactly their pre-refactor totals.
+
+1. **`CLAUDE.md` now lives at the repository root** — the standard location Claude Code
+   reads automatically. Stale `docs/CLAUDE.md` pointers updated (its own structure
+   diagram, `strategy-analysis.md`); `docs/project_log.md`'s append-only entries are
+   left alone, since they correctly record where the file was at the time.
+2. **`main.py` can no longer forfeit an episode.** `agent()` wraps `_decide_turn()` and
+   degrades to a legal `PASS` payload on any `Exception`, printing the traceback to
+   stderr so it lands in Kaggle's downloadable agent log. `KeyboardInterrupt`/`SystemExit`
+   still propagate. `tests/test_main.py` (9 tests) injects faults at every stage —
+   parsing, Layer A, Layer B — and asserts an episode with intermittent failures still
+   runs to completion instead of being marked ERROR.
+3. **Rule 4 dedup.** `LIQUIDATION_DAY`, `LIQUIDATION_PRICE_FLOOR`, `STEADY_STATE_DAY`,
+   `SELL_PRICE_FLOORS` and `LAND_TARGET_QUADRANTS` moved into `agent/constants.py` under
+   a "project policy thresholds — NOT engine mirrors" heading; `portfolio.py` and
+   `routing.py` both read from there. `tests/test_constants.py` gained a two-list
+   coverage guard plus an AST test that fails if a literal copy is reintroduced. The
+   `constants` import in `portfolio.py` is now genuinely used, so it stays.
+4. **R4 fixed** — the assignment-order harness carries its own copy of the pre-Phase-4
+   single-pass loop as the baseline, and refuses to run if the two arms are the same
+   object. Re-run confirms **+$4,912 vs `pass` / +$4,431 vs mirror, 7/8 seeds each,
+   46.9% → 100.0%**, straight from the committed script.
+5. **R5 fixed** — every use of `turn_ms_percentile` audited; the only double-multiply was
+   the progress line, now `p95=0.70ms` matching its summary. Keys renamed `p95_ms` /
+   `worst_ms` so the unit is in the name.
+6. **Process gap fixed** — Phase 3 and Phase 4 header checkboxes were still `[ ]` after
+   merge approval. Marked, and **`CLAUDE.md` rule 8** now makes the five close-out edits
+   an explicit checklist with the header checkbox called out first, since "update the
+   plan" had been read as the prose edits alone.
+
 ---
 
 **Superseded — Phase 3's closeout, kept for context:**
 
-### **Phase 3 complete and approved for merge. Phase 4 (Portfolio layer) is authorized to begin.**
-
-Phase 3 went through three review passes. Pass 2 returned it with two blockers; those plus
-a third found while re-verifying are fixed, and pass 3 confirmed the fixes, the health
-metrics, dependency direction and the full suite (**245 tests pass**). The one item pass 3
-found under-stated — that the herd settles at 3–8 against §1.6's ~20 — now sits in Phase
-4's own Scope section rather than only in Phase 3's review notes.
-
-**Final measured state, 15 seeds:**
-
-| | animals lost | plants lost | mean money | clean seeds | 1st-goose worst |
-|---|---|---|---|---|---|
-| As shipped | 52 | 11 | $15,082 | 2/15 | day 9 |
-| **Final** | **22** | **9** | **$20,086** | **4/15** | **day 9** |
-
-`postcondition_failures` **0/15** and `shed_discard_events` **0/15** (re-measured on the
-final code, not just before B3); worst per-turn p95 **0.84 ms** against a 1,000 ms budget;
-§6.5's day-4 goose opening intact.
-
-**Details of the three blockers, for history:**
-
-| | animals lost | plants lost | mean money | clean seeds | 1st-goose worst |
-|---|---|---|---|---|---|
-| As shipped | 52 | 11 | $15,082 | 2/15 | day 9 |
-| **After fixes** | **22** | **9** | **$20,086** | **4/15** | **day 9** |
-
-`postcondition_failures` and `shed_discard_events` stayed 0/15; §6.5's day-4 goose opening
-is intact; worst per-turn p95 is 0.90 ms against a 1,000 ms budget.
-
-- **B1** — `_FEED_DAYS_BUFFER` 2 → 3, and the "every value above 2 breaks the opening"
-  claim replaced with what was actually tested (2 rejected, 3 adopted, 4 and 6 rejected).
-- **B2** — `DELIVER` is a real tier at §2.2's step-5 position; the global
-  `feed_still_needed` gate and `_fallback_action` are gone. Uses `PLACE`, not `DROP`
-  (the engine's `DROP` destroys anything that will not fit).
-- **B3** — a bootstrap deadlock B2 *exposed*: the wheat sell-reserve was sized to the
-  current herd while the feed gate needs `buffer × (herd + 1)`, so at herd 0 the shed
-  pinned at 1 unit and no animal was ever bought. Measured on seed 1 as shed wheat stuck
-  at exactly 1 for 13 days with the first goose slipping to day 26. **This is also why
-  the first post-B1/B2 sweep read "0 losses, 15/15 clean" — the herd had collapsed to
-  1–5 animals, so there was nothing left to lose. That was an artifact, not a success.**
-
-**Remaining residual, honestly characterised:** 20 of the 22 animal losses fall on or
-after day 25, with zero wheat in the shed, in any inventory, or standing harvestable —
-genuine end-of-season exhaustion after WHEAT's day-26 planting cutoff. Since `reward` is
-money alone and a live animal scores nothing at game end, an animal lost on day 27
-forfeits only its last egg or two. Herd size settles at 3–8 against §1.6's ~20; that is
-Phase 4's pacing question, and an explicit inheritance rather than a surprise.
-
----
-
-**Original review record (2026-08-09, first pass) — kept for history:**
-
-`agent/routing.py` (priority loop, dispatch, market orders) and G1–G7's guards in
-`agent/actions.py` are built and tested (**242 tests pass**, `uv run pytest`). Nothing is
-broken. The review re-derived every load-bearing claim from engine source rather than
-taking the implementation report at its word, and found two things that block merge —
-not because they are large, but because each would hand Phase 4 a **false** problem
-statement, which is the F1 failure mode (a wrong claim in a doc that code then faithfully
-implements).
-
-- **B1 — a strictly-better feed-buffer value was rejected on evidence that never tested
-  it.** `routing.py` records that "every value above 2" delays §6.5's resolved "geese from
-  day 4" opening, citing only buffer=4 and buffer=6. Re-measured across all 15 seeds:
-  **buffer=3 leaves first-goose day byte-identical** while cutting animal losses 52→28,
-  plant losses 11→6, and raising mean money 18% ($15,082 → $17,798).
-- **B2 — §2.2's step-5 "deliver" tier is not implemented, though the module docstring says
-  it is.** `_TIER_ORDER` has no `DELIVER`. Delivery only happens in `_fallback_action`,
-  where a *global* "any animal unfed" check strands wheat in a unit's pocket: measured 68
-  turns on seed 3 where a unit held WHEAT and `PASS`ed while animals starved and
-  `FEED`-assigned units also `PASS`ed on an empty shed.
-
-Fixing both, measured: **animals lost 52 → 26, plants 11 → 6, mean money $15,082 →
-$17,872, clean seeds 2/15 → 6/15**, with `postcondition_failures` and
-`shed_discard_events` still 0/15.
-
-The residual loss is **two** problems, not one as originally recorded: seeds 6/14 die with
-zero wheat anywhere (genuinely supply-limited — Phase 4's pacing problem, correctly
-diagnosed), while seed 3 dies with 20 wheat sitting in unit inventories (B2, a Phase 3
-defect). Six non-blocking follow-ups (N1–N6) are listed in `docs/project_plan.md`'s
-"Review outcome (2026-08-09)".
-
-**What the review confirmed as correct** (so it is not re-litigated): all eight new guards
-independently re-derived from `_apply_unit_action`/`_commit_unit`/`_parse_order` and
-correct, each with passing and rejecting fixtures; the guard table's 15 rows are right
-(G1–G7 were *documented* in Phase 2, *implemented* here); `feedable_herd_growth` dropping
-§6.5's `standing_wheat_yield` term is genuinely the right fix, not a convenient one;
-`RouterState` really is replayable for Phase 6 (`route_turn` mutates neither `farm`,
-`private`, nor its input state); board geometry is byte-identical to the engine; goose
-harvest cadence genuinely met (0 at-cap events); non-scope held.
-
-Phase 2 is on branch `phase-2-state-and-actions` and went through **three** review passes:
-an initial full review (findings F1–F5), a fix-up pass (F1 and F4 fixed), and a
-merge-gate pass that pulled F2's constants verification forward and systematically
-re-derived every guard from engine source. Full detail in `docs/project_plan.md`'s
-Phase 2 section.
-
-**Everything blocking is closed. 203 tests pass.**
-- **F1 (fixed, independently re-confirmed):** `guarded_harvest` takes `day` and rejects
-  immature one-time crops. Previously `yield_units > 0` alone approved a guaranteed
-  10-day silent-no-op window on every melon tile.
-- **F4 (fixed):** opponent-volume reconstruction now validated against a genuinely
-  non-zero, non-wheat opponent in both buy and sell directions.
-- **F2 (closed early, not deferred):** `tests/test_constants.py` — **147 assertions**
-  covering every value in `agent/constants.py` against engine source, importing engine
-  objects rather than copy-pasting expectations. **Every constant was already correct**;
-  no transcription errors existed. Includes a guard that fails if a new constant is added
-  without a covering assertion.
-- **Three further F1-class gaps found and fixed during the merge-gate pass:**
-  `guarded_water` missed `watered_today` (highest-frequency action in the game),
-  `guarded_feed` missed `fed_today`, and `guarded_buy_shed_item` missed the engine's
-  money check. All three are F1's exact shape — a second, unrelated field gating an
-  action the guard didn't inspect. A guard-vs-engine audit harness now reports **zero
-  remaining gaps** across every guard that exists.
-- **`agent-design.md` §2.2's guard table was rewritten from engine source** — 15 rows
-  instead of the original 7. This was the actual root cause of F1: the design document
-  was wrong, and `actions.py` faithfully matched it.
-- **F3, F5 (left as-is, informational):** the round-trip benchmark measures a near-empty
-  board rather than the full board §2.3's rollout budget is sized against; one
-  deepcopy-isolation test asserts something that can't fail. Neither blocks anything.
-
-**Carried into Phase 3 — G1–G7:** seven actions still have no guard at all (`CARE`,
-`COLLECT_FERTILIZER`, `DIG`, `PICKUP`, `DROP`/`PLACE` shed-drop, `SELL`, `BUY_SEED`).
-Their engine preconditions are already re-derived and written into Phase 3's checklist.
-Left unbuilt deliberately: with no caller, their signatures would be guesses — F1 showed
-what that costs.
-
-**Correction to a claim made in the Phase 2 commit/log:** "verified byte-for-byte against
-the engine" was true only of `MARKET_PARAMS` at the time. It is now true of every
-constant, via `tests/test_constants.py`.
-
-`docs/project_plan.md` is the running source of truth for phase progress, updated in
-place; this file summarizes status.
-
-**Time remaining to deadline: ~7 weeks** (deadline September 23, 2026).
+Phase 3 went through three review passes and was approved for merge with **245 tests
+passing**. Final measured state, 15 seeds: animal losses 52 → 22, plant losses 11 → 9,
+mean money $15,082 → $20,086, `postcondition_failures` **0/15**, `shed_discard_events`
+**0/15**, worst per-turn p95 **0.84 ms**, §6.5's day-4 goose opening intact. The three
+blockers were B1 (`_FEED_DAYS_BUFFER` 2 → 3, rejected on evidence that never tested it),
+B2 (§2.2's `DELIVER` tier missing while the docstring claimed it), and B3 (a bootstrap
+deadlock B2 exposed, where the wheat sell-reserve pinned the shed at 1 unit and no animal
+was ever bought). Phase 3.5 then shipped the land-purchase retry
+(`DayIntent.land_target`) and deliberately withheld the assignment-order fix, whose sign
+depended on the Layer A it ran under — the incident that produced CLAUDE.md rule 7.
 
 ## What's Done
 
 **Game mechanics — verified against ground truth**
-- Reference docs compiled under `docs/game/` (how-to-play, getting-started,
-  quick-start-agent, competition-mechanics-faq).
-- `kaggle-environments` installed; the real engine
+- Reference docs compiled under `docs/game/`; the real engine
   (`kaggle_environments/envs/kaggriculture/kaggriculture.py`, 1,063 lines) read in full
-  and used as ground truth to check every load-bearing claim in the summary docs.
-- **5 factual errors corrected** in `kaggriculture-how-to-play.md`, each with a
-  source-line citation in that file's Changelog: `CARE` bonus is `+1` not `+2`; unfed
-  animals still produce the base unit on a production day; ongoing-crop `max_yield` is a
-  *lifetime* production cap (tomato/strawberry = 4 units total, not a rate); same-turn
-  `DROP`→`SELL` is legal (no forced overnight batching); `PLANT` silently no-ops on a
-  `WEED` tile.
+  and used as ground truth. **5 factual errors corrected** in
+  `kaggriculture-how-to-play.md`, each with a source-line citation in its Changelog.
 
-**Strategy — decided**
-- `docs/research/strategy-analysis.md` — first-pass analysis (heuristic-first).
-- `docs/research/strategy-analysis-critique.md` — adversarial review, engine-grounded.
-  **Authoritative where the two conflict.** Key reversals: the two players farm
-  *physically separate boards* (only the market is shared, so there is no adversarial
-  game tree); the engine runs at **0.129 ms/step full-board**, making search affordable
-  rather than prohibitive; the crop portfolio was wrong (geese/eggs are the scalable
-  engine, melon is a bounded prize with zero shop demand, tomato/strawberry are traps).
-- Architecture path fixed: **v1 heuristic → v2 single-agent rollout planning → v3
-  optional learned value function**. RL policy and minimax/ISMCTS explicitly rejected,
-  with reasons recorded.
+**Strategy and architecture — decided**
+- `docs/research/strategy-analysis-critique.md` is authoritative where it conflicts with
+  `strategy-analysis.md`. Key reversals: the two players farm *physically separate
+  boards*; the engine runs at **0.129 ms/step full-board**, making search affordable;
+  geese/eggs are the scalable engine, melon is a bounded prize, tomato/strawberry are
+  traps.
+- `docs/architecture/agent-design.md` — the implementation document: committed portfolio,
+  the three-layer module design, per-tier "done" definitions, non-goals, open risks.
+- `docs/project_plan.md` — nine review-gated phases, updated in place.
 
-**Architecture — designed**
-- `docs/architecture/agent-design.md` — the implementation document. Fixes the committed
-  portfolio with per-asset target counts and the revenue arithmetic behind them; the
-  three-layer module design (economic portfolio / routing-execution / planning-search)
-  with the module dependency order; "done" definitions and evidence gates for v1, v2 and
-  v3; the explicit non-goals; the success criteria; and the open risks.
-- Three additions beyond the critique, all derived from the engine: buying goose feed
-  costs **~$19,958 per 500 wheat** versus ~$850 to grow it; the opponent's per-item market
-  volume is **exactly reconstructible** from public state (market inventory delta +
-  deterministic town consumption − our own orders); and **fertilizer is a free third
-  bounded prize worth ~$20k–$25k/season** — every surviving animal makes 1 unit available
-  daily regardless of `CARE`, 493 units reach the $1 floor, and nothing ever drains that
-  inventory (§1.6a).
-
-**Build sequence — planned**
-- `docs/project_plan.md` — nine review-gated phases (0 Foundation → 8 conditional v3),
-  each with scope, explicit non-scope, checkbox "done" definitions, and a stop-and-review
-  point. Observability is Phase 1, **before** any decision logic, so later phases produce
-  usable telemetry from their first test run. First live submission is Phase 5 and
-  doubles as the hardware canary. **This file tracks status; that file tracks progress.**
-
-**Project infrastructure**
-- `CLAUDE.md` updated to match all of the above; stale doc paths fixed (they had caused
-  a real failed file read).
-- `docs/spec.md` — single source of truth for goals, prizes, scoring, submission rules,
-  hardware.
-- `docs/rules/coding-standards.md` and `docs/rules/logging-standards.md` — global
-  reusable standards.
-- `docs/project_log.md` — append-only chronological log.
-- This file.
-
-**Code — Phase 0, 1 and 2 complete**
-- `pyproject.toml` + `uv.lock` — `uv`-managed venv, dev-only deps `kaggle-environments`,
-  `kaggle`, `pytest` (runtime deps intentionally empty; the submitted agent is
-  stdlib-only). Reproducibility verified by deleting `.venv` and re-running `uv sync`.
-- `main.py` — stub entry point, returns `PASS` every turn. Its bundle-relative import
-  prelude reads `globals().get("__file__")` rather than the bare name, because the
-  originally-specified prelude crashes under `kaggle_environments`' local loader (empty
-  `exec()` globals never define `__file__`) — see `agent-design.md` §6.1 and the
-  correction recorded in `project_plan.md` Phase 0.
-- `agent/telemetry.py` (Phase 1) — episode metrics collector, `replays/run_log.jsonl`
-  schema, a two-source no-op counter (guard-trip counter API, now wired to `actions.py`;
-  plus a working postcondition detector that needs no cooperation from later phases), and
-  a plain-text board inspector.
-- `agent/constants.py` (Phase 2) — every `CROPS`/`ANIMALS`/`MARKET_PARAMS`/`SHOPS`/
-  land/hiring constant transcribed from the engine, plus runtime-parameter defaults.
-- `agent/state.py` (Phase 2) — `parse_observation` (raw obs → `ParsedState`) and
-  `build_engine_state`, which reconstructs the per-agent state list the real
-  `interpreter()` can be stepped on directly. Uses a minimal stdlib-only `AttrDict`
-  rather than `kaggle_environments.utils.structify`, so this module stays
-  submission-safe even though `kaggle_environments` may not be importable live
-  (`agent-design.md` §6.1, still unverified). **Round-trip proven**: rebuilt state,
-  stepped through the real `interpreter()`, matches a live episode's next step exactly
-  (money, tiles, market, both players' private state) — see the correction below.
-- `agent/market.py` (Phase 2) — `price()` matches the engine's `market_price()`
-  bit-for-bit across all 9 products; cumulative/marginal sell-sizing helpers; town
-  consumption; and `reconstruct_opponent_volume`, validated against a live episode.
-- `agent/actions.py` (Phase 2) — all seven guard-table rows from `agent-design.md` §2.2
-  as `guarded_*` functions, each recording a rejection via
-  `EpisodeMetrics.record_guard_trip` instead of failing silently.
-- Test suite: `tests/test_market.py`, `tests/test_actions.py`, `tests/test_state.py` —
-  **49 tests total, all passing** (`uv run pytest`). `tests/test_local.py` (Phase 0/1
-  harness) still passes unchanged.
-- `.gitignore` — added; `git status` is clean after a test run.
-- Removed a stray `bash.exe.stackdump` that had been accidentally committed in an earlier
-  session (a crash artifact, not project content).
-- Phase 0-2 merged to `master` (fast-forward from `phase-2-state-and-actions`).
-
-**Code — Phase 3, on branch `phase-3-routing-execution`, not yet merged**
-- `agent/actions.py` — G1–G7 guards added (`guarded_care`, `guarded_collect_fertilizer`,
-  `guarded_dig`, `guarded_pickup`, `guarded_drop`, `guarded_place_shed_drop`,
-  `guarded_sell`, `guarded_buy_seed`), plus a locked-standing-tile fix to
-  `PICKUP`/`DROP`/`DIG` found by re-deriving them independently (same method as F1).
-  31 new fixtures in `tests/test_actions.py` (234 total).
-- `agent/routing.py` (new) — Layer B: `scan_tasks`/`_pick_task`/`refresh_assignments`
-  (persistent, greedy-nearest, one unit per task), shed-outward structure clustering,
-  wheat-pickup-then-feed logistics, `DayIntent`/`default_intent` (Phase 3's placeholder
-  for Phase 4's real `portfolio.py`), and `route_turn` as the public entry point.
-  Consumes `ParsedState` only (CLAUDE.md rule 2); every action goes through an
-  `actions.guarded_*` call.
-- `agent/telemetry.py` — two false-positive classes fixed in the postcondition
-  detector: `_watered`/`_fed`/`_cared_for`/`_harvested` were reading `watered_today` /
-  `fed_today` / `cared_today` / `yield_units` *after* `_end_of_day` had already reset or
-  regenerated them on the day's last turn, misreporting real successes as no-ops. Now
-  day-boundary-aware (`is_day_boundary` threaded through `detect_no_ops`).
-- `tests/test_routing.py` (new) — 8 full-episode integration tests against the real
-  engine: two exact-zero-loss reference seeds, an honest 8-seed aggregate bound, PLANT
-  firing-rate regression, land-before-animal purchase order, shed-outward clustering,
-  wall-clock budget, and a dependency-direction check.
-- **242 tests total, all passing** (`uv run pytest`), up from 203 at the Phase 2 merge.
-
-**Things found wrong while implementing, corrected in place — not swept under the rug:**
-1. `agent-design.md` §6.7 and this file previously claimed the project had no git
-   repository. It does (branch `master`, GitHub remote) — corrected before Phase 0 work
-   started; see `project_plan.md`'s "Corrections to Source Documents Applied Here".
-2. `project_plan.md` Phase 1's done-item said `pass` produces "720 idle turns." Measured
-   behavior is **719**: `kaggle_environments`' run loop never queries the agent for one
-   final action once the state it just produced reaches `episodeSteps - 1`.
-3. **A real test bug, not a documentation slip.** The first version of Phase 2's
-   round-trip test built its snapshot from a fully-completed `env.run()` episode.
-   `interpreter()`'s first line is `if env.done: return state`, and `env.done` is always
-   True once `env.run()` has returned — so every "round-trip" call was silently
-   short-circuiting to a no-op. The giveaway was a benchmark reporting 0.0024 ms/step,
-   ~50x faster than this project's own previously-measured near-empty-board baseline,
-   which should have been caught immediately and wasn't until a *different* assertion
-   failed and forced a closer look. Fixed by driving the test episode manually
-   (`env.reset()` + `env.step()`) so `env.done` stays False, matching what Phase 6's
-   planner will actually see mid-episode. Full detail in `project_plan.md` Phase 2.
+**Code — Phases 0-4 merged to `master`**
+- `agent/constants.py` — every engine constant, covered by `tests/test_constants.py`
+  (assertions import the engine's own objects), plus the project's own policy
+  thresholds in a separately-verified section.
+- `agent/state.py` — `parse_observation` and `build_engine_state`; round-trip proven
+  against the real `interpreter()` mid-episode.
+- `agent/market.py` — price replica matching `market_price()` bit-for-bit across all 9
+  products; sell sizing; validated opponent-volume reconstruction.
+- `agent/actions.py` — all 15 guard-table rows, each recording rejections rather than
+  failing silently.
+- `agent/routing.py` (Layer B) — the priority loop, persistent greedy-nearest dispatch,
+  shed-outward clustering, wheat-pickup-then-feed logistics, market orders, and (Phase 4)
+  the two-pass distance-0 assignment order.
+- `agent/portfolio.py` (Layer A, Phase 4) — standing quantities only, never one-shot
+  flags; ask 20 geese from day 4; always replant melon; `land_target = 2`; melon posture;
+  the §2.5 liquidation schedule.
+- `main.py` — the real Layer A → Layer B pipeline, behind an exception guard that
+  degrades a raising turn to `PASS` rather than forfeiting the episode.
+- `agent/telemetry.py` — episode metrics, `run_log.jsonl`, the two-source no-op counter,
+  board inspector.
+- **274 tests pass** (`uv run pytest`).
 
 ## What's In Progress / Unfinished
 
-- **Phase 3 approved; merge `phase-3-routing-execution` to `master` when convenient.**
-  Nothing is outstanding on it. N1 and N2 are closed; N3–N6 remain open by design and are
-  tracked in `docs/project_plan.md`'s Phase 3 section (N3 belongs to Phase 4, N6 to
-  Phase 6, N4/N5 are documented latent risks on code paths nothing currently calls).
-- **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s module
-  docstring documents the `run_log.jsonl` schema in the meantime;
-  `agent-design.md` §5.4 lists the health metrics the eventual doc needs to cover.
-- **Zero submissions made.** The `kaggle` CLI is installed (dev dependency, Phase 0) but
-  not authenticated, and the competition rules have not been accepted via
-  "Join Competition." Both are Phase 5 scope.
-- **Phases 4–8 not started.** `portfolio.py`, `planner.py` are still docstring-only
-  stubs. `main.py` still just returns `PASS` — wiring `routing.py` into it is Phase 4/5
-  scope, not Phase 3's (this phase deliberately tests `routing.route_turn` directly,
-  the same pattern Phase 2 used for `actions.py`).
+- **Phase 5 is authorized and is the next work.** Kaggle CLI is installed but **not
+  authenticated**, and the competition rules have **not** been accepted via "Join
+  Competition" — a manual browser step that blocks submission entirely.
+- **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s docstring
+  documents the schema meanwhile.
+- **Zero submissions made.** The competition clock is running (deadline September 23,
+  2026 — **~6 weeks**).
+- All six Phase 4 review follow-ups are closed (see the housekeeping section above). What
+  remains open is deliberate: R1's feed-flow gate (Known Risks, owner Phase 6) and §1.8's
+  unexercised posture rows (needs a real melon opponent).
 
 ## Next Steps
 
-**See `docs/project_plan.md` for the full phased sequence.** Immediately next:
-
-1. **Merge `phase-3-routing-execution` to `master`** (approved 2026-08-09; no further
-   work owed on it).
-2. **Phase 4 — Portfolio layer (Layer A) and v1 completion, now authorized.** Ends at the
-   ≥ $25,000 gate; mean is currently **$20,086 with no portfolio layer at all**, so the
-   gap is roughly one good pacing decision. Inherits two explicit, documented items from
-   Phase 3, both the same underlying question — pace herd growth against *measured* wheat
-   throughput rather than Phase 3's fixed `default_intent` targets: (a) the herd settles
-   at **3–8 against §1.6's ~20** (stated in Phase 4's own Scope section), and (b) 20 of
-   the 22 residual animal losses are end-of-season starvation after wheat's day-26
-   planting cutoff. Also owns N3 (`_sell_orders`' day-25 liquidation floor should come
-   through `DayIntent` once `portfolio.py` exists).
-3. **Phase 5 — First submission + hardware canary.** Not deferrable; the competition clock
-   is running and no submission exists.
-4. **Phases 6–8 — v2 planner, second submission, conditional v3.**
+1. **Phase 5 — first live submission + hardware canary.** Not deferrable. Authenticate
+   the Kaggle CLI, accept the competition rules, bundle `main.py` + `agent/`, ship the
+   timing probe, and replace the assumed 8x hardware derate with a measured number.
+   Carry the five review notes in `project_plan.md`'s "Review before authorizing Phase 5"
+   into what gets monitored.
+3. **Phase 6 — v2 planner.** Owns the R1 feed-flow gate along with the rollout work.
+4. **Phases 7-8 — second submission, conditional v3.**
 
 ## Blockers / Open Questions
 
-- **Kaggle CLI installed but not authenticated; competition rules not accepted.** Both
-  block Phase 5 entirely, and "Join Competition" is a manual browser step. Do them early
-  rather than discovering them on submission day.
-- **Unverified assumption: the 8x hardware derate.** All search-feasibility numbers come
-  from this 12-core dev machine, extrapolated to Kaggle's 1.6 vCPU by assuming an 8x
-  slowdown. This has not been measured on real Kaggle hardware. It gates the v2 rollout
-  budget — resolve with the Phase 5 canary submission.
-- **Residual starvation risk — the Phase 3 half is fixed; the Phase 4 half is accepted.**
-  Not "undesigned" (the Day 0–10 opening and the routing/layout algorithm are both
-  resolved and implemented — `agent-design.md` §6.5 and §2.2a). The 2026-08-09 review
-  split it in two and the fix pass closed the routing half (B1/B2/B3, worth 30 of 52
-  animal losses and +$5,004 mean money). What remains is genuine end-of-season feed
-  exhaustion after WHEAT's day-26 planting cutoff — 20 of 22 remaining losses fall on or
-  after day 25 with no wheat anywhere, and each costs only the animal's last egg or two
-  since live animals score zero at game end. Phase 4's portfolio pacing owns it.
-- **Melon-race dynamics unvalidated.** The ~15-tile position size and the opponent-tile
-  posture table (`agent-design.md` §1.8) are derived from the price curve, not from
-  observed play. Needs self-play testing once v1 exists.
-- **No competitive intelligence.** Kaggle's discussion forum and public notebooks are
-  JS-rendered and could not be read by available tooling; the competition is also new
-  enough that little community material exists. We have no visibility into what the field
-  is actually doing.
+- **Kaggle CLI not authenticated; competition rules not accepted.** Both block Phase 5
+  entirely, and "Join Competition" is a manual browser step. Do them first.
+- **Unverified assumption: the 8x hardware derate.** Gates the v2 rollout budget —
+  resolved by the Phase 5 canary. Compare the canary's **p95** (~1 ms locally), not its
+  worst single turn (90-112 ms locally, and scheduling noise rather than agent cost).
+- **The feed gate is a stock test, not a flow test (R1).** Costs ~$800/episode and drives
+  the animal-loss regression. Tracked under Known Risks; owner Phase 6.
+- **Melon-race dynamics still unvalidated.** §1.8's rows 2 and 3 are unexercised and row 3
+  has never fired — peak observed opponent commitment in self-play is 12 tiles against the
+  16-tile threshold. Ladder replays are the first real test.
+- **No competitive intelligence.** Kaggle's forum and notebooks are JS-rendered and could
+  not be read by available tooling. We will learn what the field does from ladder results,
+  not in advance.

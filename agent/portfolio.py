@@ -33,8 +33,12 @@ from agent import constants, routing
 from agent.routing import DayIntent
 from agent.state import ParsedState
 
+# Policy thresholds this module shares with `routing.py` live in `constants.py`
+# (CLAUDE.md rule 4). They were duplicated in both modules until Phase 4's housekeeping
+# pass; the aliases below keep the call sites short without reintroducing a second copy.
+
 # --- Opening / steady-state boundary (section 6.5) ------------------------
-_STEADY_STATE_DAY = 15
+_STEADY_STATE_DAY = constants.STEADY_STATE_DAY
 _FIRST_GEESE_DAY = 4          # section 6.5: "day 4 onward: first geese"
 
 # --- Asset targets (section 1.6, as measured in section 2.1a's factorial) --
@@ -45,22 +49,22 @@ _SHEEP_TARGET = 2             # section 1.6: 1-2; a third sells wool into the fl
 _WHEAT_TILES = 16             # section 1.6's ~15-17, sized to feed the herd
 _CARROT_TILES_OPENING = 14    # section 6.5's opening; drops to 0 at steady state
 _MELON_TILES = 15             # section 1.7's resolved first-cycle size
-_LAND_TARGET_QUADRANTS = 2    # section 2.4b -- do not raise without new measurement
+# section 2.4b -- do not raise without new measurement; the rule 7 evidence for this
+# value is recorded at its definition in `constants.py`.
+_LAND_TARGET_QUADRANTS = constants.LAND_TARGET_QUADRANTS
 _HIRE_HANDS = 10              # section 2.4
 
 # --- Selling (sections 1.3, 1.6a, 1.7) ------------------------------------
-# Price floors below which a unit is not worth selling *yet*. WHEAT and EGG are absent
-# on purpose: their glut curves are near-flat (`above_func: log`), so Layer B dumps them
-# without sizing. FERTILIZER is here because section 1.6a's revenue table flattens hard
-# past ~300 units.
-_SELL_FLOOR = {"MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80}
+# Price floors below which a unit is not worth selling *yet*; see `constants.py` for
+# which products are floored and why.
+_SELL_FLOOR = constants.SELL_PRICE_FLOORS
 
 # --- Endgame (section 2.5) ------------------------------------------------
 # Unsold inventory scores zero, so both players must dump before the final turn and
 # whoever sells second sells into a crash. From this day the floors drop to $1, which
 # makes Layer B's sell sizing take everything it can.
-_LIQUIDATION_DAY = 25
-_LIQUIDATION_FLOOR = 1
+_LIQUIDATION_DAY = constants.LIQUIDATION_DAY
+_LIQUIDATION_FLOOR = constants.LIQUIDATION_PRICE_FLOOR
 
 # --- Melon posture (section 1.8) ------------------------------------------
 # Opponent melon tiles -> (our melon tile target, our melon sell floor).
@@ -74,7 +78,9 @@ _LIQUIDATION_FLOOR = 1
 # rather than abandoning the cycle -- an empty tile earns nothing at all, which is the
 # comparison the "cut" advice was missing.
 _MELON_POSTURE = (
-    (5, _MELON_TILES, 120),      # 0-5 opponent tiles: hold, normal cadence
+    # 0-5 opponent tiles: hold, normal cadence. The floor is the shared baseline rather
+    # than a second copy of it, so the two cannot drift.
+    (5, _MELON_TILES, constants.SELL_PRICE_FLOORS["MELON"]),
     (15, _MELON_TILES, 80),      # 6-15: hold, but front-load selling
     (10 ** 9, 8, 60),            # 16+: smaller position, sell early and hard
 )

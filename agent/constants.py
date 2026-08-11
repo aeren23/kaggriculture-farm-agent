@@ -94,3 +94,87 @@ WEED_SPAWN_CHANCE = 0.005
 TOWN_SHOP_UNLOCK_INTERVAL = 3
 TOWN_SHOP_SELL_INTERVAL = 4
 TOWN_CENTER_SELL_INTERVAL = 12
+
+# ==========================================================================
+# Project policy thresholds -- NOT engine mirrors
+#
+# Everything above this line is transcribed from the engine and is verified
+# against it by `tests/test_constants.py`. Everything below is a decision this
+# project made, so it cannot be checked against engine source; it is verified
+# instead by asserting the shipped value together with the evidence recorded
+# here (CLAUDE.md rule 7).
+#
+# They live here rather than in `portfolio.py` or `routing.py` because both
+# modules need them and CLAUDE.md rule 4 wants one source of truth. Before
+# Phase 4's housekeeping pass they were duplicated in both, which meant a
+# change to Layer A's copy would leave `routing.default_intent`'s copy silently
+# behind.
+# ==========================================================================
+
+# Section 2.5: unsold inventory scores zero, so both players face a forced
+# liquidation and whoever sells second sells into a crash. From this day the
+# premium floors drop to `LIQUIDATION_PRICE_FLOOR` so sell sizing takes
+# everything it can, ahead of the opponent's dump.
+LIQUIDATION_DAY = 25
+LIQUIDATION_PRICE_FLOOR = 1
+
+# Section 6.5: hand off from the opening to the section 1.6 steady-state portfolio.
+STEADY_STATE_DAY = 15
+
+# Per-item price floors below which a unit is not worth selling *yet*; Layer B
+# sizes each sell against these via `market.max_units_above_price`. WHEAT and
+# EGG are absent on purpose -- their glut curves are near-flat
+# (`above_func: log`), so there is nothing to protect by holding them back.
+# FERTILIZER is here because section 1.6a's revenue table flattens hard past
+# ~300 units.
+#
+# Reviewed 2026-08-11: the MELON floor is **live, not decorative**. Over four
+# mirror self-play seasons it capped the sell below shed holdings on 201 turns
+# (tightest: 14 units below what was held). It reads inert against
+# `starter`/`random` only because those opponents grow no melon. Do not delete
+# it as dead code -- binding depends on the *shared* market filling, not on how
+# much we hold.
+SELL_PRICE_FLOORS: dict[str, int] = {
+    "MELON": 120,
+    "WOOL": 100,
+    "FERTILIZER": 40,
+    "MILK": 80,
+}
+
+# Quadrants wanted during the opening, including the one the farm starts with.
+#
+# 2, not the 3 that section 6.5's opening prose describes, and this is a
+# measured choice rather than a transcription -- if you came here asking why the
+# code contradicts the design doc, this is the answer. The old day-pinned
+# placeholder *intended* 3 (day-0 land, then a second around day 10) but only
+# ever *achieved* 2, because the day-10 attempt met $165 against a $2,000 price
+# and was never retried. Phase 3.5's retry finally makes the 3rd quadrant
+# reachable -- and measuring it shows reaching it is a **loss**. Same effect
+# section 2.4a measured at full scale (buying all four loses ~$5,000): the crew
+# cannot work the tiles it already has, so more land is more watering
+# obligation with no more hands.
+#
+# Measured configurations (CLAUDE.md rule 7 -- both are required because this
+# value ships), 8 seeds each, mean final money for target 2 vs target 3:
+#
+#   default_intent (Phase 3)   vs pass    23,388 -> 15,868   (-7,520)
+#                              vs mirror  21,067 -> 10,862   (-10,205, health gate DIRTY)
+#   P2 x M2 (Phase 4 draft)    vs pass    35,552 -> 34,652   (-900)
+#                              vs mirror  27,071 -> 26,209   (-862)
+#
+# The direction is the same under both, so 2 is safe to ship -- but note the
+# magnitude is ~10x larger under the intent that actually ships, and target 3 vs
+# a mirror opponent breaks the health gate outright. An earlier draft of this
+# comment cited only the P2 x M2 figures, which understated the case by an order
+# of magnitude; that is precisely the single-configuration trap rule 7 exists to
+# prevent. Confirmed still respected in Phase 4's review: 20/20 acceptance
+# episodes finish with exactly 2 unlocked quadrants.
+#
+# Keeping 2 is not a no-op: the old code reached 2 only because day 0 happens to
+# be affordable ($3,000 starting money against a $1,000 first quadrant). A
+# standing target reaches it on whatever day funds allow instead.
+#
+# Revisit once crew throughput improves -- land pays for itself only when there
+# is capacity to work it. Note the tradeoff: a target of 3 loses the money above
+# but also loses *fewer animals* (0.75/episode against 2.38).
+LAND_TARGET_QUADRANTS = 2

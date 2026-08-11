@@ -21,6 +21,7 @@ resolution explicitly, which is the safer of the two outcomes either way.
 
 import os
 import sys
+import traceback
 
 _this_file = globals().get("__file__")
 if _this_file:
@@ -28,6 +29,14 @@ if _this_file:
 
 from agent import portfolio, routing, state  # noqa: E402
 from agent.telemetry import EpisodeMetrics  # noqa: E402
+
+def _fallback_action():
+    """The one action legal from every state: no unit acts, no order is queued.
+
+    Built fresh on each call rather than shared from a module constant, so a caller
+    that mutates the returned payload cannot corrupt the next turn's fallback.
+    """
+    return {"farmer": ["PASS"], "hands": [], "market": []}
 
 # Layer B's per-turn assignment state, threaded across calls. `agent()` is invoked once
 # per turn with no continuity of its own, so it has to live here -- but it stays an
@@ -40,8 +49,8 @@ _metrics = EpisodeMetrics(strategy_tag="v1", opponent="unknown", player_index=0)
 _last_step = -1
 
 
-def agent(obs):
-    """Kaggriculture per-turn entry point, called once per turn with the raw observation.
+def _decide_turn(obs):
+    """Produce this turn's action payload. May raise; `agent()` owns the safety net.
 
     Layer A (`portfolio.decide`) reads state and produces the day's `DayIntent`;
     Layer B (`routing.route_turn`) executes it and returns the action payload plus its
@@ -62,3 +71,39 @@ def agent(obs):
     intent = portfolio.decide(parsed)
     action, _router_state = routing.route_turn(parsed, intent, _metrics, _router_state)
     return action
+
+
+def agent(obs):
+    """Kaggriculture per-turn entry point, called once per turn with the raw observation.
+
+    Delegates to `_decide_turn` and **never lets an exception escape**. An uncaught
+    exception here does not cost one turn -- `kaggle_environments` marks the agent
+    ERROR/INVALID and the whole episode is forfeit, which on the live ladder is a loss
+    that a single `PASS` would not have been. So a raising turn degrades to
+    `_fallback_action()` (legal from every state) and the episode continues; the next
+    turn gets a fresh attempt, since `_router_state` is only rebound on a successful
+    `route_turn` and is therefore never left half-updated.
+
+    The traceback goes to **stderr**, which Kaggle captures into the per-episode agent
+    log that `kaggle competitions logs <EPISODE_ID>` downloads -- so a silent fallback is
+    still a debuggable one. Logging is itself guarded: a failure to report must not
+    become the failure that ends the episode.
+
+    This deliberately catches broadly. CLAUDE.md's ban on silent `except: pass` is about
+    swallowing errors, not about reporting them and continuing -- here the alternative to
+    catching is forfeiting the match.
+    """
+    try:
+        return _decide_turn(obs)
+    except Exception:  # noqa: BLE001 -- see docstring: forfeiting the episode is worse
+        try:
+            step = getattr(obs, "step", None)
+            if step is None and isinstance(obs, dict):
+                step = obs.get("step")
+            print(f"[agent] unhandled exception at step {step}; returning PASS",
+                  file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
+            sys.stderr.flush()
+        except Exception:  # noqa: BLE001 -- reporting must never end the episode
+            pass
+        return _fallback_action()

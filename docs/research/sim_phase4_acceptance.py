@@ -80,7 +80,15 @@ def run_batch(opponent: str, episodes: int) -> list[dict]:
             result=metrics.result, no_ops=metrics.silent_no_ops,
             plants=metrics.plants_lost_unwatered, animals=metrics.animals_lost_unfed,
             discards=metrics.shed_discard_events,
-            p95=metrics.turn_ms_percentile(95), worst=max(durations) * 1000.0,
+            # Both keys are named `_ms` on purpose. `turn_ms_percentile` already returns
+            # milliseconds; `turn_durations_seconds` does not. Conflating the two printed
+            # a 934 ms p95 next to a 98 ms worst turn -- arithmetically impossible, which
+            # is what surfaced it -- and the correction was applied to `summarise()` but
+            # missed here, so the progress line went on reporting `p95=548.00ms` against a
+            # 1,000 ms budget while the summary correctly said 0.55 ms (Phase 4 review
+            # finding R5). Multiply exactly once, at the point the unit is established.
+            p95_ms=metrics.turn_ms_percentile(95),
+            worst_ms=max(durations) * 1000.0,
             egg=_sold_units(env, 0, "EGG"), melon=_sold_units(env, 0, "MELON"),
             fert=_sold_units(env, 0, "FERTILIZER"), wool=_sold_units(env, 0, "WOOL"),
             fert_got=fert_got, fert_avail=fert_avail,
@@ -88,7 +96,7 @@ def run_batch(opponent: str, episodes: int) -> list[dict]:
         print(f"  {opponent:<8} seed {i+1:>2}: ${results[-1]['money']:>9,.0f} "
               f"vs ${results[-1]['opp']:>8,.0f}  {results[-1]['result']:<5} "
               f"no_ops={results[-1]['no_ops']:>3} losses={results[-1]['plants']}p/"
-              f"{results[-1]['animals']}a  p95={results[-1]['p95']*1000:.2f}ms")
+              f"{results[-1]['animals']}a  p95={results[-1]['p95_ms']:.2f}ms")
     return results
 
 
@@ -96,8 +104,8 @@ def summarise(label: str, rows: list[dict]) -> None:
     n = len(rows)
     mean = sum(r["money"] for r in rows) / n
     monies = sorted(r["money"] for r in rows)
-    worst_p95 = max(r["p95"] for r in rows)
-    worst_turn = max(r["worst"] for r in rows)
+    worst_p95 = max(r["p95_ms"] for r in rows)
+    worst_turn = max(r["worst_ms"] for r in rows)
     print(f"\n### {label} -- {n} episodes")
     print(f"  final money    mean ${mean:,.0f}   min ${monies[0]:,.0f}   max ${monies[-1]:,.0f}")
     print(f"  >= $25,000     {sum(1 for m in monies if m >= 25_000)}/{n} episodes"

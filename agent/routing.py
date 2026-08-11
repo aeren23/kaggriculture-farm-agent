@@ -121,44 +121,14 @@ _FEED_DAYS_BUFFER = 3
 # reserves were blown through every time several animals needed feeding on
 # the same turn, and animals starved as a direct result.
 _PICKUP_BATCH = 1
-_STEADY_STATE_DAY = 15  # section 6.5: hand off to the section 1.6 portfolio
-# Quadrants wanted during the opening, including the one the farm starts with.
-#
-# 2, not the 3 that section 6.5's opening describes, and this is a measured choice
-# rather than a transcription of the prose -- if you came here asking why the code
-# contradicts the design doc, this is the answer. The old day-pinned placeholder
-# *intended* 3 (day-0 land, then a second around day 10) but only ever *achieved* 2,
-# because the day-10 attempt met $165 against a $2,000 price and was never retried.
-# Phase 3.5's retry finally makes the 3rd quadrant reachable -- and measuring it shows
-# reaching it is a **loss**. That is the same effect section 2.4a measured at full
-# scale (buying all four quadrants loses ~$5,000): the crew cannot work the tiles it
-# already has, so more land is more watering obligation with no more hands.
-#
-# Measured configurations (CLAUDE.md rule 7 -- both are required because this value
-# ships), 8 seeds each, mean final money for target 2 vs target 3:
-#
-#   default_intent (shipped)   vs pass    23,388 -> 15,868   (-7,520)
-#                              vs mirror  21,067 -> 10,862   (-10,205, health gate DIRTY)
-#   P2 x M2 (Phase 4 draft)    vs pass    35,552 -> 34,652   (-900)
-#                              vs mirror  27,071 -> 26,209   (-862)
-#
-# The direction is the same under both, so 2 is safe to ship -- but note the magnitude
-# is ~10x larger under the intent that actually ships, and target 3 vs a mirror
-# opponent breaks the health gate outright. An earlier draft of this comment cited only
-# the P2 x M2 figures, which understated the case by an order of magnitude; that is
-# precisely the single-configuration trap rule 7 exists to prevent.
-#
-# So the retry is the fix, and the target stays where measurement puts it. Keeping 2
-# is not a no-op: the old code reached 2 only because day 0 happens to be affordable
-# ($3,000 starting money against a $1,000 first quadrant). A standing target reaches
-# it on whatever day funds allow instead of depending on that.
-#
-# **Phase 4 owns this number.** Revisit once crew throughput improves -- land pays for
-# itself only when there is capacity to work it. Note the tradeoff if it is revisited:
-# a target of 3 loses the money above but also loses *fewer animals* (0.75/episode
-# against 2.38), because the extra tiles dilute the crop-tile churn.
-_LAND_TARGET_QUADRANTS = 2
-_LIQUIDATION_DAY = 25  # section 2.5: front-run the opponent's forced endgame dump
+
+# Policy thresholds shared with `portfolio.py` live in `constants.py` (CLAUDE.md rule 4).
+# They used to be duplicated here, which let Layer A's copy drift from the one
+# `default_intent` below reads. The land-target value carries its rule 7 measurement
+# record at its definition there, not here.
+_STEADY_STATE_DAY = constants.STEADY_STATE_DAY
+_LAND_TARGET_QUADRANTS = constants.LAND_TARGET_QUADRANTS
+_LIQUIDATION_DAY = constants.LIQUIDATION_DAY
 
 
 # --------------------------------------------------------------------------
@@ -1054,11 +1024,11 @@ def default_intent(day: int) -> DayIntent:
             crop_targets={"CARROT": 14, "WHEAT": 16},
             sell_floor={},
         )
-    floors = {"MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80}
+    floors = dict(constants.SELL_PRICE_FLOORS)
     if day >= _LIQUIDATION_DAY:
         # Section 2.5's endgame dump, expressed through the intent now that
         # `_sell_orders` no longer applies it behind Layer A's back (N3).
-        floors = {item: 1 for item in floors}
+        floors = {item: constants.LIQUIDATION_PRICE_FLOOR for item in floors}
     return DayIntent(
         hire_hands=10,
         land_target=1,  # steady state: no further expansion (see the docstring)

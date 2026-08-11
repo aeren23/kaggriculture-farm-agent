@@ -274,18 +274,29 @@ as v1 runs.
 >
 > | Line | Modelled | **Measured (per episode)** |
 > |---|---|---|
-> | Eggs | ~900 units, +$36,000 | **110 units** |
-> | Melon | ~90 units, +$15,000-21,700 | **86 units** |
-> | Fertilizer | ~400 units, +$15,000-24,000 | **64 units** (88% of what the herd made available) |
-> | Wool | 2 sheep sold early, +$6,000-7,700 | **2 units** |
+> | Eggs | ~900 units, +$36,000 | **~144 units** |
+> | Melon | ~90 units, +$15,000-21,700 | **~115 units** |
+> | Fertilizer | ~400 units, +$15,000-24,000 | **~89 units** (88% of what the herd made available) |
+> | Wool | 2 sheep sold early, +$6,000-7,700 | **~4 units** |
 > | **Net final money** | **~$55,000-73,000** | **$40,065 vs `starter`, $40,261 vs `random`** |
 >
-> **The model's egg line was the big error -- 900 units assumed against 110 measured,
-> roughly 8x.** It assumed ~20 geese; the farm sustains ~5-8 (§2.1a, §2.4a), and the
-> herd ceiling is a crew-throughput limit rather than a portfolio one. Melon is the line
-> the model got right. Wool is effectively unrealised: 2 sheep were bought but the season
-> ends before wool accumulates, so §1.6's "1-2 sheep" is worth revisiting on its own
-> evidence.
+> **Volume figures corrected 2026-08-11 by the Phase 4 merge review.** They first read
+> 110 / 86 / 64 / 2. Those came from `sim_phase4_acceptance._sold_units`, which infers a
+> sale from the **shed delta** on turns carrying a `SELL` order -- but §2.2's whole design
+> is same-turn `HARVEST -> PLACE -> SELL`, so a delivery lands in the shed inside the same
+> state transition and cancels part of that delta. Re-derived by counting units actually
+> harvested/collected across 8 seeds vs `starter`, with **zero** of any of these items
+> left in the shed or in unit inventories at episode end (so harvested == sold): eggs
+> 144, melon 115, fertilizer 89, wool 3.9. The helper understated every line by roughly a
+> quarter. The **net money** row was never affected -- it comes from `run_log.jsonl`, not
+> from that helper.
+>
+> **The model's egg line is still the big error -- 900 units assumed against ~144
+> measured, roughly 6x.** It assumed ~20 geese; the farm sustains ~5-8 (§2.1a, §2.4a),
+> and the herd ceiling is a crew-throughput limit rather than a portfolio one. **Melon
+> the model did not "get right" -- it undershot it**, ~90 modelled against ~115
+> delivered, which is §1.7's always-replant decision paying off. Wool is effectively
+> unrealised at ~4 units, so §1.6's "1-2 sheep" is worth revisiting on its own evidence.
 >
 > Measured finishes still clear §5.3's $25,000 v1 gate comfortably (20/20 episodes, min
 > $35,975), so the *decisions* the model informed hold even though its magnitude did not.

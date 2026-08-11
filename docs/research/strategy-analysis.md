@@ -1,7 +1,7 @@
 # Kaggriculture Strategy Analysis
 
 > Research output. Answers the five questions in the research brief. Sources: local
-> game docs (`docs/game/kaggriculture-*.md`, `docs/CLAUDE.md`) plus live web research
+> game docs (`docs/game/kaggriculture-*.md`, `CLAUDE.md`) plus live web research
 > where useful. **Research-scope note:** the Kaggriculture Discussion forum and public
 > notebooks on kaggle.com are client-rendered (JS SPA) and returned no extractable text
 > through available fetch tooling — only page titles came back. Search-engine snippets

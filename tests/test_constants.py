@@ -199,14 +199,83 @@ def test_farm_hand_cost_mult_also_matches_the_config_default():
     assert constants.FARM_HAND_COST_MULT == _engine_config_defaults()["farmHandCostMult"]
 
 
+# --- Project policy thresholds (not engine mirrors) --------------------------
+#
+# These cannot be checked against engine source -- they are decisions this project
+# made. They are verified two ways instead: the shipped value is pinned here (so a
+# change has to be deliberate and has to restate its evidence), and each is asserted
+# to have exactly ONE definition, since duplicating them across `portfolio.py` and
+# `routing.py` is what CLAUDE.md rule 4 exists to prevent and is what Phase 4's
+# housekeeping pass had to undo.
+
+def test_policy_thresholds_hold_their_measured_values():
+    """Pins the shipped values. Changing one should require changing this test, which
+    is the prompt to restate the rule 7 evidence at the constant's definition."""
+    assert constants.LIQUIDATION_DAY == 25            # section 2.5
+    assert constants.LIQUIDATION_PRICE_FLOOR == 1     # unsold inventory scores zero
+    assert constants.STEADY_STATE_DAY == 15           # section 6.5
+    assert constants.LAND_TARGET_QUADRANTS == 2       # section 2.4b, measured
+    assert constants.SELL_PRICE_FLOORS == {
+        "MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80,
+    }
+
+
+def test_policy_thresholds_are_floored_products_only():
+    """WHEAT and EGG must never gain a floor: `above_func: log` makes their glut curves
+    near-flat, so holding them back protects nothing and just risks an unsold shed."""
+    for item in constants.SELL_PRICE_FLOORS:
+        assert item in constants.PRODUCTS, f"{item} is not a tradeable product"
+    assert "WHEAT" not in constants.SELL_PRICE_FLOORS
+    assert "EGG" not in constants.SELL_PRICE_FLOORS
+
+
+def test_policy_thresholds_are_defined_once_not_duplicated_per_module():
+    """CLAUDE.md rule 4. Before Phase 4's housekeeping pass, `_LIQUIDATION_DAY`,
+    `_LAND_TARGET_QUADRANTS` and the sell-floor dict were each written out twice --
+    once in `portfolio.py` and once in `routing.py` -- so Layer A's copy could drift
+    from the one `routing.default_intent` reads. This fails if a literal copy comes
+    back, while still allowing a module-local alias that reads from `constants`.
+    """
+    import ast
+
+    agent_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agent")
+    banned_literals = {25, 15, 2, 120, 100, 40, 80}
+    aliased_names = {
+        "_LIQUIDATION_DAY", "_LIQUIDATION_FLOOR", "_STEADY_STATE_DAY",
+        "_LAND_TARGET_QUADRANTS", "_SELL_FLOOR",
+    }
+    for module in ("portfolio.py", "routing.py"):
+        path = os.path.join(agent_dir, module)
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read(), filename=module)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            if not any(name in aliased_names for name in names):
+                continue
+            assert not (isinstance(node.value, ast.Constant)
+                        and node.value.value in banned_literals), (
+                f"{module}: {names} is a literal again -- read it from agent.constants"
+            )
+            assert not isinstance(node.value, ast.Dict), (
+                f"{module}: {names} is an inline dict again -- "
+                f"read it from agent.constants.SELL_PRICE_FLOORS"
+            )
+
+
 # --- Guard against silent drift ---------------------------------------------
 
 def test_no_constants_module_value_is_unverified():
     """Fails if `agent/constants.py` grows a new public value that no test above
     covers -- the whole point of F2 was that unverified constants accumulate
-    silently. Add the new value to this list *and* give it a real assertion.
+    silently. Add the new value to the right list *and* give it a real assertion.
+
+    Two lists, because the two kinds are verified differently: engine mirrors are
+    diffed against engine source, project policy values are pinned by
+    `test_policy_thresholds_hold_their_measured_values`.
     """
-    verified = {
+    verified_against_engine = {
         "CROPS", "ANIMALS", "PRODUCTS", "MARKET_I0", "PRICE_FLOOR", "MARKET_PARAMS",
         "SHOPS", "TOWN_CENTER_PRODUCTS", "TOWN_CENTER_DEMAND_SCHEDULE",
         "LAND_ORDER", "LAND_PRICES", "FARM_HAND_COST_MULT",
@@ -214,6 +283,11 @@ def test_no_constants_module_value_is_unverified():
         "STARTING_MONEY", "WEED_SPAWN_CHANCE", "TOWN_SHOP_UNLOCK_INTERVAL",
         "TOWN_SHOP_SELL_INTERVAL", "TOWN_CENTER_SELL_INTERVAL",
     }
+    project_policy = {
+        "LIQUIDATION_DAY", "LIQUIDATION_PRICE_FLOOR", "STEADY_STATE_DAY",
+        "SELL_PRICE_FLOORS", "LAND_TARGET_QUADRANTS",
+    }
+    verified = verified_against_engine | project_policy
     public = {
         name for name in vars(constants)
         if not name.startswith("_") and name.isupper()
