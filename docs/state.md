@@ -7,12 +7,160 @@
 
 ## Current Phase
 
-### **Phase 5 (first live submission + hardware canary) — in progress. CLI/auth/bundle/canary done and locally validated; `kaggle competitions submit` not yet run, by explicit design.**
+### **Phase 5 — SUBMITTED and on the ladder. Canary data is in and has already paid for itself twice: the derate is far better than assumed, and it caught a live-configuration mismatch that invalidated a season of local melon evidence.**
 
-Everything up to the actual submission is finished and independently verified this
-session. **285 tests pass** (was 274, +11 for `tests/test_canary.py`), and the canary
-wiring is confirmed behaviour-neutral: seeds 1-5 vs `starter` finish at exactly their
-pre-canary totals.
+Submission `55434445` ("v1 heuristic + canary") is `COMPLETE`. Three episodes have run:
+the Validation episode (91997046) and two public ladder matches (91997638, 91998588).
+**285 tests pass**; the canary wiring is behaviour-neutral (seeds 1-5 vs `starter` finish
+at exactly their pre-canary totals).
+
+**Ladder results — 9W-11L over 20 public episodes.** Rating 600.0 → 415.4 (after two
+opening losses) → **502.2** now. All 20 finished `DONE` on both sides; no crash, timeout
+or error. Full analysis: `docs/research/ladder-performance-analysis.md`.
+
+**The single most important number in that dataset:**
+
+| | mean | sd | sd as % of mean |
+|---|---|---|---|
+| **Our** final money | $30,835 | $4,844 | **16%** |
+| **Opponent** final money | $30,821 | $18,716 | **61%** |
+
+**Our score barely moves; theirs varies hugely — so outcomes are decided by which
+opponent we drew, not by how we played.** We score *more* in our losses ($31,427) than in
+our wins ($30,112), and our money curve is statistically identical in both at every
+checkpoint. We beat underdeveloped bots **6-0** and competent ones **1-10**
+(animal-heavy 1-5, melon-heavy 0-4, wheat-heavy 0-1).
+
+**Where losses happen: the late game.** Even in games we lost we were **ahead at day 20
+by +$5,425**, lost the lead at day 24, and finished −$10,704. Our income rate *falls*
+from $1,954/day (d10-20) to $1,117/day (d20-29); strong opponents accelerate to
+**$4,066/day**. Our economy is a front-loaded one-shot melon harvest plus a thin
+egg/fertilizer trickle, with no compounding late-game engine.
+
+**Canary answers — both of §6.1's open questions resolved, now across all 20 episodes.**
+
+| | measured over 20 episodes / 80 probes |
+|---|---|
+| `CANARY_ENGINE_IMPORT=OK` | **20/20** |
+| `interpreter()` derate vs dev machine | **1.46x** (range 0.79-3.05x) |
+| `deepcopy` derate | **3.16x** (range 1.53-6.58x) |
+| worst p95 / worst single turn | **1.13 ms / 102.7 ms** (budget 1,000 ms) |
+| `actTimeout` violations | **0** |
+
+The engine **is** importable live, so Phase 6 need not vendor it. The assumed **8x derate
+was pessimistic** — at the measured rates a 24-turn day-rollout costs ~5.7 ms, giving on
+the order of **170 day-rollouts/turn** against §2.3's assumed ~41. Timing safety is now a
+confirmed pattern, not a two-episode assumption.
+
+### The configuration finding, and the re-validation it forced (2026-08-11)
+
+**The live competition runs `townCenterSellInterval: 24`. Every simulation this project
+has ever run used the pip package's default of 12, because none of them set it.** Found
+by reading the live replay's configuration block. Now recorded permanently in
+`agent-design.md` **§6.8**, alongside the full live-vs-default config table — a record
+the project previously did not have.
+
+Why it matters: that parameter halves town-centre absorption, and **melon is the only
+product whose sole market sink is the town centre**. Live melon absorption is **~70
+units/season, not the ~140** every prior melon decision was measured against.
+
+**Re-validated, and both §1.7 decisions survived — no code change warranted.** 192
+episodes, shipped `portfolio.py` as base Layer A, 8 seeds, both opponents, both intervals,
+health gate clean in all 24 cells. Evidence:
+`docs/research/simulation-results-town-interval.md`.
+
+- **"Always replant" holds** — wins all four arms. **But its margin under live contention
+  is now inside the seed spread**: mirror × interval 24 gives +$755 over never-replanting
+  against a per-seed sd of $2,318 (6/8 seeds), down from +$4,146 at the old interval.
+  Reported as inside-noise rather than dressed up. Still the right call — it is never the
+  loser and an empty tile earns nothing — but a weak preference under contention now.
+- **~15-tile first cycle holds decisively.** The intuition that halved absorption should
+  favour a smaller position is **refuted in all four arms** (live `pass`: $38,103 at 15
+  tiles vs $28,024 at 10 vs $21,475 at 6).
+- **Fertilizer is unaffected, and structurally so** — it is excluded from
+  `TOWN_CENTER_PRODUCTS` entirely, so the parameter has no path to it at any value. §1.6a
+  needed no numeric change; its table and the 493-unit figure reproduce exactly.
+- **§1.3's numbers needed no correction either** — they are pure price-curve properties
+  with no interval term, verified rather than assumed.
+
+The interval correction's predicted effect is **visible in live play**: against opponents
+committing ≥16 melon tiles (6 episodes) we average $27,372 and go 2W-4L; against the rest
+(14 episodes) $32,319 and 7W-7L. Melon finished at or near the $1 floor in 4 of 20.
+
+### RESOLVED 2026-08-11: cows replace geese as the core engine. §1.6 is overturned.
+
+The open question below was tested by simulation the same day it was raised. **Verdict:
+the field is right and §1.6 was wrong.**
+
+Measured with the shipped `portfolio.py` as the base Layer A (only the animal allocation
+varying), driving shipped `routing.py`, 8 seeds, **`townCenterSellInterval: 24`**, health
+gate clean in every cell:
+
+| candidate | vs `pass` | **MIRROR (decisive)** | vs ladder cow archetype |
+|---|---|---|---|
+| baseline: 20 geese, 0 cows (shipped) | $38,103 | **$26,413** | $27,239 |
+| 20 geese + 5 cows | $34,654 | $26,041 *(inside noise)* | $26,683 |
+| 8 geese + 12 cows | $34,654 | $26,041 *(inside noise)* | $26,683 |
+| **0 geese, 16 cows** | **$60,247** | **$48,172** | **$48,172** |
+| | +$22,144, 8/8 | **+$21,759, 8/8, SEPARATED** | +$20,933, 8/8 |
+
+**The free-rider hypothesis is refuted, and not narrowly.** Mirror self-play is exactly
+the scenario that should have collapsed milk through its 76-unit floor, and it does not:
+both players running cows still finishes with milk **194 units *below* `I0`** — scarce,
+not glutted. The feed gate caps every player at ~5–6 animals (~111 milk units) against
+~520 units of season absorption. Break-even against eggs needs an opponent fielding
+**~26 cows**; the ladder maximum ever observed is 11.
+
+**Mechanism:** at the *same* herd size (~5–6), 111 milk units at ~$290 beats 167 eggs at
+~$43. Milk's base is $160 vs egg's $50, cows cost ~⅓ the harvest actions (interval 2 /
+`max_held` 6 vs 1/4), and animal losses fall **2.4 → 0.0**.
+
+**Root cause of the original error:** "milk floors at 76 units" is a *standing oversupply*
+threshold, not a season cap — and milk's absorption drains **7.4× faster than melon's**.
+This is the same standing-oversupply-vs-flow conflation behind the
+`townCenterSellInterval` error, now the second time it has produced a wrong portfolio
+conclusion.
+
+**Critical implementation note:** adding cows *alongside* geese does not work — geese are
+purchased first and consume the feed gate's allowance, so both middle candidates measured
+inside noise. The change **replaces** geese (`geese_target` → 0), it does not supplement
+them.
+
+**`agent/portfolio.py` is unchanged** — this was a planning pass. The follow-up is scoped
+in `docs/research/simulation-results-cow-portfolio.md`: `DayIntent.cow_target` plus two
+small `routing.py` patches (reference implementations in `sim_cow_portfolio.py`), the
+portfolio targets, a constants entry, test coverage, and a fresh acceptance baseline.
+
+**Still open:** sheep/wool got no equivalent test (wool realises ~$229/unit) — now Open
+Question 8.
+
+---
+
+### The open question as originally raised (2026-08-11, now resolved above)
+
+**The entire competitive field has inverted our portfolio, and milk is trading at double
+its base price.** Not one opponent in 20 episodes ran 4+ geese (mean 0.7, max 3); 9 of 20
+ran 4+ cows, and the top scorers run 6-11. Measured across all 20 episodes, **milk ends
+the season at a mean $310 against its $160 base** (below `I0` in 20/20 — chronically
+under-supplied), wool at $229 vs $200, while egg sits at $55 vs $50. At realized ladder
+prices a cow is worth roughly **4x a goose per animal**, for fewer actions.
+
+`agent-design.md` §1.6 sets cow = 0 and geese ≈ 20. **This is not yet evidence that §1.6
+is wrong** — milk floors at just +76 units of oversupply, so the premium may be a
+free-rider effect that vanishes the moment we compete for it (one episode already shows
+wool at $1), and the under-supply may be an artifact of a field that is hours old. But
+the project has never tested a cow, and this is the biggest unexplained gap in the data.
+**Recommended next step is a measurement, not a portfolio change** — see the analysis
+doc's §9.
+
+**Two previously-held beliefs are refuted by the 20-episode data:**
+- **R1's herd cap is not why we lose.** It reproduces exactly (peak geese mean 6.6, range
+  5-8) but does **not** separate wins from losses (6.8 vs 6.5). It caps our level; it does
+  not decide games.
+- **Coop overbuilding does not steal crop tiles.** Behaviour is sharply bimodal (9
+  episodes peak at 5-8 coops, 11 at 45-50), but a tile census shows **25-35 tiles sit
+  empty every day** even in low-coop episodes. Tiles were never the constraint — crew
+  throughput and the hour-9 planting cutoff are (§2.4a).
 
 **Kaggle CLI, auth, membership — done, with one real bug found and fixed.** `kaggle` was
 already a pinned dev dependency and credential files already existed, but auth failed
@@ -155,13 +303,10 @@ yet submitted**
 
 ## What's In Progress / Unfinished
 
-- **The actual submission.** `kaggle competitions submit kaggriculture -f
-  submission.tar.gz -m "v1 heuristic + canary"` — deliberately not run this session; see
-  `docs/project_plan.md`'s Phase 5 Handoff section for the exact commands and what to
-  check/record afterward.
-- **Everything gated on that submission**: the measured hardware derate (§6.1), the
-  recomputed rollout budget (§2.3), the sandbox engine-import result, and real ladder
-  episode/rating results.
+- **Record the canary results into the design docs.** The numbers are measured and in
+  hand (above), but `agent-design.md` §6.1 still states the assumed 8x derate and §2.3
+  still sizes the rollout budget from it. Phase 5's remaining Done Means items are
+  bookkeeping now, not measurement.
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s docstring
   documents the schema meanwhile.
 - ~~Deadline discrepancy flagged, not resolved.~~ **Resolved** — see the current-phase
@@ -172,28 +317,59 @@ yet submitted**
 
 ## Next Steps
 
-1. **Developer runs the Phase 5 submission** (see Handoff section in
-   `docs/project_plan.md`). Everything else in Phase 5's scope is ready.
-2. **Record the results**: derate factor, rollout budget, sandbox-import decision,
-   episode/rating data — all in the specific documents Phase 5's Done Means names.
-3. **Phase 6 — v2 planner**, sized to the *measured* budget once Phase 5 completes. Owns
-   the R1 feed-flow gate along with the rollout work. Has roughly one extra week of
-   margin against the corrected September 30 deadline than previously assumed — see
-   `docs/project_plan.md`'s Phase 5 "Review before authorizing Phase 6" note.
-4. **Phases 7-8 — second submission (canary removed), conditional v3.**
+1. ~~Portfolio re-evaluation experiment.~~ **DONE 2026-08-11 — cows win decisively.**
+   Superseded by the item below.
+2. **Implement the cow portfolio.** Tightly scoped in
+   `docs/research/simulation-results-cow-portfolio.md`: `DayIntent.cow_target` and two
+   `routing.py` patches (reference implementations already written in
+   `sim_cow_portfolio.py`), `geese_target` → 0 with `cow_target` ~16 in `portfolio.py`,
+   a constants entry with its rule 7 evidence, test coverage, and a fresh acceptance
+   baseline at `townCenterSellInterval: 24`. This is the highest-value change available:
+   +$21,759/episode under the decisive arm, against a current live mean of $30.8k.
+3. **Close out Phase 5's bookkeeping**: write the measured derate (1.46x/3.16x) into
+   `agent-design.md` §6.1, the recomputed rollout budget (~170 day-rollouts/turn) into
+   §2.3, the vendor-or-import decision, and the ladder results into Phase 5's Done Means.
+4. **Re-run the v1 acceptance batch at `townCenterSellInterval: 24`** — now doubly owed,
+   since the $40,065 headline describes both the wrong config *and* the superseded
+   portfolio. Folds naturally into step 2.
+5. **R1's feed-flow gate** — still worth fixing, and the sequencing logic held: the feed
+   gate is exactly what caps the cow herd at ~5-6, so it should be re-derived for the new
+   animal mix rather than the old one.
+6. **Test sheep/wool the way cows were just tested** (Open Question 8) — wool realises
+   ~$229/unit and was held fixed at 2 throughout this experiment.
+7. **Phase 6 — v2 planner**, sized to the measured budget. Has roughly one extra week of
+   margin against the corrected September 30 deadline.
+8. **Phases 7-8 — second submission (canary removed), conditional v3.**
 
 ## Blockers / Open Questions
 
-- **Phase 5's submission is the only remaining blocker on this phase.** Everything
-  leading up to it is done and locally validated.
-- **Unverified until submission: the 8x hardware derate.** Gates the v2 rollout budget.
-  The canary that will measure it is implemented, tested, and its own cost is confirmed
-  bounded (~15-22 ms observed locally, well under `actTimeout`).
-- **The feed gate is a stock test, not a flow test (R1).** Costs ~$800/episode and drives
-  the animal-loss regression. Tracked under Known Risks; owner Phase 6.
-- **Melon-race dynamics still unvalidated.** §1.8's rows 2 and 3 are unexercised and row 3
-  has never fired — peak observed opponent commitment in self-play is 12 tiles against the
-  16-tile threshold. Ladder replays are the first real test.
+- ~~Unverified: the 8x hardware derate.~~ **RESOLVED by the canary** — 1.79x for
+  `interpreter()`, 5.00x for `deepcopy`, engine import works live. Needs writing into
+  §6.1/§2.3.
+- **Local simulation still defaults to `townCenterSellInterval: 12` unless a harness sets
+  24.** §6.8 records the live value, but nothing enforces it — any future melon work that
+  forgets is measuring a game the competition is not running. The v1 acceptance numbers
+  in §1.9/§5.3 were all taken at 12.
+- ~~Is §1.6's portfolio right?~~ **RESOLVED 2026-08-11: no — cows replace geese**
+  (+$21,759, 8/8 seeds, mirror-decisive). The cow rejection *did* rest on reading milk's
+  76-unit standing-oversupply threshold as a season cap. Now a scoped implementation task,
+  not an open question. **Sheep/wool remains untested** (Open Question 8).
+- **The feed gate is a stock test, not a flow test (R1).** Reproduces live (animal losses
+  2.70/episode vs 2.85 local). Confirmed *not* to be what decides games. Tracked under
+  Known Risks; sequenced after the portfolio question.
+- **Our late game has no engine.** Income decays $1,954/day → $1,117/day while strong
+  opponents accelerate to $4,066/day. This is the mechanism behind every loss and is a
+  Layer A property, not a search-quality one.
+- **Melon-race dynamics: partially validated, and the open part got sharper.** §1.8's
+  **row 3 fired for the first time in live play** and behaved as designed; contested
+  melon measurably costs ~$4,900 and flips the record (2W-4L vs 7W-7L). What remains open
+  is whether always-replant is right against a melon-*heavy* opponent: mirror self-play
+  only contests melon with our own 15-tile posture cap, while live opponents commit 22-25
+  tiles and floor the market. Open Question 6.
+- **Field maturity is a moving target.** These 20 episodes are from the competition's
+  first hours. Both the milk premium and the melon contention rate may shift as the field
+  converges — any strategy conclusion drawn now should be re-checked as episodes
+  accumulate.
 - **No competitive intelligence.** Kaggle's forum and notebooks are JS-rendered and could
   not be read by available tooling. We will learn what the field does from ladder results,
   not in advance.

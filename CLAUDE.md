@@ -145,9 +145,14 @@ writing any action logic:**
 - **Wheat and egg use `above_func: log` with `above_target: 0.20`** — their glut curves
   are effectively flat (egg still ~$38 after 800 units sold). They are the only products
   that scale indefinitely.
-- **Melon appears in no shop's demand list.** Its only sink is the town center
-  (2/day → 4 after day 10 → 8 after day 20; ~140 units all season). It is a bounded
-  prize, not a renewable one.
+- **Melon appears in no shop's demand list.** Its only sink is the town center, which
+  makes it the **only** product exposed to `townCenterSellInterval` — and the live
+  competition runs that at **24**, not the package default of 12 that local simulation
+  uses unless you set it (`agent-design.md` §6.8). Live absorption is therefore
+  **1/day → 2 after day 10 → 4 after day 20, ~70 units all season** — half the ~140 this
+  project assumed until 2026-08-11. It is a bounded prize, not a renewable one, and a
+  smaller one than it looked. **Any melon measurement must state the interval it ran
+  under** (rule 7).
 
 **Yield caps — `max_yield` means three different things. Do not read it as one rule:**
 - **One-time crops** (wheat/carrot/melon): cap on `yield_units` accumulated via watering.
