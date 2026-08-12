@@ -10,8 +10,12 @@
 > **The live Kaggle submission (`55434445`) runs the geese-centric portfolio. `master`
 > runs cows.** Phase 5's original bundle was built and submitted before Phase 4b existed,
 > so every ladder episode you can download — and every rating number below — describes
-> the **superseded** agent, not the one in the repository. Local acceptance says the
-> current code is worth ~$59.6k against the submitted build's ~$40k.
+> the **superseded** agent, not the one in the repository. Local acceptance says `master`
+> is worth ~$59.6k against the submitted build's ~$40k — **and there is now a further
+> +$10k sitting on an unmerged branch** (`phase6-feed-gate-topup`, ~$69.7k, §6.9's feed
+> top-up) that the bundle below does not yet include. Three tiers exist right now: the
+> live submission (~$40k), `master`/the built bundle (~$59.6k), and the unmerged branch
+> (~$69.7k) — do not conflate them.
 >
 > **2026-08-12: `submission.tar.gz` has been rebuilt from the merged `master` and fully
 > validated** (self-containment, both `env.run` smoke tests, health checklist, size —
@@ -25,6 +29,20 @@
 > runs, the gap stays open and ladder data keeps describing the old agent.
 
 ## Current Phase
+
+### **Feed-gate top-up (Known Risk R1, §6.9) — IMPLEMENTED 2026-08-12, branch `phase6-feed-gate-topup`, NOT YET MERGED.** Same review bar as Phase 4b, not a short confirmation pass — this changes core portfolio economics again.
+
+One market `BUY_PRODUCT WHEAT` order/turn (`agent/routing.py`'s new `_wheat_topup_order`)
+relaxes feed *supply*; `feedable_herd_growth` and every other gate/reserve function are
+byte-for-byte unchanged, per the planning pass's finding that four flow-based gate
+redesigns all lost money and the stock test was never the problem
+(`docs/research/simulation-results-feed-gate.md`). Fresh acceptance run at the live
+`townCenterSellInterval: 24`: **$69,692 mean vs `starter` / $69,567 mean vs `random`,
+20/20 above the $25,000 gate, zero animal losses across all 40 episodes** — supersedes
+Phase 4b's $59,644/$59,386 baseline below, pending merge. 296 tests pass (was 286; +10
+for the top-up, including the load-bearing regression test confirmed to fail on pre-fix
+`master`). Full detail: `docs/project_plan.md`'s Known Risks R1 entry and
+`agent-design.md` §6.9.
 
 ### **Phase 4b — MERGED to `master` 2026-08-12 after a full review pass.** Replaces geese with cows as v1's core animal engine per §1.6's 2026-08-11 reversal (below). Fresh acceptance run at the live `townCenterSellInterval: 24`: **$59,644 mean vs `starter` / $59,386 vs `random`, 20/20 episodes above the $25,000 gate, zero animal losses across all 40 episodes** — supersedes Phase 4's $40,065 geese-centric baseline, not an additional data point alongside it. Full detail in `docs/project_plan.md`'s Phase 4b section and `agent-design.md` §1.9. 286 tests pass.
 
@@ -160,6 +178,97 @@ research harness: **$59,644 mean vs `starter` / $59,386 vs `random`, 20/20 above
 $25,000 gate, zero animal losses across all 40 episodes** (research sweep had projected
 2.4 → 0.0; the full acceptance run landed at exactly 0). 286 tests pass. Full detail:
 `docs/project_plan.md`'s Phase 4b section, `agent-design.md` §1.9/§5.3.
+
+### RESOLVED AND IMPLEMENTED 2026-08-12: Known Risk R1 — and the diagnosis inverts. Do not redesign the gate; buy the feed.
+
+> **Not yet on `master`.** Committed on branch `phase6-feed-gate-topup`. Per this
+> project's standing boundary, this changes core portfolio economics again and gets the
+> same depth of review as the Phase 4b cow-portfolio change, not a short confirmation
+> pass — the developer's go/no-go, not a solo merge.
+
+R1 held that `feedable_herd_growth` tests a shed **stock** where it should test a **flow**,
+and that this was the binding constraint on the whole animal portfolio. **Four gate
+redesigns were built and measured. Every one lost money in both arms.** What works is
+leaving the gate exactly as shipped and relaxing the wheat *supply* with one
+`BUY_PRODUCT WHEAT` order per day.
+
+| | **mirror (decisive)** | vs `pass` | vs ladder archetype |
+|---|---|---|---|
+| shipped baseline | $48,172 | $60,247 | $48,332 |
+| **+ wheat top-up (lookahead 4, to day 21)** | **$54,907** | **$69,295** | **$57,383** |
+| | **+$6,734, 8/8** | **+$9,048, 8/8** | **+$9,051, 8/8** |
+| peak herd | 6.5 → **10.0** | 7.2 → **10.1** | 6.5 → **10.0** |
+| animal losses | 0.00 → **0.00** | 0.00 → **0.00** | 0.00 → **0.00** |
+
+Health gate clean on all 24 episodes (0 postcondition failures, 0 shed discards, 0 plant
+losses). Configuration: shipped `portfolio.decide` as Layer A, seeds 1–8,
+`townCenterSellInterval: 24`. Evidence: `docs/research/simulation-results-feed-gate.md`,
+script `docs/research/sim_feed_gate.py`. Decision + implementation scope:
+`agent-design.md` **§6.9**.
+
+**Why R1's diagnosis was half wrong, and it was the load-bearing half.** Sustained wheat
+production is **~5.5 units/day against a herd of 5 eating 5/day** — the gate's negative
+headroom is *accurate*, not an artifact of reading the wrong variable. Production is also
+**bursty** (one `HARVEST` per tile per ~5 days; standing tiles swing 1↔13), so a trailing
+3-day mean swings 0.0↔10.0 where shed stock moves smoothly 8→18. **Shed stock is the
+running integral of that flow and `_FEED_DAYS_BUFFER` is its time constant** — the stock
+test is a well-calibrated low-pass filter. Flow gates deadlock on the raw signal: the
+hybrid candidate sat at herd 0 for eight straight days on seed 1.
+
+**Three sub-results worth not rediscovering.** §6.5's original
+`shed + standing_wheat_yield` formula is the *worst* candidate tested (−$19,273 mirror, 6.8
+animals lost) and should be read as refuted, not "dropped for convenience".
+`_FEED_DAYS_BUFFER` is now measured at 1/2/3/4 and **3 wins** — a stock parameter cannot fix
+this in either direction, question closed. Widening `_sell_orders`' wheat reserve is not
+merely null (§2.1a) but **negative** — −$5,888 mirror with animal losses back to 2.62 —
+because retaining stock converts it into a herd the flow cannot feed, which is R1's original
+failure mode returning.
+
+**§1.5 nearly blocked this and should not have.** "Growing beats buying by ~$19,000" is an
+*all-or-nothing* comparison (500 units) misapplied to a *marginal* one (~163 units at
+$35–42 ≈ $840/cow-season against ~$9,700 of milk). That is the **fourth** instance of this
+project substituting an aggregate figure for a marginal one. §1.5 now carries a warning box.
+
+**The symptom is fixed where it can be.** `cow_target` 8 vs 16 now produce different
+episodes for the first time (peak herd 9.4 vs 10.0); 16 vs 24 stay identical because the
+achievable herd tops out near 10. What binds above that is **animal placement throughput**
+(`_fetch_animal_from_shed` is farmer-only, one animal at a time, each needing a pasture) —
+a Layer B/C problem, consistent with §2.4a.
+
+**Implemented the same day.** Four module constants and `_wheat_topup_order` added to
+`agent/routing.py`, inserted into `_market_orders` ahead of the sells;
+`feedable_herd_growth`, `_FEED_DAYS_BUFFER`, `_sell_orders` and `agent/portfolio.py` are
+all untouched, per the scope above. **CLAUDE.md rule 9 added** (aggregate-vs-marginal
+figures), naming this pass's §1.5 near-miss as its fourth occurrence.
+
+**The regression test was confirmed to fail on pre-fix `master` before the fix landed** —
+`tests/test_raising_the_cow_target_changes_the_realized_herd`
+(`tests/test_routing.py`), with `agent/routing.py`'s fix stashed out: `cow_target` 8 and
+16 produced byte-identical peak herds on all 8 seeds checked (7,8,8,6,6,9,6,8, pairwise
+equal), matching the planning pass's finding exactly. Restored and passing. **296 tests
+pass** (was 286; 10 new — the regression test plus 9 covering the top-up's guards:
+cutoff day, no-target, shed-already-sufficient, post-buy pricing, shed-room clamp,
+sell-order sequencing, market-order cap, and a characterization test pinning
+`feedable_herd_growth`'s formula unchanged).
+
+**Fresh 20-episode acceptance run** (`docs/research/sim_feed_topup_acceptance.py`,
+`env.run(["main.py", opponent])`, live `townCenterSellInterval: 24`, `agent/portfolio.py`
+unchanged from Phase 4b so the delta is attributable to the top-up alone):
+
+| | Phase 4b (no top-up) | **With feed top-up** |
+|---|---|---|
+| vs `starter` | $59,644 mean, min $51,895 | **$69,692 mean, min $61,672** |
+| vs `random` | $59,386 mean, min $50,535 | **$69,567 mean, min $60,048** |
+| both | 20/20 above $25,000 gate | **20/20 above gate** |
+| animal losses | 0, all 40 episodes | **0, all 40 episodes — unchanged** |
+| herd (final) | ~5-6 | **8.0 mean, range 7-9** |
+| worst turn / p95 | — | **134.5 ms / 1.37 ms, no `actTimeout` violations** |
+
+**+$10,048 / +$10,181 (+17%), landing within a few percent of the planning pass's
+mirror-arm prediction (+$6,734) and its `pass`-arm prediction (+$9,048)** — `starter`/
+`random` are not `pass`, but the same order of magnitude was expected and is what
+happened. This is now the shipped v1 baseline in `agent-design.md` §1.9/§5.3, superseding
+Phase 4b's figure, not merely supplementing it.
 
 **Sheep/wool — RESOLVED 2026-08-12, Open Question 8 closed. The shipped 1-2 allocation
 stands; no production change.** Tested with the same method and the same mirror-decisive
@@ -335,7 +444,10 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   failing silently.
 - `agent/routing.py` (Layer B) — the priority loop, persistent greedy-nearest dispatch,
   shed-outward clustering, wheat-pickup-then-feed logistics, market orders, and (Phase 4)
-  the two-pass distance-0 assignment order.
+  the two-pass distance-0 assignment order. **Plus (2026-08-12, branch
+  `phase6-feed-gate-topup`, not yet merged): `_wheat_topup_order` — a market
+  `BUY_PRODUCT WHEAT` order that relaxes feed supply per §6.9; `feedable_herd_growth`
+  itself is unchanged.**
 - `agent/portfolio.py` (Layer A, Phase 4; animal engine reversed in Phase 4b) — standing
   quantities only, never one-shot flags; **ask 16 cows from day 4, geese target 0
   unconditionally** (Phase 4b, 2026-08-12; was 20 geese / 0 cows through Phase 4); always
@@ -352,7 +464,8 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   health checklist). Superseded: the earlier 41.3 KiB build was from the pre-Phase-4b
   geese-centric tree and is what the live ladder submission still runs. **Not yet
   submitted** — see the banner and Next Steps #2.
-- **286 tests pass** (`uv run pytest`).
+- **296 tests pass** (`uv run pytest`) — 286 on `master`, +10 on `phase6-feed-gate-topup`
+  for the feed top-up (regression test plus 9 guard/characterization tests).
 
 ## What's In Progress / Unfinished
 
@@ -364,9 +477,19 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   documents the schema meanwhile.
 - ~~Deadline discrepancy flagged, not resolved.~~ **Resolved** — see the current-phase
   section above. `docs/spec.md` §1 now states the full timeline.
-- **R1's feed-flow gate** (Known Risks, owner Phase 6) and **§1.8's unexercised posture
-  rows** (needs a real melon opponent, which the ladder will provide) remain open by
-  design, not overlooked.
+- ~~**R1's feed-flow gate**~~ **Decided AND implemented 2026-08-12 (§6.9)**, on branch
+  `phase6-feed-gate-topup`, awaiting review/merge (not `master`). Four module constants,
+  one `_wheat_topup_order` function, one insertion in `_market_orders` —
+  `feedable_herd_growth`, `_FEED_DAYS_BUFFER`, `_sell_orders` and `portfolio.py`
+  explicitly unchanged, exactly as scoped. The load-bearing regression test was
+  confirmed to fail on pre-fix `master` (cow_target 8 vs 16 byte-identical, 8/8 seeds)
+  before the fix landed, and passes now.
+- **§1.8's unexercised posture rows** (needs a real melon opponent, which the ladder will
+  provide) remain open by design, not overlooked.
+- **A latent defect found incidentally during R1's pass, tracked not fixed:** nothing
+  consults a plant's `max_lifespan_step`, so the router waters plants that are already
+  decaying into `WEED`s. One wasted action per affected tile; cost unmeasured, so a
+  hypothesis about the size, not a finding. Under Known Risks in `project_plan.md`.
 
 ## Next Steps
 
@@ -400,16 +523,24 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
 4. **Close out Phase 5's bookkeeping**: write the measured derate (1.46x/3.16x) into
    `agent-design.md` §6.1, the recomputed rollout budget (~170 day-rollouts/turn) into
    §2.3, the vendor-or-import decision, and the ladder results into Phase 5's Done Means.
-5. **R1's feed-flow gate** — still worth fixing, and the sequencing logic held: the feed
-   gate is exactly what caps the herd size, so it should be re-derived for the cow mix
-   rather than the old geese-era numbers.
+5. ~~**R1's feed-flow gate**~~ **DECIDED AND IMPLEMENTED 2026-08-12 — and the answer was
+   not a flow gate.** The wheat top-up shipped in `agent/routing.py` on branch
+   `phase6-feed-gate-topup` (not merged — same review bar as Phase 4b, developer go/no-go
+   pending): fresh 20-episode acceptance confirms **$69,692 vs `starter` / $69,567 vs
+   `random`, 20/20 above gate, 0 animal losses across all 40 episodes**, up from Phase
+   4b's $59,644 / $59,386. The gate, `_FEED_DAYS_BUFFER`, `_sell_orders` and
+   `portfolio.py` were left alone, as scoped — each was tested and each is worse. **Once
+   this branch is reviewed and merged, item 2's bundle needs rebuilding again** — it
+   currently reflects Phase 4b's economics, one baseline behind what `master` will be
+   after this merges.
 6. ~~Test sheep/wool the way cows were just tested.~~ **DONE 2026-08-12 — Open Question 8
-   closed, no production change.** The shipped 1-2 allocation stands; raising it is inert
-   because the feed gate has no headroom left by day 15. Folded into item 5: **the sheep
-   question is now a consequence of R1**, not a portfolio question — if a flow-based feed
-   gate raises the sustainable herd, the sheep-vs-cow split reopens, and
-   `docs/research/simulation-results-sheep-portfolio.md`'s per-slot numbers are the
-   starting point.
+   closed, no production change.** The shipped 1-2 allocation stands; raising it was inert
+   because the feed gate had no headroom left by day 15. **Its stated condition for
+   reopening is now met** (item 5 lifts the herd to ~10), so the sheep-vs-cow split is a
+   live question again — tracked as **Open Question 9**, together with whether
+   `COW_TARGET = 16` is still right. Do not tune either target on §6.9's data: that pass
+   varied the wheat supply, not the allocation, and its 8-vs-16 cells are $12 apart. The
+   sheep doc's per-slot numbers were measured at a herd of 5-6 and may not hold at 10.
 7. **Phase 6 — v2 planner**, sized to the measured budget. Has roughly one extra week of
    margin against the corrected September 30 deadline.
 8. **Phases 7-8 — second submission (canary removed), conditional v3.**
@@ -423,6 +554,11 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   24.** §6.8 records the live value, but nothing enforces it — any future melon work that
   forgets is measuring a game the competition is not running. The v1 acceptance numbers
   in §1.9/§5.3 were all taken at 12.
+- **What is the right animal target and sheep/cow split at a herd of ~10? (Open Question 9,
+  raised 2026-08-12.)** Every prior allocation result — including Question 8's per-slot
+  wool-vs-milk comparison — was measured at a herd of 5–6, which R1's resolution moves. Do
+  not tune `COW_TARGET` or `_SHEEP_TARGET` on §6.9's data: that pass varied supply, not
+  allocation, and its 8-vs-16 cells are $12 apart under mirror.
 - ~~Is §1.6's portfolio right?~~ **RESOLVED 2026-08-11: no — cows replace geese**
   (+$21,759, 8/8 seeds, mirror-decisive), **and implemented 2026-08-12** (Phase 4b,
   `phase-4b-cow-portfolio`, $59,644/$59,386 mean, 20/20 gate, 0 animal losses across 40
@@ -431,13 +567,17 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   **Sheep/wool now tested too — Open Question 8 closed 2026-08-12, decision unchanged**
   (the same conflation was found in the sheep row's reasoning, but it did not change the
   answer; the real cap is the feed gate, i.e. R1 below).
-- **The feed gate is a stock test, not a flow test (R1) — and it is now the binding
-  constraint on the whole animal portfolio, not just a loss-rate issue.** Open Question 8
-  found its headroom is *negative* from day 15 onward, which is why the sheep target
-  cannot convert at any value. Fixing R1 is what would reopen the sheep-vs-cow split.
-  Reproduces live (animal losses
-  2.70/episode vs 2.85 local). Confirmed *not* to be what decides games. Tracked under
-  Known Risks; sequenced after the portfolio question.
+- ~~**The feed gate is a stock test, not a flow test (R1).**~~ **RESOLVED AND IMPLEMENTED
+  2026-08-12, and the framing was wrong.** The gate's negative headroom is *accurate* —
+  wheat production is ~5.5 units/day against a herd of 5 eating 5/day — so every
+  flow-based redesign measured worse in both arms. The fix, shipped in `agent/routing.py`
+  on branch `phase6-feed-gate-topup` (not yet merged), is to buy the shortfall on the
+  market, leaving the gate untouched: fresh acceptance confirms **$69,692 vs `starter` /
+  $69,567 vs `random`, 0 animal losses across 40 episodes**, up from Phase 4b's $59,644 /
+  $59,386. **The binding constraint was wheat supply, not the test that rationed it.**
+  Decision, implementation and acceptance results in `agent-design.md` §6.9; see the
+  resolved section above. Above a herd of ~8-10 the constraint becomes animal
+  *placement* throughput — Layer B/C, not Layer A.
 - **Our late game has no engine.** Income decays $1,954/day → $1,117/day while strong
   opponents accelerate to $4,066/day. This is the mechanism behind every loss and is a
   Layer A property, not a search-quality one.

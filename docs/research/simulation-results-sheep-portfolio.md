@@ -181,6 +181,19 @@ a *downstream consequence* of R1 — if a flow-based gate raises the sustainable
 sheep-vs-cow split becomes a live question again, and this document's per-slot numbers are
 the starting point. Until then the ask is inert and the allocation is correct.
 
+> ## ✔ R1 RESOLVED 2026-08-12 — the condition above is met and the split is reopened
+>
+> **The resolution is not the flow gate this section anticipated.** Every flow-based gate
+> tested lost money in both arms; wheat production is genuinely ~5.5 units/day and the
+> stock test was measuring it correctly. What works is buying the shortfall on the market,
+> which lifts the herd **6.5 → 10.0 under mirror** for **+$6,734, 8/8 seeds**. Evidence:
+> `docs/research/simulation-results-feed-gate.md`, decision in `agent-design.md` §6.9.
+>
+> So the sheep-vs-cow split is a live question again — but **this document's per-slot
+> numbers were measured at a herd of 5–6 and should not be assumed to hold at 10**, and
+> the day-4-vs-day-15 sheep start day, explicitly left untested here "under a fixed gate",
+> is now testable. Tracked as Open Question 9.
+
 **Not tested, and deliberately out of scope:** whether the sheep start day should move
 from `STEADY_STATE_DAY` (15) if the gate is fixed. The d4 arms here test that under the
 *current* gate, where it can only crowd cows; under a fixed gate the answer could differ.

@@ -1973,7 +1973,55 @@ Distinct from the Backlog below: these are **defects or defect-shaped risks in c
 already ships**, not ideas. None is currently authorized work, but none should be
 rediscovered from scratch either. Fix them when a phase is already touching that code.
 
-### The feed-security gate tests a stock, not a flow (found by the Phase 4 review, not fixed)
+### R1 — the feed-security gate — **RESOLVED AND IMPLEMENTED 2026-08-12; the diagnosis below is half wrong and is retained as the record**
+
+> **Read `agent-design.md` §6.9 first — it carries the decision, the shipped
+> implementation, and the fresh acceptance baseline.** Planning evidence:
+> `docs/research/simulation-results-feed-gate.md`, script
+> `docs/research/sim_feed_gate.py`. Acceptance evidence:
+> `docs/research/sim_feed_topup_acceptance.py`.
+>
+> **Outcome: do not redesign the gate. Buy the feed instead.** Four gate redesigns (a
+> trailing-production mean, a standing-wheat projection, a stock-floor × flow-ceiling
+> hybrid, and a four-value sweep of `_FEED_DAYS_BUFFER`) were built and measured. **Every
+> one lost money in both arms.** Adding a market `BUY_PRODUCT WHEAT` top-up while leaving
+> the gate exactly as shipped is worth **+$6,734 mirror / +$9,048 vs `pass` / +$9,051 vs a
+> ladder archetype, 8/8 seeds in all three**, moving the peak herd 6.5 → 10.0 with animal
+> losses still at **0.00** and the health gate clean on all 24 episodes.
+>
+> **Implemented the same day, in `agent/routing.py`: four module constants and
+> `_wheat_topup_order`, inserted into `_market_orders` ahead of the sells.**
+> `feedable_herd_growth`, `_FEED_DAYS_BUFFER`, `_sell_orders` and `agent/portfolio.py` are
+> all untouched, exactly as scoped. The load-bearing regression test
+> (`tests/test_raising_the_cow_target_changes_the_realized_herd`,
+> `tests/test_routing.py`) was confirmed to **fail** on pre-fix `master` — `cow_target` 8
+> and 16 were byte-identical on all 8 seeds checked (peaks 7/8/8/6/6/9/6/8, pairwise
+> equal) — before the fix landed, and passes after. 296 tests pass (was 286; 10 new).
+> Fresh 20-episode acceptance run, `env.run(["main.py", opponent])`, live
+> `townCenterSellInterval: 24`: **$69,692 mean vs `starter` / $69,567 vs `random`, 20/20
+> above the $25,000 gate, 0 animal losses across all 40 episodes** — up from Phase 4b's
+> $59,644 / $59,386, a gain landing within a few percent of the planning pass's mirror-arm
+> prediction.
+>
+> **The sentence below that says production is healthy is the one that was wrong.**
+> Sustained wheat production is ~5.5 units/day against a herd of 5 eating 5/day, so the
+> gate's negative headroom is accurate, not an artifact. Production is also *bursty* (one
+> `HARVEST` per tile per ~5 days), which is why every flow estimator deadlocks and why the
+> shed stock — the running integral of that flow — is the better estimator. The "~4 units/day
+> against a 16-tile target" figure below is right and is the actual constraint; what the
+> entry got wrong was inferring that the *gate* was therefore mis-specified.
+>
+> Two sub-claims below **survive** and are now closed by the same change: the late-season
+> animal purchases that cannot pay back are handled by `_FEED_TOPUP_LAST_DAY = 21` (a cow's
+> `first_yield_day` is 8), and animals finishing unplaced in the shed is a *placement*
+> throughput limit, now the next binding constraint. The day-22 purchase cutoff measured at
+> +$364/+$454 below is superseded by a change worth an order of magnitude more.
+>
+> **Owner unchanged (Phase 6). Shipped on branch `phase6-feed-gate-topup`, not merged** —
+> per this project's standing boundary this changes core portfolio economics again and
+> gets the same depth of review as Phase 4b, not a short confirmation pass.
+
+**Original entry, retained (found by the Phase 4 review, not fixed then):**
 
 `routing.feedable_herd_growth` approves a `BUY_ANIMAL` when the **shed holds**
 `_FEED_DAYS_BUFFER × (herd + 1)`. That is a stock test. It says nothing about whether
@@ -2005,6 +2053,23 @@ its merge gate; the competition clock, not this, is the binding constraint (Phas
 rationale). Natural owner: **Phase 6**, which is already re-deciding purchase timing
 through rollouts and can answer "how large a herd is sustainable" empirically rather than
 by another hand-tuned threshold.
+
+### The router waters plants that are already decaying (found during R1's pass, not fixed)
+
+Nothing in `routing.scan_tasks` or `actions.guarded_water` consults a plant's
+`max_lifespan_step`, so a one-time crop past its lifespan — which `_decay_plants` is
+draining one `yield_unit` at a time until it turns into a `WEED` — is still queued for
+`WATER` and still assigned a unit. Caught as a `postcondition_failure` while tracing R1's
+candidates: step 323 (day 13, hour 10), a `WATER` on a MELON planted day 0 with
+`max_lifespan_step = 312` and `yield_units = 1`, which the engine turned into a `WEED` on
+that same step.
+
+Cost is small and bounded — one wasted action per affected tile, and it fired on 3 of 8
+seeds in one arm — but it is the same class as every other precondition in development
+rule 3, and the check is cheap (`tile["max_lifespan_step"] < 0 or step < tile["max_lifespan_step"]`).
+The tile should be `HARVEST`ed if mature and otherwise left to become a `WEED` for the
+`DIG` tier. **Not measured for value**, so it is a hypothesis about the size, not a
+finding — fix it opportunistically when a phase is already in the guard table.
 
 ### `_hire_orders` shares the land bug's shape (found during Phase 3.5, not fixed)
 
