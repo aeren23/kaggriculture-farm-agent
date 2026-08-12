@@ -168,11 +168,26 @@ _PICKUP_BATCH = 1
 # that cannot separate the two.
 _FEED_TOPUP_LOOKAHEAD = 4
 _FEED_TOPUP_LAST_DAY = 21
-# Never spend more than this fraction of cash on one turn's feed purchase.
+# The two constants below are **NOT independently measured** (CLAUDE.md rule 7), and the
+# 2026-08-13 review flagged that the evidence block above could be misread as covering all
+# four. It does not: every arm of `sim_feed_gate.py`'s sweep held these two fixed at the
+# values here and varied only lookahead and last_day. They are therefore *reasoned*
+# defaults validated only in combination, by the end-to-end acceptance run -- the same
+# status `_hire_orders` carries under Known Risks, and the opposite of
+# `_LAND_TARGET_QUADRANTS`, which carries two measured configurations at its definition.
+# Sweeping them is a cheap, unclaimed follow-up; neither is load-bearing for section 6.9's
+# conclusion, which rests on lookahead/last_day.
+#
+# Never spend more than this fraction of cash on one turn's feed purchase. Chosen as a
+# conservative bound on a single turn's spend, not as a measured optimum. Note the clamp
+# is computed from the *first* unit's price while the engine re-quotes each unit as
+# inventory falls, so actual spend can drift slightly above this fraction on a large
+# order; at the ~10-20 unit orders this issues, on wheat's near-flat curve region, the
+# drift is negligible and the engine stops committing units when money runs out anyway.
 _FEED_TOPUP_MONEY_FRACTION = 0.25
 # Headroom above the gate's own threshold, so this same turn's feeding PICKUPs cannot
 # drop the shed back under it before the next day's order -- `_sell_orders`' identical
-# reasoning for its own reserve margin, `_PICKUP_BATCH` above.
+# reasoning for its own reserve margin, `_PICKUP_BATCH` above. Also unswept.
 _FEED_TOPUP_MARGIN = 2
 
 # Policy thresholds shared with `portfolio.py` live in `constants.py` (CLAUDE.md rule 4).

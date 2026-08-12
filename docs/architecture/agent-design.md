@@ -272,7 +272,8 @@ economic layer (§2.1), not hard constants.
 > is the feed gate, not the wool floor.
 >
 > **Do not revisit this as a portfolio question.** Revisit it as a consequence of **Known
-> Risk R1** (owner Phase 6): if the sustainable herd rises, the sheep-vs-cow split reopens.
+> Risk R1** (owner **Phase 4c**, not Phase 6 as this line originally read — R1 turned out
+> not to need the planner): if the sustainable herd rises, the sheep-vs-cow split reopens.
 > Until then the ask cannot convert. Evidence:
 > `docs/research/simulation-results-sheep-portfolio.md`.
 >
@@ -561,8 +562,8 @@ as v1 runs.
 > §5.3's v1 row is updated to this figure below. v2/v3 tiers remain projections from
 > §1.9's original arithmetic model and are still flagged as unvalidated.
 
-> **Re-measured a third time (2026-08-12, section 6.9 implementation) after the feed-gate
-> top-up shipped.** `agent/portfolio.py` is **unchanged** from the Phase 4b row above
+> **Re-measured a third time (Phase 4c, 2026-08-12, section 6.9 implementation) after the
+> feed-gate top-up shipped.** `agent/portfolio.py` is **unchanged** from the Phase 4b row above
 > (`cow_target` still 16 from day 4, `geese_target` still 0) — only `agent/routing.py`
 > changed, adding `_wheat_topup_order`. Any delta below is attributable to that one
 > function, not a portfolio re-tuning. Same discipline: `env.run(["main.py", opponent])`,
@@ -1320,14 +1321,14 @@ way, not as a strength signal.
 ### 5.3 Milestone targets per tier
 
 Derived from the §1.9 model. **v1's row is now measured three times -- Phase 4 (geese),
-Phase 4b (cows, live config), and the section 6.9 feed top-up -- and each measurement
+Phase 4b (cows, live config), and Phase 4c (the section 6.9 feed top-up) -- and each measurement
 replaces the previous, not just supplements it. v2/v3 remain projections from a model that
 overshot by ~35% (§1.9), so treat them as unvalidated.**
 
 | Tier | Final money vs. `starter` | Head-to-head gate | Interpretation |
 |---|---|---|---|
 | Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
-| **v1** | **≥ $25,000** — **MET: $69,692 mean, 20/20 episodes, min $61,672** (section 6.9, 2026-08-12, cow-centric portfolio + wheat feed top-up at the live `townCenterSellInterval`; supersedes Phase 4b's $59,644 no-top-up figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes, at a herd of ~8 rather than ~5-6. |
+| **v1** | **≥ $25,000** — **MET: $69,692 mean, 20/20 episodes, min $61,672** (**Phase 4c**, section 6.9, 2026-08-12, cow-centric portfolio + wheat feed top-up at the live `townCenterSellInterval`; supersedes Phase 4b's $59,644 no-top-up figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes, at a herd of ~8 rather than ~5-6. |
 | **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. **Note: v1 alone now exceeds this money target by a wider margin than at Phase 4b** (§1.9) -- the target predates both the cow-centric portfolio and the feed top-up and was not revisited here, since this task's scope was re-measuring v1, not re-setting v2's bar. Worth a deliberate look before Phase 6 treats $40,000 as a meaningful step up. |
 | v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
 
