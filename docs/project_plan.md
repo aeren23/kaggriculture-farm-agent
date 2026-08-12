@@ -1570,6 +1570,15 @@ timeline. See `docs/project_log.md` for the correction record.
 
 ### Handoff — the one command this session did not run
 
+> **2026-08-12: superseded by Phase 4b.** The bundle referenced below (41.3 KiB) was
+> built from the pre-Phase-4b geese-centric tree and is what got submitted as `55434445`
+> — that submission is still what the live ladder runs. Phase 4b rebuilt
+> `submission.tar.gz` from the merged cow-portfolio `master` (99.2 KiB, validated the
+> same three ways below) but **did not run the submit command**, per the same boundary
+> this section states. See `docs/state.md`'s top banner and Next Steps for the current
+> submit command and validation detail — this section is left as the historical record
+> of Phase 5's own handoff, not overwritten.
+
 Everything above the submission itself is done and locally validated. What's left:
 
 1. **Submit:**

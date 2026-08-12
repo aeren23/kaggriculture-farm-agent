@@ -5,18 +5,24 @@
 
 **Last updated:** 2026-08-12
 
-> ## ⚠ THE LADDER AGENT IS NOT WHAT THIS REPO CONTAINS
+> ## ⚠ THE LADDER AGENT IS NOT WHAT THIS REPO CONTAINS — BUNDLE IS READY, SUBMIT IS NOT RUN
 >
 > **The live Kaggle submission (`55434445`) runs the geese-centric portfolio. `master`
-> runs cows.** Phase 5's bundle was built and submitted before Phase 4b existed, so every
-> ladder episode you can download — and every rating number below — describes the
-> **superseded** agent, not the one in the repository. Local acceptance says the current
-> code is worth ~$59.6k against the submitted build's ~$40k.
+> runs cows.** Phase 5's original bundle was built and submitted before Phase 4b existed,
+> so every ladder episode you can download — and every rating number below — describes
+> the **superseded** agent, not the one in the repository. Local acceptance says the
+> current code is worth ~$59.6k against the submitted build's ~$40k.
 >
-> **This does not fix itself.** `kaggle competitions submit` is a manual developer step
-> (this project's standing boundary: Claude Code prepares the bundle, the developer
-> runs the submit). Until someone runs it, the gap stays open and ladder data keeps
-> describing the old agent. See Next Steps #2.
+> **2026-08-12: `submission.tar.gz` has been rebuilt from the merged `master` and fully
+> validated** (self-containment, both `env.run` smoke tests, health checklist, size —
+> see Next Steps #2 for the numbers). **It has not been submitted.** Per this project's
+> standing boundary — Claude Code prepares the bundle, the developer runs the submit —
+> the one remaining action is:
+> ```
+> kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1 cow portfolio (Phase 4b)"
+> ```
+> Run from the repository root, where the validated bundle already sits built. Until this
+> runs, the gap stays open and ladder data keeps describing the old agent.
 
 ## Current Phase
 
@@ -326,9 +332,11 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   policy until a resubmission lands.
 - `agent/telemetry.py` — episode metrics, `run_log.jsonl`, the two-source no-op counter,
   board inspector.
-- `submission.tar.gz` — built, reproducible, 41.3 KiB, validated by fresh extraction.
-  Built from the pre-Phase-4b (geese-centric) tree; not yet rebuilt against the cow
-  portfolio.
+- `submission.tar.gz` — **rebuilt 2026-08-12 from the merged Phase 4b `master`**, 99.2
+  KiB, validated by fresh extraction (self-containment, both opponent smoke tests, full
+  health checklist). Superseded: the earlier 41.3 KiB build was from the pre-Phase-4b
+  geese-centric tree and is what the live ladder submission still runs. **Not yet
+  submitted** — see the banner and Next Steps #2.
 - **286 tests pass** (`uv run pytest`).
 
 ## What's In Progress / Unfinished
@@ -348,14 +356,26 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
 ## Next Steps
 
 1. ~~Portfolio re-evaluation experiment.~~ **DONE 2026-08-11 — cows win decisively.**
-2. **RESUBMIT TO KAGGLE — the one open action, and a manual developer step.** The ladder
-   is running the superseded geese build (see the banner at the top of this file).
-   Rebuild `submission.tar.gz` from the merged `master` and run
-   `kaggle competitions submit`. Per this project's standing boundary, Claude Code
-   prepares the bundle; **the developer runs the submit command.** Treat it with the same
-   deliberate go/no-go as Phase 5's first submission — it is externally visible and
-   consumes a day's submission budget — but note the cost of *not* doing it is now
-   concrete: roughly $19k/episode of local-measured performance the ladder never sees.
+2. **SUBMIT TO KAGGLE — the one open action, and a manual developer step.** The bundle is
+   built and validated (2026-08-12): `tar -czf submission.tar.gz main.py agent/` from the
+   merged `master`, **99.2 KiB** (well under the 100 MiB limit). Validated three ways,
+   matching Phase 5's original discipline — extracted to a neutral scratch directory
+   (outside the project tree) and run via the venv's `python.exe` directly (not `uv run`,
+   which requires the project's `pyproject.toml`): (1) confirmed `import agent` genuinely
+   fails first, so the self-containment test isn't vacuous; (2) both
+   `env.run([abs_path_to_main.py, opponent])` smoke tests finished `DONE` for `random`
+   and `starter` at seed 1, money in the expected cow-portfolio range ($59,170/$59,439);
+   (3) the full health checklist against the extracted bundle across three seed/opponent
+   combinations — 0 no-ops, 0 plant losses, 0 animal losses, 0 shed discards, worst turn
+   8.9 ms against the 1,000 ms `actTimeout`. **Not yet submitted.** Per this project's
+   standing boundary, Claude Code prepares the bundle; **the developer runs**:
+   ```
+   kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1 cow portfolio (Phase 4b)"
+   ```
+   Treat it with the same deliberate go/no-go as Phase 5's first submission — it is
+   externally visible and consumes a day's submission budget — but note the cost of *not*
+   doing it is now concrete: roughly $19k/episode of local-measured performance the
+   ladder never sees.
 3. ~~Implement the cow portfolio.~~ **DONE and MERGED 2026-08-12 — Phase 4b.**
    `DayIntent.cow_target`, the two `routing.py` patches, `geese_target → 0` /
    `cow_target = 16` in `portfolio.py`, the `constants.py` entry with its rule 7
