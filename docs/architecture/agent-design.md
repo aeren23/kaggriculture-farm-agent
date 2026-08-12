@@ -175,6 +175,20 @@ pushes wheat's scarcity curve *up*, and our surplus wheat sells into a market th
 personally inflating. Selling surplus wheat is therefore strictly better than it looks in
 the base-price table.
 
+> ## ⚠ This section is an ALL-OR-NOTHING comparison. Do not read it as a marginal one.
+> *Added 2026-08-12, after it was very nearly read the wrong way — see §6.9.*
+>
+> The table above compares sourcing an **entire** season's 500 units by purchase against
+> growing all 500. Growing wins, decisively, and that conclusion is unchanged: wheat tiles
+> stay the primary feed source.
+>
+> It says nothing about buying the **marginal** shortfall. At the measured 163 units/season
+> the curve is still flat — $35–42/unit — so ~$840 feeds one extra cow for 20 days against
+> ~$9,700 of milk. Measured, that top-up is worth **+$6,734 under mirror self-play, 8/8
+> seeds** (§6.9). Substituting a total-substitution cost for a marginal one is the same
+> shape of error as reading standing oversupply as season absorption, which this project
+> has now made three separate times (§6.8, §1.6, Open Question 8).
+
 ### 1.6 The committed portfolio
 
 Target steady-state allocation at full land (100 tiles). Tile counts are targets for the
@@ -258,10 +272,18 @@ economic layer (§2.1), not hard constants.
 > is the feed gate, not the wool floor.
 >
 > **Do not revisit this as a portfolio question.** Revisit it as a consequence of **Known
-> Risk R1** (the feed gate is a stock test, not a flow test; owner Phase 6): if a
-> flow-based gate raises the sustainable herd, the sheep-vs-cow split reopens. Until then
-> the ask cannot convert. Evidence:
+> Risk R1** (owner **Phase 4c**, not Phase 6 as this line originally read — R1 turned out
+> not to need the planner): if the sustainable herd rises, the sheep-vs-cow split reopens.
+> Until then the ask cannot convert. Evidence:
 > `docs/research/simulation-results-sheep-portfolio.md`.
+>
+> **Update 2026-08-12 — R1 is resolved (§6.9) and this condition is now met, so the split
+> is formally reopened.** The resolution is *not* the flow gate this note anticipated: the
+> gate stays exactly as it is and the wheat *supply* is bought instead, which lifts the
+> herd 6.5 → 10.0 under mirror. Above ~10 the ask stays inert because animal *placement*
+> throughput takes over. This section's per-slot numbers (34 wool/sheep-season at ~$240 vs
+> 36 milk/cow-season at ~$270) are the starting point for that follow-up, and note they
+> were measured at a herd of ~5–6 and may not hold at 10.
 | **Carrot** | **0–filler** | Filler | 842 units of headroom but only $10.6k at N=800. Low value density; use to fill idle tiles late.|
 
 ### 1.6a Fertilizer is a third bounded prize, and it is nearly free
@@ -540,6 +562,42 @@ as v1 runs.
 > §5.3's v1 row is updated to this figure below. v2/v3 tiers remain projections from
 > §1.9's original arithmetic model and are still flagged as unvalidated.
 
+> **Re-measured a third time (Phase 4c, 2026-08-12, section 6.9 implementation) after the
+> feed-gate top-up shipped.** `agent/portfolio.py` is **unchanged** from the Phase 4b row above
+> (`cow_target` still 16 from day 4, `geese_target` still 0) — only `agent/routing.py`
+> changed, adding `_wheat_topup_order`. Any delta below is attributable to that one
+> function, not a portfolio re-tuning. Same discipline: `env.run(["main.py", opponent])`,
+> 20 episodes each vs `starter`/`random`, `townCenterSellInterval: 24` (live). Harness:
+> `docs/research/sim_feed_topup_acceptance.py`.
+>
+> | Line | Phase 4b (no top-up) | **With feed top-up (section 6.9)** |
+> |---|---|---|
+> | Milk | ~94 units | **~124 units** |
+> | Melon | ~116 units | **~114 units** — unaffected, as expected |
+> | Fertilizer | ~104 units (100% capture) | **~137 units (95% capture)** — more herd, more supply |
+> | Wool | ~10-11 units | **~21 units** |
+> | Herd (final) | not separately recorded | **cows 8.0 mean (range 7-9), geese 0** |
+> | **Net final money** | $59,644 vs `starter`, $59,386 vs `random` | **$69,692 vs `starter`, $69,567 vs `random`** |
+> | | | **+$10,048 / +$10,181, +17%** |
+> | Health | 0 no-ops, 0 plant losses, 0 discards, 0 animal losses (40 episodes) | **0 no-ops, 0 plant losses, 0 discards, 0 animal losses (40 episodes) — unchanged** |
+>
+> Net-money detail: vs `starter` min $61,672, max $74,391, 20/20 above the $25,000 gate;
+> vs `random` min $60,048, max $74,413, 20/20. Worst single turn 134.5 ms against the
+> 1,000 ms `actTimeout` — no violations. **The gain lands almost exactly where
+> `docs/research/simulation-results-feed-gate.md` predicted** (+$9,048 vs `pass` under
+> the planning pass's research harness; `starter`/`random` are not `pass` but are close
+> enough in this agent's opening that the same order of magnitude was expected) — the
+> planning pass's estimate and the shipped acceptance run agree, which is what a
+> configuration that changed nothing about *how* the estimate was produced should do.
+>
+> **Zero animal losses holds at the larger herd.** This was the primary safety concern a
+> supply-side unlock could have reintroduced (buying feed without limit could overcommit
+> the herd), and `_FEED_TOPUP_LAST_DAY`/`_FEED_TOPUP_MONEY_FRACTION` were sized in the
+> planning pass specifically to avoid that. Confirmed rather than assumed: 0/40.
+>
+> §5.3's v1 row is updated to this figure. This is now the shipped baseline; the Phase 4b
+> row above is superseded, not merely historical.
+
 | Line | Amount |
 |---|---|
 | Eggs — 20 geese × ~45 units (placed staggered, not day 0) ≈ 900 units | **+$36,000** |
@@ -663,6 +721,11 @@ the ceiling to crew action throughput and is the fuller treatment:
   `sim_phase4_wheat_reserve_probe.py`) moves the herd only 4.4 → 5.7, and money is
   non-monotone and entirely inside the seed spread. **Do not extend `DayIntent` with a
   feed-reserve field — it was tested and it is a null result.**
+  > **Strengthened 2026-08-12 (§6.9): it is not merely null, it is negative.** Re-measured
+  > under the cow portfolio, widening the reserve by 6 animals costs **−$5,888 mirror /
+  > −$14,909 vs `pass`** and drives animal losses to 2.62 / 4.88 per episode — retained
+  > stock converts into a herd the flow cannot feed. Buying feed and *retaining* feed are
+  > not interchangeable: buying adds supply, retaining only relabels it.
 - *Not wheat scarcity.* Shed wheat sits at 7–19 units against a 5-goose demand of 5/day.
 
 What actually binds: `feedable_herd_growth`'s threshold grows as
@@ -1257,16 +1320,16 @@ way, not as a strength signal.
 
 ### 5.3 Milestone targets per tier
 
-Derived from the §1.9 model. **v1's row is now measured twice -- Phase 4 (geese) and
-Phase 4b (cows, live config) -- and the second measurement replaces the first, not just
-supplements it. v2/v3 remain projections from a model that overshot by ~35% (§1.9), so
-treat them as unvalidated.**
+Derived from the §1.9 model. **v1's row is now measured three times -- Phase 4 (geese),
+Phase 4b (cows, live config), and Phase 4c (the section 6.9 feed top-up) -- and each measurement
+replaces the previous, not just supplements it. v2/v3 remain projections from a model that
+overshot by ~35% (§1.9), so treat them as unvalidated.**
 
 | Tier | Final money vs. `starter` | Head-to-head gate | Interpretation |
 |---|---|---|---|
 | Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
-| **v1** | **≥ $25,000** — **MET: $59,644 mean, 20/20 episodes, min $51,895** (Phase 4b, 2026-08-12, cow-centric portfolio at the live `townCenterSellInterval`; supersedes Phase 4's $40,065 geese-centric figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes. |
-| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. **Note: v1 alone now exceeds this money target** (§1.9) -- the target predates the cow-centric portfolio and was not revisited here, since this task's scope was re-measuring v1, not re-setting v2's bar. Worth a deliberate look before Phase 6 treats $40,000 as a meaningful step up. |
+| **v1** | **≥ $25,000** — **MET: $69,692 mean, 20/20 episodes, min $61,672** (**Phase 4c**, section 6.9, 2026-08-12, cow-centric portfolio + wheat feed top-up at the live `townCenterSellInterval`; supersedes Phase 4b's $59,644 no-top-up figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes, at a herd of ~8 rather than ~5-6. |
+| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. **Note: v1 alone now exceeds this money target by a wider margin than at Phase 4b** (§1.9) -- the target predates both the cow-centric portfolio and the feed top-up and was not revisited here, since this task's scope was re-measuring v1, not re-setting v2's bar. Worth a deliberate look before Phase 6 treats $40,000 as a meaningful step up. |
 | v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
 
 ### 5.4 Health metrics tracked every run
@@ -1489,6 +1552,125 @@ explicitly — **a harness that does not set it is measuring a game the competit
 running.** More generally: when a live configuration value is discovered, record it here
 rather than in a session note.
 
+### 6.9 Known Risk R1 — the feed gate — RESOLVED 2026-08-12, and the diagnosis inverts
+
+*R1's full history lives in `docs/project_plan.md`'s Known Risks section; this is the
+architectural entry, and it is where the decision now lives.*
+
+**Status: RESOLVED AND IMPLEMENTED 2026-08-12. The gate was not changed. The wheat supply
+was.** `_wheat_topup_order` shipped in `agent/routing.py` exactly per the scope below.
+Fresh 20-episode acceptance run (§1.9): **$69,692 vs `starter` / $69,567 vs `random`,
+20/20 above gate, 0 animal losses across all 40 episodes** — up from Phase 4b's $59,644 /
+$59,386, with the gain landing within a few percent of this section's mirror-arm
+prediction (+$6,734). The regression test named below (§ "Test coverage the fix needs")
+is in `tests/test_routing.py` and was confirmed to fail on pre-fix `master` before the fix
+landed (8/8 seeds byte-identical for `cow_target` 8 vs 16) and to pass after.
+
+R1 said `feedable_herd_growth` tests a shed **stock** (`shed_wheat // 3 − herd`) where it
+should test a **flow**, and that a transient dip in stock therefore blocks herd growth even
+when production is healthy. Two independent passes — `simulation-results-cow-portfolio.md`
+and `-sheep-portfolio.md` — escalated it from a loss-rate concern to "the binding constraint
+on the whole animal portfolio", because asks of 12/20 cows and 2/4/6/8 sheep are all
+byte-identical.
+
+**Tested with four gate redesigns and two supply changes. Every gate redesign lost money in
+both arms; only the supply change won.** Evidence:
+`docs/research/simulation-results-feed-gate.md`
+(`docs/research/sim_feed_gate.py`; seeds 1–8, `townCenterSellInterval: 24`, shipped
+`portfolio.decide` as Layer A, health gate clean).
+
+**The half of R1 that was wrong was the load-bearing half: production is not healthy.**
+Measured, not argued — sustained wheat production is **~5.5 units/day** against a herd of 5
+eating 5/day. The gate's headroom is negative because there genuinely is none. And wheat
+production is **bursty** (one `HARVEST` per tile per ~5 days; standing tiles swing 1↔13), so
+a trailing 3-day mean swings 0.0↔10.0 where shed stock moves smoothly 8→18. **Shed stock is
+the running integral of the flow, and `_FEED_DAYS_BUFFER` is its time constant** — the
+stock test is a well-calibrated low-pass filter, not a category error. A flow gate reading
+the raw signal deadlocks: the hybrid candidate sat at herd 0 for eight days on seed 1.
+
+| candidate (mirror, decisive) | money | Δ | seeds better | peak herd | animals lost |
+|---|---|---|---|---|---|
+| **shipped — stock, buffer 3** | **$48,172** | — | — | 6.5 | 0.0 |
+| stock, buffer 2 / 1 (looser) | $38,504 / $32,556 | −$9,668 / −$15,616 | 1/8, 0/8 | 8.1 / 9.5 | 3.4 / 5.0 |
+| stock, buffer 4 (tighter) | $32,393 | −$15,779 | 0/8 | 2.2 | 0.0 |
+| flow — trailing 3-day mean | $43,619 | −$4,553 | 2/8 | 8.1 | 1.8 |
+| flow — projected standing wheat (§6.5's original formula) | $28,899 | −$19,273 | 0/8 | 8.6 | 6.8 |
+| hybrid — stock floor × flow ceiling | $43,570 | −$4,603 | 2/8 | 6.5 | 1.0 |
+| **supply — shipped gate + market wheat top-up** | **$54,907** | **+$6,734** | **8/8** | **10.0** | **0.0** |
+
+`pass` (+$9,048, 8/8) and a ladder cow/wool archetype (+$9,051, 8/8) rank the candidates
+identically. **§6.5's original `shed + standing_wheat_yield` formula should be read as
+refuted, not merely "dropped for convenience"** — it is the worst candidate tested.
+
+**§1.5 does not forbid this, and reading it as if it did is the fourth instance of one
+error class.** §1.5 compares buying an *entire* season's 500 units against growing all of
+it. The top-up is *marginal*: ~163 units/season at $35–42, i.e. ~$840 to feed one extra cow
+for 20 days against ~$9,700 of milk. Substituting an aggregate figure for a marginal one is
+the same shape as reading standing oversupply as season absorption, which produced the
+`townCenterSellInterval` (§6.8), milk (§1.6) and wool (Open Question 8) errors.
+
+**What the fix does and does not fix.** The `cow_target` ask becomes live in the 8–16 band
+for the first time (peak herd 9.4 at ask 8, 10.0 at ask 16); above ~10 it stays inert
+because a **second** constraint takes over — animal *placement* throughput
+(`_fetch_animal_from_shed` is farmer-only and fetches one animal at a time, and each needs
+a pasture built), plus the standing-wheat-tile shortfall §2.4a already traces to crew
+throughput. Both are Layer B/C problems, consistent with §2.4a's "the herd ceiling is not
+Layer A's to fix".
+
+#### Implementation scope — `agent/routing.py` only, additive
+
+1. **Four module constants** beside `_FEED_DAYS_BUFFER`, each carrying its rule-7 record:
+   `_FEED_TOPUP_LOOKAHEAD = 4`, `_FEED_TOPUP_LAST_DAY = 21`,
+   `_FEED_TOPUP_MONEY_FRACTION = 0.25`, `_FEED_TOPUP_MARGIN = 2`. These stay in
+   `routing.py` rather than `constants.py` by the established split: `constants.py` holds
+   thresholds **shared with `portfolio.py`**, `routing.py` holds Layer-B execution
+   parameters (`_FEED_DAYS_BUFFER`, `_PICKUP_BATCH`, `_GROWER_SHARE`).
+2. **One new function**, `_wheat_topup_order(...) -> list[str] | None`: no order past
+   `_FEED_TOPUP_LAST_DAY` or when no animal is targeted; otherwise buy up to
+   `_FEED_DAYS_BUFFER × min(herd + _FEED_TOPUP_LOOKAHEAD, total_animal_target) +
+   _FEED_TOPUP_MARGIN` shed wheat, clamped by shed room and `_FEED_TOPUP_MONEY_FRACTION`
+   of cash, issued through the existing `actions.guarded_buy_shed_item` — **no new guard
+   is needed**, it already covers shed room and affordability. Quote the unit price at
+   `market.price("WHEAT", inventory − 1)`: the engine deliberately quotes `BUY_PRODUCT` at
+   post-buy inventory (`kaggriculture.py:576-578`), and an `inventory` quote mis-sizes the
+   affordability clamp at the margin.
+3. **One insertion in `_market_orders`**, inside the existing `hour == 1` block, **after**
+   `_seed_orders` and **before** the sells are appended.
+
+**Explicitly do not change**, all four tested and each worse: `feedable_herd_growth` itself,
+`_FEED_DAYS_BUFFER` (now measured at 1, 2, 3 and 4 — 3 wins), `_sell_orders`' wheat reserve
+(widening it by 3 or 6 animals costs money in both arms and *reintroduces* starvation —
+4.88 losses/episode in the reserve-only `pass` arm, which is R1's original failure mode
+returning), and `portfolio.py`/`constants.COW_TARGET`.
+
+`_FEED_TOPUP_LOOKAHEAD` above ~2 is inert on its own: `_sell_orders` resells anything above
+`(herd + 1) × 3 + 1` the same turn, and the engine's post-buy quoting makes that round-trip
+net zero. 4 is carried because it is where the sweep's plateau sits, not because 4 units of
+feed differ from 2.
+
+#### Test coverage the fix needs
+
+The load-bearing one is a **regression test for the exact defect**: run two real episodes on
+one seed with `cow_target` 8 and 16 and assert the realized peak herd **differs**. It must
+be written so it fails on today's `master`, where those two episodes are byte-identical —
+that is the whole point. Alongside it: the top-up is suppressed past the cutoff day,
+suppressed when the shed already holds enough, clamped by shed room, priced at post-buy
+inventory, ordered ahead of the sells, and still inside `MAX_MARKET_ORDERS_PER_TURN`; plus
+an episode-level health assertion (0 animal losses, 0 shed discards) and a characterization
+test pinning `feedable_herd_growth`'s formula, so a later session does not "fix" R1 by
+rewriting the gate after this pass concluded it should not be rewritten.
+
+**Done.** Fresh 20-episode acceptance run: `docs/research/sim_feed_topup_acceptance.py`.
+§1.9/§5.3's baseline moved as expected.
+
+#### Watch item
+
+Buying wheat is a **shared-market** action, and the top-up is the first thing this agent
+does that competes for a market input rather than a market sink. Measured safe under mirror
+(both players buying) and against the ladder archetype, but wheat's scarcity side is steep
+(`below_func: sqrt`, `below_target: 0.80`) and the town drains ~30 units/day on its own. If
+the field converges on buying feed, re-measure rather than assume.
+
 
 ---
 
@@ -1504,4 +1686,5 @@ rather than in a session note.
 | 5 | Does the live configuration differ from the package defaults our simulations use? (§6.8) | every measurement | **RESOLVED 2026-08-11** — yes, in exactly one parameter: `townCenterSellInterval` is **24** live, **12** by default. Only melon is materially affected; both §1.7 decisions re-validated and stand. Live config now recorded in §6.8; melon measurements must state the interval. |
 | 6 | Is always-replant still right against a melon-*heavy* opponent (24–25 tiles), as opposed to a mirror capped at 15? (§6.3) | Layer A posture | Open — mirror self-play contests melon only with our own 15-tile posture cap, but live episode 91997638's opponent committed 24–25 tiles and floored the market by day 22. Second independent pointer at §6.3. |
 | 7 | Is §1.6's geese-centric portfolio right, given the ladder field runs cows and no geese? | Layer A targets | **RESOLVED 2026-08-11 — no. Cows replace geese.** Mirror self-play (the decisive arm, since it is where a free-rider premium would collapse): **+$21,759, 8/8 seeds, separated**; milk stays under-supplied even with both players running cows, and break-even needs ~26 opposing cows against a ladder max of 11. §1.6's "milk floors at 76 units" read a *standing oversupply* threshold as a season cap. **Requires an `agent/portfolio.py` + `routing.py` change, scoped but not implemented** — see `docs/research/simulation-results-cow-portfolio.md`. |
-| 8 | Should sheep/wool get the same treatment cows just did? | Layer A targets | **RESOLVED 2026-08-12 — yes it was tested, and unlike Question 7 the existing decision STANDS.** No allocation beats the shipped 1–2 under mirror (0/8 seeds for 4/6/8 sheep; the only separated result is that *removing* sheep costs **−$1,688**). Raising the target is **inert**: asks of 2/4/6/8 all buy one sheep on day 27, because `feedable_herd_growth`'s headroom is negative from day 15 and `_animal_orders` serves SHEEP before COW. **No production change.** §1.6's stated reason was still wrong — "59 units of headroom" is standing oversupply; wool's absorption is **142–394/season** and it finishes 200–277 units *below* `I0` at ~$246, scarce all season. The real cap is the feed gate (**Known Risk R1**, owner Phase 6), not the wool market. See `docs/research/simulation-results-sheep-portfolio.md`. |
+| 8 | Should sheep/wool get the same treatment cows just did? | Layer A targets | **RESOLVED 2026-08-12 — yes it was tested, and unlike Question 7 the existing decision STANDS.** No allocation beats the shipped 1–2 under mirror (0/8 seeds for 4/6/8 sheep; the only separated result is that *removing* sheep costs **−$1,688**). Raising the target is **inert**: asks of 2/4/6/8 all buy one sheep on day 27, because `feedable_herd_growth`'s headroom is negative from day 15 and `_animal_orders` serves SHEEP before COW. **No production change.** §1.6's stated reason was still wrong — "59 units of headroom" is standing oversupply; wool's absorption is **142–394/season** and it finishes 200–277 units *below* `I0` at ~$246, scarce all season. The real cap is the feed gate (**Known Risk R1**, owner Phase 6), not the wool market. See `docs/research/simulation-results-sheep-portfolio.md`. **Reopened 2026-08-12:** R1 is resolved (§6.9) and lifts the herd 6.5 → 10.0, so the sheep-vs-cow split is a live question again — but not resolved by that pass, which changed the wheat supply and not the mix. |
+| 9 | With feed bought rather than rationed, what is the right animal target and sheep/cow split at a herd of ~10? | Layer A targets | **OPEN, raised 2026-08-12 by §6.9.** `cow_target` 8 and 16 are indistinguishable on money once the top-up ships ($12 apart under mirror, sd $3,919), with a marginal safety edge to 16 (0.00 vs 0.25 animals lost). Question 8's per-slot numbers were measured at a herd of 5–6 and may not hold at 10. Needs its own measurement; do not tune either target on the §6.9 data, which varied supply, not allocation. |

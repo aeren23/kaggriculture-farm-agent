@@ -112,11 +112,19 @@ _SEASON_DAYS = 30
 #
 # CLAUDE.md rule 7 -- **every figure above was measured with a goose herd**, before
 # section 1.6's 2026-08-11 correction made cows the core engine. The value was NOT
-# re-derived for cows and is carried forward unchanged; Phase 4b's acceptance run
-# (0 animal losses across 40 episodes, section 1.9) says 3 is at least safe for the
-# cow herd, but says nothing about whether it is still *optimal*. The gate is what
-# caps the herd at ~5-6 regardless of the ask, so re-deriving it for cows is tracked
-# as Known Risk R1 (a stock test that should be a flow test), owner Phase 6.
+# re-derived for cows at the time; Phase 4b's acceptance run (0 animal losses across
+# 40 episodes, section 1.9) said 3 was at least safe for the cow herd, but said
+# nothing about whether it was still *optimal* -- tracked as Known Risk R1.
+#
+# R1 RESOLVED 2026-08-12 (section 6.9): re-derived for cows and re-measured at 1, 2,
+# 3 and 4 under the cow portfolio (8 seeds, both opponents, `townCenterSellInterval:
+# 24`) -- **3 still wins**, now on cow evidence rather than carried-forward goose
+# evidence. Do not retune this constant: `docs/research/simulation-results-feed-gate.md`
+# also tested four *flow*-based replacements for the gate this buffer feeds, and every
+# one lost money in both arms -- the "caps the herd at ~5-6" diagnosis was itself half
+# wrong (measured wheat production genuinely cannot sustain more, so the gate's
+# rejection was correct). The fix that ships is `_wheat_topup_order` below, which adds
+# wheat *supply* and leaves this gate untouched; it lifts the achievable herd to ~10.
 _FEED_DAYS_BUFFER = 3
 # A unit only ever feeds ONE animal per assignment cycle under this module's
 # 1-unit-per-1-task model (no route-batching where one unit visits several
@@ -129,6 +137,58 @@ _FEED_DAYS_BUFFER = 3
 # reserves were blown through every time several animals needed feeding on
 # the same turn, and animals starved as a direct result.
 _PICKUP_BATCH = 1
+
+# Feed-security top-up (section 6.9, Known Risk R1 resolved 2026-08-12): relaxes wheat
+# *supply* rather than `feedable_herd_growth`'s test of it. Four flow-based redesigns of
+# that gate were built and measured, and every one lost money in both arms -- sustained
+# wheat production really is only ~5.5 units/day against a 5-animal herd, so the gate's
+# rejection was correct, not a mismeasured signal. What actually unlocks a larger herd is
+# more wheat, not a different test of the wheat that exists. `_wheat_topup_order` below
+# buys the shortfall on the market each turn; `feedable_herd_growth` is untouched and
+# reads the resulting shed stock exactly as it always has.
+#
+# CLAUDE.md rule 7 -- configuration: shipped `agent/portfolio.py` as Layer A (cow 16 from
+# day 4, sheep 2 from day 15, geese 0), 8 seeds, `townCenterSellInterval: 24`, three
+# opponents (`pass`, mirror -- decisive, and a ladder cow/wool archetype). Full sweep and
+# every rejected alternative: `docs/research/simulation-results-feed-gate.md`.
+#   lookahead 1, to day 28              +$4,336 mirror / +$6,746 vs pass       (8/8 each)
+#   lookahead 4, to day 28              +$4,902 mirror / +$7,917 vs pass       (8/8 each)
+#   lookahead 1, to day 21              +$5,636 mirror / +$8,266 vs pass       (8/8 each)
+#   lookahead 4, to day 21 -- SHIPPED   +$6,734 mirror / +$9,048 vs pass /
+#                                       +$9,051 vs ladder archetype            (8/8 each)
+# Peak herd 6.5 -> 10.0 mirror, animal losses 0.00 -> 0.00 in every arm, health gate
+# clean on all 24 acceptance episodes of the shipped configuration.
+#
+# `_FEED_TOPUP_LAST_DAY = 21`, not the season boundary: a cow's `first_yield_day` is 8, so
+# feed bought after day 21 for a *new* animal cannot produce before day 30 and is pure
+# cost. Cutting purchases off earlier (17/19) actively starves the herd already standing
+# (0.50/0.38 animals lost vs 0.00 at 21); cutting later (24/28) costs money without moving
+# losses. 21 and 24 are inside each other's noise (mirror sd ~$3,900, gap $267), but 21 is
+# where the mechanism itself predicts the boundary, so it is preferred over a measurement
+# that cannot separate the two.
+_FEED_TOPUP_LOOKAHEAD = 4
+_FEED_TOPUP_LAST_DAY = 21
+# The two constants below are **NOT independently measured** (CLAUDE.md rule 7), and the
+# 2026-08-13 review flagged that the evidence block above could be misread as covering all
+# four. It does not: every arm of `sim_feed_gate.py`'s sweep held these two fixed at the
+# values here and varied only lookahead and last_day. They are therefore *reasoned*
+# defaults validated only in combination, by the end-to-end acceptance run -- the same
+# status `_hire_orders` carries under Known Risks, and the opposite of
+# `_LAND_TARGET_QUADRANTS`, which carries two measured configurations at its definition.
+# Sweeping them is a cheap, unclaimed follow-up; neither is load-bearing for section 6.9's
+# conclusion, which rests on lookahead/last_day.
+#
+# Never spend more than this fraction of cash on one turn's feed purchase. Chosen as a
+# conservative bound on a single turn's spend, not as a measured optimum. Note the clamp
+# is computed from the *first* unit's price while the engine re-quotes each unit as
+# inventory falls, so actual spend can drift slightly above this fraction on a large
+# order; at the ~10-20 unit orders this issues, on wheat's near-flat curve region, the
+# drift is negligible and the engine stops committing units when money runs out anyway.
+_FEED_TOPUP_MONEY_FRACTION = 0.25
+# Headroom above the gate's own threshold, so this same turn's feeding PICKUPs cannot
+# drop the shed back under it before the next day's order -- `_sell_orders`' identical
+# reasoning for its own reserve margin, `_PICKUP_BATCH` above. Also unswept.
+_FEED_TOPUP_MARGIN = 2
 
 # Policy thresholds shared with `portfolio.py` live in `constants.py` (CLAUDE.md rule 4).
 # They used to be duplicated here, which let Layer A's copy drift from the one
@@ -902,6 +962,58 @@ def _seed_orders(
     return orders
 
 
+def _wheat_topup_order(
+    metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any],
+    market_state: dict[str, Any], intent: "DayIntent", day: int,
+) -> list[str] | None:
+    """One `BUY_PRODUCT WHEAT` order that relaxes feed *supply*, not `feedable_herd_growth`.
+
+    Section 6.9 (Known Risk R1, resolved 2026-08-12): the gate was suspected of
+    testing a shed stock where it should test a production flow, but four flow-based
+    redesigns were built and measured, and every one lost money in both arms.
+    Sustained wheat production really is only ~5.5 units/day against a 5-animal
+    herd -- the gate's negative headroom was accurate, not a mismeasured signal.
+    What unlocks a larger herd is more wheat, not a different test of the wheat that
+    exists, so this buys the shortfall on the market. `feedable_herd_growth` is not
+    called from here and is not modified by this function's existence.
+
+    Sized to `_FEED_DAYS_BUFFER x min(herd + _FEED_TOPUP_LOOKAHEAD, target)` -- the
+    same buffer the gate itself reads, banking feed for `_FEED_TOPUP_LOOKAHEAD`
+    animals beyond the current herd rather than one at a time, so the gate's own
+    one-purchase-per-turn ratchet (see its docstring) can clear more than one
+    purchase on a turn that has the funds. Priced at post-buy inventory because the
+    engine quotes `BUY_PRODUCT` that way (`kaggriculture.py`'s per-unit market
+    loop) -- a naive `inventory` quote would under-price the affordability clamp at
+    the margin. Returns `None`, never `["PASS"]`, when there is nothing to buy, so
+    `_market_orders` can skip it without spending a `maxMarketOrdersPerTurn` slot.
+    """
+    if day > _FEED_TOPUP_LAST_DAY:
+        return None
+    total_target = intent.geese_target + intent.sheep_target + intent.cow_target
+    if total_target <= 0:
+        return None
+    shed = private["shed"]
+    herd = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
+    want = (
+        _FEED_DAYS_BUFFER * min(herd + _FEED_TOPUP_LOOKAHEAD, total_target)
+        + _FEED_TOPUP_MARGIN
+    )
+    need = want - shed.get("WHEAT", 0)
+    if need <= 0:
+        return None
+    unit_price = market.price("WHEAT", market_state["inventory"]["WHEAT"] - 1)
+    room = constants.SHED_CAPACITY - sum(shed.values())
+    budget_units = int(farm["money"] * _FEED_TOPUP_MONEY_FRACTION) // max(1, unit_price)
+    quantity = min(need, room, budget_units)
+    if quantity <= 0:
+        return None
+    guarded = actions.guarded_buy_shed_item(
+        metrics, "BUY_PRODUCT", "WHEAT", quantity, shed, constants.SHED_CAPACITY,
+        farm["money"], unit_price,
+    )
+    return None if guarded == ["PASS"] else guarded
+
+
 def _sell_orders(
     metrics: EpisodeMetrics, market_state: dict[str, Any], shed: dict[str, int],
     intent: "DayIntent", herd_size: int, wants_more_animals: bool,
@@ -966,15 +1078,21 @@ def _market_orders(
     """Assemble this turn's market queue, respecting `maxMarketOrdersPerTurn`.
 
     Order of construction is itself a decision: HIRE first (hour 0 only), then
-    land, then animals, then seeds, then sells -- land-before-animal is section
-    6.5's resolved sequencing, enforced here by simply building the list in
-    that order and truncating from the end if it overflows the budget.
+    land, then animals, then seeds, then the wheat feed top-up, then sells --
+    land-before-animal is section 6.5's resolved sequencing, and the top-up
+    (section 6.9) goes ahead of the sells so it is not immediately resold by
+    `_sell_orders`' own reserve calculation on the same turn. Enforced here by
+    simply building the list in that order and truncating from the end if it
+    overflows the budget.
     """
     orders = _hire_orders(farm, hour, intent.hire_hands)
     if hour == 1:
         orders += _land_orders(farm, intent)
         orders += _animal_orders(metrics, farm, private["shed"], intent)
         orders += _seed_orders(metrics, farm, private, intent, day)
+        topup = _wheat_topup_order(metrics, farm, private, market_state, intent, day)
+        if topup is not None:
+            orders.append(topup)
     herd_size = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
     placed_or_held = herd_size + sum(private["shed"].get(a, 0) for a in ("GOOSE", "SHEEP", "COW"))
     wants_more_animals = placed_or_held < intent.geese_target + intent.sheep_target + intent.cow_target

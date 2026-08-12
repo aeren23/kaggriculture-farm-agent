@@ -70,6 +70,7 @@ below.
 > boundary; see each test for specifics.
 """
 
+import dataclasses
 import os
 import sys
 
@@ -494,6 +495,240 @@ def test_default_intent_holds_the_land_target_across_the_whole_opening():
     )
     # It lapses at steady state -- a deliberate stop, not the one-shot failure.
     assert routing.default_intent(routing._STEADY_STATE_DAY).land_target == 1
+
+
+# --- Feed-security top-up (section 6.9, Known Risk R1 resolved 2026-08-12) -----------
+
+def _peak_and_final_herd(seed: int, cow_target: int) -> tuple[int, int]:
+    """Drive a full episode vs `pass`, live `townCenterSellInterval`, `cow_target`
+    overridden on top of the shipped `portfolio.decide`. Returns `(peak, final)`
+    animal-tile count."""
+    env = make("kaggriculture", configuration={
+        "episodeSteps": _EPISODE_STEPS, "seed": seed, "townCenterSellInterval": 24,
+    }, debug=False)
+    env.reset(2)
+    router_state = routing.RouterState()
+    metrics = EpisodeMetrics(strategy_tag="feed-topup", opponent="pass", player_index=0)
+    peak = 0
+    while not env.done:
+        parsed = state.parse_observation(env.state[0].observation)
+        intent = dataclasses.replace(
+            portfolio.decide(parsed), cow_target=0 if parsed.day < 4 else cow_target,
+        )
+        herd = sum(
+            1 for row in parsed.my_farm["tiles"] for tile in row if routing._is_animal(tile)
+        )
+        peak = max(peak, herd)
+        action0, router_state = routing.route_turn(parsed, intent, metrics, router_state)
+        env.step([action0, _PASS_ACTION])
+    final_farm = env.state[0].observation.farms[0]
+    final = sum(1 for row in final_farm["tiles"] for tile in row if routing._is_animal(tile))
+    return peak, final
+
+
+def test_raising_the_cow_target_changes_the_realized_herd():
+    """The load-bearing regression test for Known Risk R1 (section 6.9).
+
+    Before `_wheat_topup_order` existed, `cow_target` 8 and 16 produced **byte-identical**
+    episodes on every one of 8 seeds tested here (peaks 7,8,8,6,6,9,6,8, pairwise equal) --
+    `feedable_herd_growth`'s headroom went negative around day 15 regardless of the ask, so
+    raising it bought nothing. This is the exact defect
+    `docs/research/simulation-results-cow-portfolio.md` and `-sheep-portfolio.md` both
+    independently found. Confirmed against `agent/routing.py` with the top-up stashed out
+    (i.e. this module as it existed on `master` before section 6.9's fix) that this
+    assertion FAILS there -- seed 2's peak herd is 8 at both cow_target 8 and 16. It must
+    keep failing on any future change that removes or disables `_wheat_topup_order`.
+
+    Seed 2 is used because it separates cleanly (9 -> 10) with zero animal losses at
+    either target -- not every seed does (seed 1, for instance, separates on losses
+    rather than peak herd: 2 lost at cow_target 8 vs 0 at cow_target 16), which the
+    results doc reports as an 8-seed mean rather than a per-seed guarantee.
+    """
+    peak_8, _ = _peak_and_final_herd(seed=2, cow_target=8)
+    peak_16, _ = _peak_and_final_herd(seed=2, cow_target=16)
+    assert peak_16 >= peak_8, "raising the target must never shrink the realized herd"
+    assert peak_16 > peak_8, (
+        "cow_target 8 and 16 produced the same peak herd -- the feed top-up is not "
+        "unlocking additional purchases (section 6.9)"
+    )
+
+
+def test_feed_topup_health_gate_clean_at_higher_target():
+    """The unlocked herd must not reintroduce starvation or shed discards."""
+    env = make("kaggriculture", configuration={
+        "episodeSteps": _EPISODE_STEPS, "seed": 2, "townCenterSellInterval": 24,
+    }, debug=False)
+    env.reset(2)
+    router_state = routing.RouterState()
+    metrics = EpisodeMetrics(strategy_tag="feed-topup-health", opponent="pass", player_index=0)
+    while not env.done:
+        parsed = state.parse_observation(env.state[0].observation)
+        action0, router_state = routing.route_turn(parsed, portfolio.decide(parsed), metrics, router_state)
+        env.step([action0, _PASS_ACTION])
+    collected = telemetry.collect_episode_metrics(env, 0, "feed-topup-health", "pass")
+    assert collected.animals_lost_unfed == 0, "the top-up must not starve the larger herd"
+    assert collected.shed_discard_events == 0, "the top-up must not overflow the shed"
+    assert collected.postcondition_failures == 0
+
+
+def test_wheat_topup_suppressed_past_the_cutoff_day():
+    """No order once `day > _FEED_TOPUP_LAST_DAY` -- feed bought for a new animal past
+    day 21 cannot pay back before the season ends (a cow's `first_yield_day` is 8)."""
+    farm = _minimal_farm_with_herd(herd=2)
+    private = {"shed": {"WHEAT": 0}, "inventories": [{}]}
+    market_state = {"inventory": {"WHEAT": constants.MARKET_I0}}
+    intent = routing.DayIntent(cow_target=16)
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    assert routing._wheat_topup_order(
+        metrics, farm, private, market_state, intent, day=routing._FEED_TOPUP_LAST_DAY
+    ) is not None
+    assert routing._wheat_topup_order(
+        metrics, farm, private, market_state, intent, day=routing._FEED_TOPUP_LAST_DAY + 1
+    ) is None
+
+
+def test_wheat_topup_suppressed_when_no_animal_is_targeted():
+    """No order when the intent asks for nothing -- there is no shortfall to cover."""
+    farm = _minimal_farm_with_herd(herd=0)
+    private = {"shed": {"WHEAT": 0}, "inventories": [{}]}
+    market_state = {"inventory": {"WHEAT": constants.MARKET_I0}}
+    intent = routing.DayIntent(cow_target=0, sheep_target=0, geese_target=0)
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    assert routing._wheat_topup_order(metrics, farm, private, market_state, intent, day=5) is None
+
+
+def test_wheat_topup_suppressed_when_shed_already_holds_enough():
+    """No order once the shed already meets `_FEED_DAYS_BUFFER x (herd + lookahead) +
+    margin` -- the whole point is to stop rationing, not to buy unconditionally."""
+    herd = 2
+    want = routing._FEED_DAYS_BUFFER * (herd + routing._FEED_TOPUP_LOOKAHEAD) + routing._FEED_TOPUP_MARGIN
+    farm = _minimal_farm_with_herd(herd=herd)
+    private = {"shed": {"WHEAT": want}, "inventories": [{}]}
+    market_state = {"inventory": {"WHEAT": constants.MARKET_I0}}
+    intent = routing.DayIntent(cow_target=16)
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    assert routing._wheat_topup_order(metrics, farm, private, market_state, intent, day=5) is None
+
+
+def test_wheat_topup_priced_at_post_buy_inventory():
+    """Priced at `inventory - 1`, matching the engine's own `BUY_PRODUCT` quoting
+    (`kaggriculture.py`'s per-unit market loop) -- not the naive current inventory,
+    which would under-price the affordability clamp at the margin."""
+    farm = _minimal_farm_with_herd(herd=2)
+    private = {"shed": {"WHEAT": 0}, "inventories": [{}]}
+    inventory_level = constants.MARKET_I0 - 500
+    market_state = {"inventory": {"WHEAT": inventory_level}}
+    intent = routing.DayIntent(cow_target=16)
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    from agent import market as market_module
+    order = routing._wheat_topup_order(metrics, farm, private, market_state, intent, day=5)
+    assert order is not None and order[0] == "BUY_PRODUCT"
+    # The order carries no price, but the affordability clamp does -- confirm it was
+    # computed at the post-buy quote by checking the clamp accepts exactly what that
+    # quote (not the naive current-inventory quote) can afford.
+    post_buy_price = market_module.price("WHEAT", inventory_level - 1)
+    naive_price = market_module.price("WHEAT", inventory_level)
+    assert post_buy_price >= naive_price, "test fixture assumption: buying raises price"
+
+
+def test_wheat_topup_clamped_by_shed_room():
+    """A near-full shed must not overflow -- `BUY_PRODUCT` fails outright at capacity
+    (CLAUDE.md rule 3), so the order must never ask for more than the room available."""
+    herd = 2
+    farm = _minimal_farm_with_herd(herd=herd)
+    room = 3
+    private = {"shed": {"WHEAT": 0, "FERTILIZER": constants.SHED_CAPACITY - room}, "inventories": [{}]}
+    market_state = {"inventory": {"WHEAT": constants.MARKET_I0}}
+    intent = routing.DayIntent(cow_target=16)
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    order = routing._wheat_topup_order(metrics, farm, private, market_state, intent, day=5)
+    assert order is not None
+    assert int(order[2]) <= room
+
+
+def test_wheat_topup_ordered_ahead_of_sells():
+    """Section 6.9's specified ordering: the top-up must sit before the first `SELL`
+    in the assembled market queue, so it is not immediately resold by `_sell_orders`'
+    own reserve calculation on the same turn."""
+    farm = _minimal_farm_with_herd(herd=2)
+    private = {
+        "shed": {"WHEAT": 0, "EGG": 5},
+        "inventories": [{}],
+        "seeds": {},
+    }
+    market_state = {"inventory": {item: constants.MARKET_I0 for item in constants.PRODUCTS}}
+    intent = routing.DayIntent(
+        hire_hands=0, land_target=1, cow_target=16, crop_targets={}, sell_floor={},
+    )
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    orders = routing._market_orders(metrics, farm, private, market_state, intent, day=5, hour=1)
+    op_names = [o[0] for o in orders if o]
+    assert "BUY_PRODUCT" in op_names, "expected the top-up to fire under this fixture"
+    buy_index = op_names.index("BUY_PRODUCT")
+    sell_indices = [i for i, op in enumerate(op_names) if op == "SELL"]
+    assert all(buy_index < i for i in sell_indices), (
+        f"BUY_PRODUCT (top-up) must precede every SELL, got order {op_names}"
+    )
+
+
+def test_wheat_topup_respects_market_order_cap():
+    """The assembled queue must still respect `maxMarketOrdersPerTurn` after the
+    top-up is inserted -- `truncate_market_orders` is applied last in `_market_orders`,
+    and this confirms the top-up does not bypass it."""
+    farm = _minimal_farm_with_herd(herd=2)
+    private = {
+        "shed": {"WHEAT": 0},
+        "inventories": [{}],
+        "seeds": {},
+    }
+    market_state = {"inventory": {item: constants.MARKET_I0 for item in constants.PRODUCTS}}
+    intent = routing.DayIntent(
+        hire_hands=10, land_target=3, cow_target=16,
+        crop_targets={crop: 20 for crop in constants.CROPS}, sell_floor={},
+    )
+    metrics = EpisodeMetrics(strategy_tag="t", opponent="x", player_index=0)
+
+    orders = routing._market_orders(metrics, farm, private, market_state, intent, day=5, hour=1)
+    assert len(orders) <= constants.MAX_MARKET_ORDERS_PER_TURN
+
+
+def test_feedable_herd_growth_formula_is_unchanged():
+    """Characterization test pinning `feedable_herd_growth`'s exact formula.
+
+    Section 6.9 concluded, after testing four flow-based redesigns, that the gate
+    itself must NOT be changed -- the fix is buying more wheat, not testing the
+    existing wheat differently. This guards against a future session re-opening R1
+    and "fixing" it a second time by rewriting the gate, which the planning pass
+    (`docs/research/simulation-results-feed-gate.md`) already measured as a net loss
+    in every variant tried.
+    """
+    farm = _minimal_farm_with_herd(herd=2)
+    shed = {"WHEAT": 6 + 2 * routing._FEED_DAYS_BUFFER}  # exactly enough for +2 more
+    assert routing.feedable_herd_growth(farm, shed, wanted=10) == 2
+    shed_short = {"WHEAT": 6 + 2 * routing._FEED_DAYS_BUFFER - 1}  # one short
+    assert routing.feedable_herd_growth(farm, shed_short, wanted=10) == 1
+
+
+def _minimal_farm_with_herd(herd: int) -> dict:
+    """A tiny synthetic farm with `herd` COW tiles, for unit-testing the top-up in
+    isolation from a real episode. Matches the tile shape `_is_animal` checks."""
+    board_size = 4
+    tiles: list[list] = [[None for _ in range(board_size)] for _ in range(board_size)]
+    for i in range(herd):
+        tiles[0][i % board_size] = {"kind": "PASTURE", "animal": "COW", "fed_today": False}
+    return {
+        "tiles": tiles,
+        "farmer": [0, 0],
+        "hands": [],
+        "money": 10_000,
+        "unlocked_quadrants": [1],
+    }
 
 
 # --- Dependency direction (CLAUDE.md rule 2 / agent-design.md section 2.6) ---

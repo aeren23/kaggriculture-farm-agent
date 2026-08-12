@@ -31,7 +31,8 @@
 | 4 | Portfolio layer (Layer A) and v1 completion | **Done — merge review passed 2026-08-11, approved for merge** |
 | 5 | First live submission + hardware canary | **Submitted and on the ladder — see Phase 5's section for the canary/timing results; the deferred Done Means bookkeeping items (§6.1/§2.3 write-up) remain open** |
 | 4b | Cow/milk portfolio reversal (Layer A amendment, found via Phase 5 ladder data) | **Done — deep review passed 2026-08-12, approved and merged** |
-| 6 | Planning/search layer (Layer C, v2) | Not started |
+| 4c | Feed-gate wheat top-up (Layer B amendment; resolves Known Risk R1) | **Done — deep review passed 2026-08-13, approved for merge; branch `phase-4c-feed-gate-topup`, merge is the developer's call** |
+| 6 | Planning/search layer (Layer C, v2) | **Not started** — no `planner.py` body, no rollout code. (4c was briefly mis-labelled "Phase 6" because R1's original entry named Phase 6 as its owner; corrected 2026-08-13.) |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
@@ -1825,6 +1826,124 @@ updated to this figure.
 
 ---
 
+## - [x] Phase 4c — Feed-Gate Wheat Top-Up (Layer B amendment; resolves Known Risk R1)
+
+**Done. Deep review passed 2026-08-13 — approved for merge.** Branch
+`phase-4c-feed-gate-topup`, **not merged** (the merge is the developer's call, per the
+standing boundary on changes to core economics). **296 passed** (286 + 10 new).
+
+**Numbered 4c, not 6.** Implemented and initially committed on a branch named
+`phase6-feed-gate-topup`, because R1's Known Risks entry named Phase 6 as its owner on the
+assumption that "how large a herd is sustainable" needed the rollout planner to answer. It
+did not — `docs/research/sim_feed_gate.py` answered it — and the fix is portfolio/Layer B
+economics in exactly the Phase 4b lineage. Renamed and relabelled during the review.
+**Phase 6 has not started**; `agent/planner.py` is still an 8-line docstring stub.
+
+**Goal:** raise the achievable herd, which two prior passes
+(`simulation-results-cow-portfolio.md`, `-sheep-portfolio.md`) independently found pinned
+at ~5–6 regardless of the ask, by relaxing wheat **supply** rather than the feed gate that
+rations it.
+
+### What shipped
+
+- **`agent/routing.py` only.** Four module constants (`_FEED_TOPUP_LOOKAHEAD = 4`,
+  `_FEED_TOPUP_LAST_DAY = 21`, `_FEED_TOPUP_MONEY_FRACTION = 0.25`,
+  `_FEED_TOPUP_MARGIN = 2`), one new `_wheat_topup_order` function, and one insertion in
+  `_market_orders` between `_seed_orders` and the sells.
+- **Nothing else in `agent/` changed** — verified at review by AST-level source
+  comparison, not by reading the diff: `feedable_herd_growth`, `_sell_orders`,
+  `_animal_orders`, `_seed_orders`, `_land_orders`, `_hire_orders`, `route_turn` and
+  `default_intent` all hash-identical to `master`, and `portfolio.py`, `constants.py`,
+  `actions.py`, `state.py`, `market.py`, `telemetry.py`, `main.py` byte-identical.
+- **`CLAUDE.md` rule 9** (aggregate-vs-marginal figures), written from this pass's own
+  near-miss: §1.5's "growing 500 units beats buying by ~$19,000" nearly blocked a
+  *marginal* ~163-unit top-up whose real economics run the other way.
+- Test coverage: 1 regression test + 8 guard/ordering tests + 1 characterization test.
+- Harness: `docs/research/sim_feed_topup_acceptance.py`.
+
+### Review outcome (2026-08-13)
+
+**Verdict: approved for merge**, with three minor defects found and fixed during the
+review and two follow-ups recorded. Every load-bearing claim was re-derived from the
+reviewer's own runs:
+
+- **"Byte-for-byte unchanged" — verified, not accepted.** AST-extracted each named
+  function from both revisions and compared SHA-256. All identical. `agent/routing.py` is
+  the only production file in the diff.
+- **Regression-test discrimination — reproduced exactly.** Loading `master`'s
+  `routing.py` explicitly (rather than trusting the reported stash run), `cow_target` 8
+  vs 16 gives peak herds `[7,8,8,6,6,9,6,8]` against `[7,8,8,6,6,9,6,8]` — pairwise
+  equal, 0/8 separating. With the branch's `routing.py`, `[10,9,10,9,10,9,10,9]` vs
+  `[10,10,10,10,10,10,11,10]` — **5/8 separating**. The test is genuinely discriminating.
+- **Characterization test — mutation-tested.** Caught 7 of 9 plausible rewrites,
+  including every flow-gate variant it exists to block, §6.5's original
+  `shed + standing_wheat_yield` formula, and buffer changes to 2 or 4. Missed two clamp
+  removals (follow-up F2 below). Separately, the shipped gate was confirmed to agree with
+  an independent reimplementation across 1,280 (herd × wheat × wanted) cases.
+- **Guard reuse — verified against the engine, not assumed.** `guarded_buy_shed_item`'s
+  accept/reject decision matches `_commit_unit`'s BUY_PRODUCT preconditions on 168/168
+  grid cells. The guard checks shed-room-then-money where the engine checks
+  money-then-shed-room; the order changes only which guard-trip label is recorded, never
+  the outcome. The top-up's own clamps hold at every boundary (full shed → 0 units,
+  97/100 shed → 3 units, no money → 0 units).
+- **Market-queue interaction — traced, and the alarming-looking number is benign.** Raw
+  counts show SELL truncation rising (20 → 31 turns, premium sells dropped 5 → 23 over
+  seeds 1–4). **All of it happens at hour 0**, where 10 `HIRE` orders structurally fill
+  the 10-slot queue by design and have since Phase 3 — never at hour 1 where the top-up
+  is inserted (worst hour-1 depth is **6 of 10**). Sells are rebuilt from the shed every
+  turn, so an hour-0 drop is re-issued at hour 1. Proof it leaks nothing: at episode end
+  the branch leaves **zero** sellable goods unsold on all four seeds, while `master`
+  strands 5–15 WHEAT. The larger herd *consumes* the terminal wheat `master` leaves
+  behind. `_FEED_TOPUP_LAST_DAY = 21` also sits 4 days before `LIQUIDATION_DAY = 25`, so
+  the top-up structurally cannot compete with endgame liquidation sells — confirmed: 0
+  top-ups issued on day ≥ 22 across four seeds.
+- **Acceptance — independently re-run.** 6 seeds each: vs `starter` reproduced
+  **byte-identically** seed-for-seed ($65,231 / $70,441 / $66,840 / $69,664 / $68,846 /
+  $70,770); vs `random` varied as expected for a stochastic opponent. Herd 8.0 mean,
+  0 animal losses, 0 no-ops, 0 discards, 6/6 above gate in both arms.
+
+**Defects found and fixed during the review:**
+
+1. **Phase-numbering error** — branch and docs labelled this "Phase 6", which would have
+   made a future reader believe the search layer had started. Branch renamed
+   `phase6-` → `phase-4c-feed-gate-topup` (safe: local-only, never pushed, no upstream);
+   all 9 doc references corrected; R1's "Owner unchanged (Phase 6)" corrected; this
+   section added; Phase 6's Status Board row now states explicitly that it is unstarted.
+2. **A miscounted figure in `docs/project_log.md`** — "6 of 8 seeds separating" against
+   the implementer's own data, which shows DIFFERS on seeds 2/4/6/7/8 = **5 of 8**. The
+   underlying data was correct and reproduced exactly; only the summary count was wrong.
+   Corrected inline with a review marker rather than silently, since the log is
+   append-only.
+3. **Two constants presented as if measured.** `_FEED_TOPUP_MONEY_FRACTION` and
+   `_FEED_TOPUP_MARGIN` were **never varied in any arm** of the planning sweep — they were
+   fixed defaults in `sim_feed_gate.py`'s `TopUp` and carried into §6.9's spec unswept.
+   The rule-7 evidence block above them lists measured figures for lookahead/last_day
+   only, which a reader could easily read as covering all four. Both are now explicitly
+   annotated as unswept, matching how `_hire_orders` is marked unmeasured under Known
+   Risks. **Not an implementation-time invention** — both trace to §6.9's written spec, so
+   the implementation followed its brief; the gap is in the planning pass's evidence, not
+   in the implementation's fidelity.
+
+**Follow-ups recorded, neither blocking:**
+
+- **F1 — sweep `_FEED_TOPUP_MONEY_FRACTION` and `_FEED_TOPUP_MARGIN`.** Cheap, unclaimed,
+  and neither is load-bearing for §6.9's conclusion (which rests on lookahead/last_day).
+- **F2 — strengthen the characterization test's clamp coverage.** It currently misses
+  removal of `max(0, ...)` and `min(wanted, ...)`. The `min(wanted, ...)` case is the one
+  that matters: dropping it would let `_animal_orders` buy past its target.
+
+### Non-scope (held — verified)
+
+- **`max_lifespan_step` defect untouched** — the Known Risk flagged during R1's planning
+  pass is referenced only in a pre-existing comment; no guard or scan logic changed.
+- **Open Question 9 (cow/sheep split) not acted on** — `_SHEEP_TARGET = 2` unchanged.
+- **`cow_target` not raised** — `constants.COW_TARGET = 16` and `portfolio.py` byte-identical.
+- **`_FEED_DAYS_BUFFER` held at 3**, as §6.9 requires; only its stale comment was refreshed.
+- **`_sell_orders`' reserve untouched** — widening it was measured net-negative.
+- No search/planner work (Phase 6's scope, still unstarted).
+
+---
+
 ## - [ ] Phase 6 — Planning / Search Layer (Layer C, v2)
 
 **Goal:** the intended competitive submission. Begins **only** after Phase 5's canary
@@ -1973,7 +2092,61 @@ Distinct from the Backlog below: these are **defects or defect-shaped risks in c
 already ships**, not ideas. None is currently authorized work, but none should be
 rediscovered from scratch either. Fix them when a phase is already touching that code.
 
-### The feed-security gate tests a stock, not a flow (found by the Phase 4 review, not fixed)
+### R1 — the feed-security gate — **RESOLVED AND IMPLEMENTED 2026-08-12; the diagnosis below is half wrong and is retained as the record**
+
+> **Read `agent-design.md` §6.9 first — it carries the decision, the shipped
+> implementation, and the fresh acceptance baseline.** Planning evidence:
+> `docs/research/simulation-results-feed-gate.md`, script
+> `docs/research/sim_feed_gate.py`. Acceptance evidence:
+> `docs/research/sim_feed_topup_acceptance.py`.
+>
+> **Outcome: do not redesign the gate. Buy the feed instead.** Four gate redesigns (a
+> trailing-production mean, a standing-wheat projection, a stock-floor × flow-ceiling
+> hybrid, and a four-value sweep of `_FEED_DAYS_BUFFER`) were built and measured. **Every
+> one lost money in both arms.** Adding a market `BUY_PRODUCT WHEAT` top-up while leaving
+> the gate exactly as shipped is worth **+$6,734 mirror / +$9,048 vs `pass` / +$9,051 vs a
+> ladder archetype, 8/8 seeds in all three**, moving the peak herd 6.5 → 10.0 with animal
+> losses still at **0.00** and the health gate clean on all 24 episodes.
+>
+> **Implemented the same day, in `agent/routing.py`: four module constants and
+> `_wheat_topup_order`, inserted into `_market_orders` ahead of the sells.**
+> `feedable_herd_growth`, `_FEED_DAYS_BUFFER`, `_sell_orders` and `agent/portfolio.py` are
+> all untouched, exactly as scoped. The load-bearing regression test
+> (`tests/test_raising_the_cow_target_changes_the_realized_herd`,
+> `tests/test_routing.py`) was confirmed to **fail** on pre-fix `master` — `cow_target` 8
+> and 16 were byte-identical on all 8 seeds checked (peaks 7/8/8/6/6/9/6/8, pairwise
+> equal) — before the fix landed, and passes after. 296 tests pass (was 286; 10 new).
+> Fresh 20-episode acceptance run, `env.run(["main.py", opponent])`, live
+> `townCenterSellInterval: 24`: **$69,692 mean vs `starter` / $69,567 vs `random`, 20/20
+> above the $25,000 gate, 0 animal losses across all 40 episodes** — up from Phase 4b's
+> $59,644 / $59,386, a gain landing within a few percent of the planning pass's mirror-arm
+> prediction.
+>
+> **The sentence below that says production is healthy is the one that was wrong.**
+> Sustained wheat production is ~5.5 units/day against a herd of 5 eating 5/day, so the
+> gate's negative headroom is accurate, not an artifact. Production is also *bursty* (one
+> `HARVEST` per tile per ~5 days), which is why every flow estimator deadlocks and why the
+> shed stock — the running integral of that flow — is the better estimator. The "~4 units/day
+> against a 16-tile target" figure below is right and is the actual constraint; what the
+> entry got wrong was inferring that the *gate* was therefore mis-specified.
+>
+> Two sub-claims below **survive** and are now closed by the same change: the late-season
+> animal purchases that cannot pay back are handled by `_FEED_TOPUP_LAST_DAY = 21` (a cow's
+> `first_yield_day` is 8), and animals finishing unplaced in the shed is a *placement*
+> throughput limit, now the next binding constraint. The day-22 purchase cutoff measured at
+> +$364/+$454 below is superseded by a change worth an order of magnitude more.
+>
+> **Owner corrected 2026-08-13 during review: this is Phase 4c, NOT Phase 6.** The
+> original entry named Phase 6 as owner on the assumption that R1 needed the rollout
+> planner to answer "how large a herd is sustainable" empirically. It did not — a
+> simulation pass answered it, and the fix is portfolio economics in exactly the same
+> category as Phase 4b's cow reversal. **Phase 6 (the search/planning layer, `planner.py`)
+> has not started and is unaffected by this work.** Shipped on branch
+> `phase-4c-feed-gate-topup`, not merged — per this project's standing boundary this
+> changes core portfolio economics again and gets the same depth of review as Phase 4b,
+> not a short confirmation pass.
+
+**Original entry, retained (found by the Phase 4 review, not fixed then):**
 
 `routing.feedable_herd_growth` approves a `BUY_ANIMAL` when the **shed holds**
 `_FEED_DAYS_BUFFER × (herd + 1)`. That is a stock test. It says nothing about whether
@@ -2005,6 +2178,23 @@ its merge gate; the competition clock, not this, is the binding constraint (Phas
 rationale). Natural owner: **Phase 6**, which is already re-deciding purchase timing
 through rollouts and can answer "how large a herd is sustainable" empirically rather than
 by another hand-tuned threshold.
+
+### The router waters plants that are already decaying (found during R1's pass, not fixed)
+
+Nothing in `routing.scan_tasks` or `actions.guarded_water` consults a plant's
+`max_lifespan_step`, so a one-time crop past its lifespan — which `_decay_plants` is
+draining one `yield_unit` at a time until it turns into a `WEED` — is still queued for
+`WATER` and still assigned a unit. Caught as a `postcondition_failure` while tracing R1's
+candidates: step 323 (day 13, hour 10), a `WATER` on a MELON planted day 0 with
+`max_lifespan_step = 312` and `yield_units = 1`, which the engine turned into a `WEED` on
+that same step.
+
+Cost is small and bounded — one wasted action per affected tile, and it fired on 3 of 8
+seeds in one arm — but it is the same class as every other precondition in development
+rule 3, and the check is cheap (`tile["max_lifespan_step"] < 0 or step < tile["max_lifespan_step"]`).
+The tile should be `HARVEST`ed if mature and otherwise left to become a `WEED` for the
+`DIG` tier. **Not measured for value**, so it is a hypothesis about the size, not a
+finding — fix it opportunistically when a phase is already in the guard table.
 
 ### `_hire_orders` shares the land bug's shape (found during Phase 3.5, not fixed)
 

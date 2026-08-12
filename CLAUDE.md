@@ -470,6 +470,38 @@ exception rather than treating it as precedent.
    entries. Any phase whose work is on `master` and whose log entry says "approved for
    merge" must read `[x]`.
 
+9. **A cost/benefit figure measured at one scale does not transfer to a decision at a
+   different scale. Re-derive or explicitly bound it at the actual scale in question
+   before reusing it.**
+
+   An all-or-nothing comparison ("500 units via path A vs. path B") does not license a
+   conclusion about a marginal comparison ("the next 20 units") without re-measurement —
+   the two can have **opposite signs**, because unit economics along most of these curves
+   are not linear (`agent/market.py`'s price functions are `sqrt`/`log`-shaped, not
+   straight lines). Treat "we already measured this" as a question — *at what quantity?*
+   — not an answer.
+
+   **This project has made the same substitution four times, each one a different
+   variable but the identical shape of error: reading one number where two were needed.**
+   - `townCenterSellInterval` (agent-design.md §6.8): read melon's local-default
+     absorption (interval 12) as if it applied to the live game (interval 24) — a
+     configuration-scale error, not quantity, but the same "one measured number silently
+     stood in for a different regime" shape.
+   - Milk's "76-unit floor" (§1.6): a *standing oversupply* threshold read as a *season
+     absorption* cap, when milk's actual season absorption is ~520 units — 7.4x higher.
+   - Wool's "59-unit floor" (Open Question 8): the identical conflation one crop later,
+     against measured season absorption of 142-394 units.
+   - §1.5's "growing 500 units of wheat beats buying by ~$19,000" (Known Risk R1, §6.9):
+     an all-or-nothing comparison of an entire season's feed, misapplied to justify never
+     buying a **marginal** ~163-unit top-up — where the real marginal economics (~$840
+     cost against ~$9,700 of milk) point the opposite direction and were worth +$6,734
+     under mirror self-play, 8/8 seeds.
+
+   Three of the four were caught only because a later measurement happened to run at the
+   scale the error was hiding at. **Do not assume the fourth is the last one** — any
+   figure carried in a design doc as a flat dollar amount or unit count is a candidate for
+   this rule the next time it is reused to justify a decision at a different size.
+
 ---
 
 ## Observability
