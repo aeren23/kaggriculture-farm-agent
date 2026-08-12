@@ -161,8 +161,23 @@ $25,000 gate, zero animal losses across all 40 episodes** (research sweep had pr
 2.4 → 0.0; the full acceptance run landed at exactly 0). 286 tests pass. Full detail:
 `docs/project_plan.md`'s Phase 4b section, `agent-design.md` §1.9/§5.3.
 
-**Still open:** sheep/wool got no equivalent test (wool realises ~$229/unit) — still Open
-Question 8, out of this phase's scope.
+**Sheep/wool — RESOLVED 2026-08-12, Open Question 8 closed. The shipped 1-2 allocation
+stands; no production change.** Tested with the same method and the same mirror-decisive
+standard cows got. No allocation beats the baseline under mirror (4/6/8 sheep: −$62, 0/8
+seeds; 2 sheep from day 4: +$106, 4/8 — noise; 6 from day 4: −$708). The one separated
+result runs the *other* way: **removing sheep costs −$1,688**, because the recovered slots
+(5.4 cows + 1.4 sheep → 7.0 cows) buy cows worth less than the sheep they replace.
+
+**Raising the sheep target is inert, not merely under-delivered** — asks of 2/4/6/8 all
+buy exactly one sheep on day 27. `feedable_herd_growth` is a whole-herd cap
+(`shed_wheat // 3 − herd`) whose headroom is already **negative from day 15**, and
+`_animal_orders` serves SHEEP before COW. The binding constraint is wheat throughput, not
+wool's market. **§1.6's stated reason was wrong for the third time in the same way** — "59
+units of headroom, a third sheep sells into the floor" reads standing oversupply as a
+season cap; wool's actual absorption is **142-394 units/season** (seed-dependent, because
+YARN_STORE's unlock day is a random draw) and wool finishes 200-277 units *below* `I0` at
+~$246, scarce all season even against a 7-sheep competitor. This time the conflation did
+not change the answer. Evidence: `docs/research/simulation-results-sheep-portfolio.md`.
 
 ---
 
@@ -388,8 +403,13 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
 5. **R1's feed-flow gate** — still worth fixing, and the sequencing logic held: the feed
    gate is exactly what caps the herd size, so it should be re-derived for the cow mix
    rather than the old geese-era numbers.
-6. **Test sheep/wool the way cows were just tested** (Open Question 8) — wool realises
-   ~$229/unit and was held fixed at 2 throughout this experiment.
+6. ~~Test sheep/wool the way cows were just tested.~~ **DONE 2026-08-12 — Open Question 8
+   closed, no production change.** The shipped 1-2 allocation stands; raising it is inert
+   because the feed gate has no headroom left by day 15. Folded into item 5: **the sheep
+   question is now a consequence of R1**, not a portfolio question — if a flow-based feed
+   gate raises the sustainable herd, the sheep-vs-cow split reopens, and
+   `docs/research/simulation-results-sheep-portfolio.md`'s per-slot numbers are the
+   starting point.
 7. **Phase 6 — v2 planner**, sized to the measured budget. Has roughly one extra week of
    margin against the corrected September 30 deadline.
 8. **Phases 7-8 — second submission (canary removed), conditional v3.**
@@ -406,10 +426,16 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
 - ~~Is §1.6's portfolio right?~~ **RESOLVED 2026-08-11: no — cows replace geese**
   (+$21,759, 8/8 seeds, mirror-decisive), **and implemented 2026-08-12** (Phase 4b,
   `phase-4b-cow-portfolio`, $59,644/$59,386 mean, 20/20 gate, 0 animal losses across 40
-  acceptance episodes — not yet merged or resubmitted). The cow rejection *did* rest on
-  reading milk's 76-unit standing-oversupply threshold as a season cap. **Sheep/wool
-  remains untested** (Open Question 8).
-- **The feed gate is a stock test, not a flow test (R1).** Reproduces live (animal losses
+  acceptance episodes — merged 2026-08-12, not yet resubmitted). The cow rejection *did*
+  rest on reading milk's 76-unit standing-oversupply threshold as a season cap.
+  **Sheep/wool now tested too — Open Question 8 closed 2026-08-12, decision unchanged**
+  (the same conflation was found in the sheep row's reasoning, but it did not change the
+  answer; the real cap is the feed gate, i.e. R1 below).
+- **The feed gate is a stock test, not a flow test (R1) — and it is now the binding
+  constraint on the whole animal portfolio, not just a loss-rate issue.** Open Question 8
+  found its headroom is *negative* from day 15 onward, which is why the sheep target
+  cannot convert at any value. Fixing R1 is what would reopen the sheep-vs-cow split.
+  Reproduces live (animal losses
   2.70/episode vs 2.85 local). Confirmed *not* to be what decides games. Tracked under
   Known Risks; sequenced after the portfolio question.
 - **Our late game has no engine.** Income decays $1,954/day → $1,117/day while strong

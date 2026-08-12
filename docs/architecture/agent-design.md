@@ -133,8 +133,19 @@ concurrent-holding cap, not a lifetime limit. Measured over 30 days (critique §
 | Animal | Fed only | Fed + daily `CARE` | Multiplier | Cost | Season revenue at listed prices |
 |---|---|---|---|---|---|
 | **Goose** | 27 | **56** | 2.1x | $300 | 56 eggs ≈ $2,100–2,800 |
-| Cow | 12 | **39** | 3.3x | $400 | 39 milk, but milk floors at 76 units |
-| Sheep | 9 | **38** | 4.2x | $500 | 38 wool, wool floors at 59 units |
+| Cow | 12 | ~~**39**~~ **36 measured** | 3.3x | $400 | 36 milk — *and the "floors at 76 units" gloss is wrong, see §1.6* |
+| Sheep | 9 | ~~**38**~~ **34 measured** | 4.2x | $500 | 34 wool — *"floors at 59 units" likewise wrong, see §1.6* |
+
+> **Corrected 2026-08-12 — the `CARE` column was optimistic for both cow and sheep.**
+> Traced against the engine's own production events (not re-derived from the critique's
+> arithmetic): each event yields `1 + interval` units — base 1 plus one banked
+> `pending_care_bonus` per cared day since the last event — except the **first**, which is
+> clipped to `max_held = 6`. So **sheep = 6 + 7×4 = 34** over 8 events (days 6, 9, …, 27)
+> and **cow = 6 + 10×3 = 36** over 11 events (days 8, 10, …, 28). The goose row was not
+> re-measured (geese no longer ship). The cow experiment saw the sheep gap and attributed
+> it to its one-action-per-turn driver clipping on `max_held`; that diagnosis was **wrong**
+> — the driver is fine and the same ~8–10% gap appears for cows. Evidence:
+> `docs/research/simulation-results-sheep-portfolio.md`.
 
 `CARE` banks `pending_care_bonus += 1` per fed-and-cared day and pays the whole bank out
 on the next scheduled production, which is why longer-interval animals benefit most.
@@ -205,10 +216,52 @@ economic layer (§2.1), not hard constants.
 | **Goose + coop** | ~~**ask ~20, expect ~5**~~ **→ 0, superseded above** | ~~Core revenue engine~~ | Uncapped and un-crashable *at the market*, but **~20 is not reachable in v1**: measured 4.3–5.6 steady state across all 32 policy cells, and no pacing policy moves it. Still **ask** for 20 — asking high costs nothing and the feed gate enforces safety — but build nothing that assumes it. The ceiling is a Layer B/C dispatch problem, not a portfolio one. **See §2.1a.** *(The ceiling finding stands and applies equally to cows; what changed is which species fills those ~5–6 slots.)* |
 | **Wheat tiles** | **~15–17** | Feed | ~1.2 units/tile/day (6 units per ~5-day cycle). Sized to cover goose feed + a sellable surplus. *(Unchanged: every species eats WHEAT at 1/day, so feed demand is unaffected by the switch.)* |
 | **Melon tiles** | **~10–15** | Bounded prize | See §1.7. |
-| **Sheep + pasture** | **1–2** | Bounded prize | 2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor. *(Untested in the cow experiment — wool realises ~$229/unit on the ladder, so this row deserves the same scrutiny cows just received.)* |
+| **Sheep + pasture** | **1–2** ✔ **tested 2026-08-12, stands** | Bounded prize | ~~2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor.~~ **The count is right; that reasoning is not.** 59 is *standing oversupply*, not a season cap — wool's absorption is **142–394 units/season** and we produce ~13, so the floor is never approached (wool finishes 200–277 units *below* `I0` at ~$246, scarce, even under mirror and against a 7-sheep competitor). What actually caps sheep is the **whole-herd feed gate**, not the wool market. See the note below. |
 | **Fertilizer** | byproduct | **Third bounded prize** | Free — 1/animal/day, collected on a visit the unit is already making. ~$20k–$25k/season. See §1.6a. |
 | **Cow** | ~~**0**~~ **→ ~16 asked, superseded above** | ~~—~~ **Core revenue engine** | ~~Milk floors at 76 units, costs $400, and yields 39/season — strictly worse than a goose per dollar and per action.~~ **Refuted by measurement 2026-08-11**: the 76-unit figure is standing oversupply, not a season cap, and milk's 520-unit absorption means it never binds. Per animal at realised prices a cow is worth ~4× a goose, for fewer actions. |
 | **Tomato / strawberry** | **0** | Excluded | 4 units of *lifetime* production for a 12–16 day tile occupancy. Filler only if tiles genuinely have no better use. |
+
+> ## ✔ Open Question 8 CLOSED 2026-08-12 — the sheep row survives testing, its reasoning does not
+>
+> Sheep got the same scrutiny cows received. **No tested allocation beats the shipped
+> 1–2 under mirror self-play** (seeds 1–8, live `townCenterSellInterval: 24`, health gate
+> clean; per-seed sd $4,528):
+>
+> | candidate (mirror — decisive) | mean | Δ | seeds better |
+> |---|---|---|---|
+> | **2 sheep from d15 (SHIPPED)** | **$48,172** | — | — |
+> | 0 sheep | $46,484 | **−$1,688** | 1/8 |
+> | 4 / 6 / 8 sheep from d15 | $48,110 | −$62 | 0/8 |
+> | 2 sheep from d4 | $48,278 | +$106 *(noise)* | 4/8 |
+> | 6 sheep from d4 | $47,464 | −$708 | 4/8 |
+>
+> **The only separated result is that *removing* sheep is worse.** Dropping them recovers
+> the slots (herd goes 5.4 cows + 1.4 sheep → 7.0 cows) but the extra cows are worth less
+> than the sheep they replace. The allocation sits at a shallow optimum.
+>
+> **Raising the target is completely inert, not merely under-delivered.** Traced on seed
+> 1, asks of 2/4/6/8 all buy exactly **one sheep, on day 27**. `feedable_herd_growth` is a
+> whole-herd cap (`shed_wheat // 3 − herd`, no species term) and its headroom is already
+> **negative from day 15 onward** — cows bought since day 4 have consumed the budget. This
+> is §2.1a's "no pacing policy changes the herd" extended a second time: the feed gate
+> determines herd size *and* composition. Note `_animal_orders` serves **SHEEP before
+> COW**, so a raised sheep target crowds cows the same way geese did.
+>
+> **The stated justification was wrong for the third time in the same way.** "59 units of
+> headroom, a third sheep sells into the floor" reads a *standing oversupply* threshold as
+> a season cap — after `townCenterSellInterval` (§6.8) and milk (§1.6's superseded row).
+> Wool's season absorption is **142–394 units** (mean 254) because
+> `SHOPS["YARN_STORE"] = ["WOOL"]` is a **single-product shop draining 2 units/tick**;
+> the range is seed-dependent because YARN_STORE's unlock day is a random draw from
+> {3,…,24}. Unlike melon, **wool is not town-centre-only and not interval-limited.** This
+> time the conflation did not change the decision — but it means the *reason* to cap sheep
+> is the feed gate, not the wool floor.
+>
+> **Do not revisit this as a portfolio question.** Revisit it as a consequence of **Known
+> Risk R1** (the feed gate is a stock test, not a flow test; owner Phase 6): if a
+> flow-based gate raises the sustainable herd, the sheep-vs-cow split reopens. Until then
+> the ask cannot convert. Evidence:
+> `docs/research/simulation-results-sheep-portfolio.md`.
 | **Carrot** | **0–filler** | Filler | 842 units of headroom but only $10.6k at N=800. Low value density; use to fill idle tiles late.|
 
 ### 1.6a Fertilizer is a third bounded prize, and it is nearly free
@@ -265,7 +318,16 @@ action budget for revenue comparable to the entire melon position.
 > | Melon | 158 | **70** | ~112/player | **yes** (floored in 4/20 live episodes) |
 > | **Fertilizer** | 493 | **0** | ~89/player | eventually — nothing ever drains it |
 > | Milk | **76** | **520** | ~111/player | **no** — needs ~26 opposing cows |
-> | Wool | 59 | 286 | ~13/player | no at current output |
+> | Wool | 59 | **142–394, mean 254** *(was "286")* | ~13/player | **no** — see §1.6's Open Question 8 note |
+>
+> **Wool's row refined 2026-08-12** (`sim_wool_absorption.py`). The single "286" figure was
+> a point estimate assuming a mid-season shop unlock. Wool's absorption is genuinely a
+> *distribution*, not a constant: `SHOPS["YARN_STORE"] = ["WOOL"]` is a **single-product
+> shop draining 2 units/tick**, but shops unlock one at a time in random order every 3
+> days, so YARN_STORE's unlock day is a draw from {3, 6, …, 24} and absorption ranges
+> **142–394 units across seeds**. Wool is the only product whose absorption varies this
+> much by seed. It is **not** town-centre-only — that is melon's unique property — so it is
+> not exposed to `townCenterSellInterval`.
 >
 > Fertilizer is the extreme case: its headroom is the *largest* of the four but its
 > absorption is **zero**, so it is the one product where the glut is genuinely permanent
@@ -1442,4 +1504,4 @@ rather than in a session note.
 | 5 | Does the live configuration differ from the package defaults our simulations use? (§6.8) | every measurement | **RESOLVED 2026-08-11** — yes, in exactly one parameter: `townCenterSellInterval` is **24** live, **12** by default. Only melon is materially affected; both §1.7 decisions re-validated and stand. Live config now recorded in §6.8; melon measurements must state the interval. |
 | 6 | Is always-replant still right against a melon-*heavy* opponent (24–25 tiles), as opposed to a mirror capped at 15? (§6.3) | Layer A posture | Open — mirror self-play contests melon only with our own 15-tile posture cap, but live episode 91997638's opponent committed 24–25 tiles and floored the market by day 22. Second independent pointer at §6.3. |
 | 7 | Is §1.6's geese-centric portfolio right, given the ladder field runs cows and no geese? | Layer A targets | **RESOLVED 2026-08-11 — no. Cows replace geese.** Mirror self-play (the decisive arm, since it is where a free-rider premium would collapse): **+$21,759, 8/8 seeds, separated**; milk stays under-supplied even with both players running cows, and break-even needs ~26 opposing cows against a ladder max of 11. §1.6's "milk floors at 76 units" read a *standing oversupply* threshold as a season cap. **Requires an `agent/portfolio.py` + `routing.py` change, scoped but not implemented** — see `docs/research/simulation-results-cow-portfolio.md`. |
-| 8 | Should sheep/wool get the same treatment cows just did? | Layer A targets | Open — wool realises ~$229/unit on the ladder against a $200 base and 286 units of absorption, but the cow experiment held sheep fixed at 2 and did not test it. Same shape as Question 7 before it was measured. |
+| 8 | Should sheep/wool get the same treatment cows just did? | Layer A targets | **RESOLVED 2026-08-12 — yes it was tested, and unlike Question 7 the existing decision STANDS.** No allocation beats the shipped 1–2 under mirror (0/8 seeds for 4/6/8 sheep; the only separated result is that *removing* sheep costs **−$1,688**). Raising the target is **inert**: asks of 2/4/6/8 all buy one sheep on day 27, because `feedable_herd_growth`'s headroom is negative from day 15 and `_animal_orders` serves SHEEP before COW. **No production change.** §1.6's stated reason was still wrong — "59 units of headroom" is standing oversupply; wool's absorption is **142–394/season** and it finishes 200–277 units *below* `I0` at ~$246, scarce all season. The real cap is the feed gate (**Known Risk R1**, owner Phase 6), not the wool market. See `docs/research/simulation-results-sheep-portfolio.md`. |
