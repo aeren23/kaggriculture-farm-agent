@@ -470,6 +470,73 @@ def test_drift_falls_back_to_zero_for_floored_products():
             f"{item} never floors, so it stays identifiable and reports real drift")
 
 
+def test_plan_actually_wires_the_deadline_into_the_rollout():
+    """**Added by the 2026-08-14 review.** Checkpoint 3 must be *wired*, not just present.
+
+    `test_intra_rollout_deadline_abandons_the_candidate_unscored` calls `_rollout`
+    directly with an explicit deadline, so it proves the mechanism works but says nothing
+    about whether `plan` passes one. A reviewer mutation that replaced `deadline_ms` with
+    `None` at the call site broke **no test at all** -- checkpoint 3 could have been
+    silently unwired in production with the suite fully green.
+
+    Discrimination: spies on `_rollout`'s `deadline_ms` argument. Passing `None` (the
+    mutation) fails the `is not None` assertion; passing a stale or absurd deadline fails
+    the bounds check.
+    """
+    parsed = _fresh_state(advance_days=6)
+    base = portfolio.decide(parsed)
+    seen = []
+    original = planner._rollout
+
+    def spy(snapshot, intent, days, deadline_ms, drift, configuration):
+        seen.append(deadline_ms)
+        return original(snapshot, intent, days, deadline_ms, drift, configuration)
+
+    planner._rollout = spy
+    try:
+        started_ms = time.perf_counter() * 1000.0
+        planner.plan(parsed, base, planner.PlannerState(), _LIVE_CONFIG)
+    finally:
+        planner._rollout = original
+
+    assert seen, "plan must actually run rollouts here"
+    for deadline in seen:
+        assert deadline is not None, (
+            "plan passed deadline_ms=None -- the intra-rollout deadline is unwired")
+        assert started_ms < deadline <= started_ms + planner._PLANNER_BUDGET_MS + 5.0, (
+            f"deadline {deadline} is not one budget ahead of the start")
+
+
+def test_main_resets_planner_state_between_episodes():
+    """**Added by the 2026-08-14 review.** Stale cost memory must not cross episodes.
+
+    `main.py` reuses its module globals when a harness runs a second episode in the same
+    process, detected by the step counter going backwards. `PlannerState` carries
+    `worst_candidate_ms` and a market history that describe the *previous* episode's
+    hardware and market; carrying either forward would arm the cold gate on stale
+    evidence and could suppress planning for a whole episode.
+
+    A reviewer mutation deleting the reset line broke no test:
+    `test_planner_state_is_threaded_not_hidden_module_state` proves two *instances* do not
+    interfere, which is a different property. This asserts the reset itself.
+    """
+    import main
+    main._planner_state.worst_candidate_ms = 12_345.0
+    main._planner_state.turns_planned = 99
+    main._last_step = 500              # force the "step went backwards" branch
+
+    env = make("kaggriculture", configuration={
+        "episodeSteps": 2 * constants.TURNS_PER_DAY, "seed": 1,
+        "townCenterSellInterval": 24}, debug=False)
+    env.reset(2)
+    main._decide_turn(env.state[0].observation)
+
+    assert main._planner_state.worst_candidate_ms == 0.0, (
+        "planner state must be reset when a new episode reuses the process")
+    assert main._planner_state.turns_planned == 0
+    assert main._planner_state.market_history == []
+
+
 def test_planner_is_disabled_in_main_and_main_therefore_behaves_as_v1():
     """The master switch is OFF, so the shipped agent is byte-for-byte v1's behaviour.
 

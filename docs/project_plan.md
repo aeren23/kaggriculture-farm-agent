@@ -32,7 +32,7 @@
 | 5 | First live submission + hardware canary | **Done — closed out 2026-08-13. Derate measured (§6.1), rollout budget recomputed (§2.3), sandbox import confirmed, three submissions on the ladder** |
 | 4b | Cow/milk portfolio reversal (Layer A amendment, found via Phase 5 ladder data) | **Done — deep review passed 2026-08-12, approved and merged** |
 | 4c | Feed-gate wheat top-up (Layer B amendment; resolves Known Risk R1) | **Done — deep review passed 2026-08-13, approved and merged to `master`** |
-| 6 | Planning/search layer (Layer C, v2) | **Implemented 2026-08-14 and SHIPPED DISABLED.** Watchdog validated on shipped code (worst 360.7 ms, 0 `actTimeout` violations); 14.4 candidates/decision; all guards proven discriminating. **But v2 loses to v1 6W–44L–0T (12.0%) over 50 head-to-head episodes**, so `main._PLANNER_ENABLED = False`. Cause is the objective's horizon, not the search. Branch `phase-6-planner`, **not merged — review required**. |
+| 6 | Planning/search layer (Layer C, v2) | **Implemented + DEEP REVIEW PASSED 2026-08-14; merged-eligible, SHIPPED DISABLED, and now DORMANT by strategic ruling.** Watchdog validated on shipped code (worst 360.7 ms, 0 `actTimeout` violations); 14.4 candidates/decision; all guards proven discriminating. **But v2 loses to v1 6W–44L–0T (12.0%) over 50 head-to-head episodes**, so `main._PLANNER_ENABLED = False`. Cause is the objective's horizon, not the search. Branch `phase-6-planner`, **not merged — review required**. |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
@@ -2125,6 +2125,119 @@ so rollouts would have simulated `townCenterSellInterval: 12` against a live 24,
 melon absorption inside the search.
 
 **317 tests pass** (was 296; +21 in `tests/test_planner.py`).
+
+### Review outcome (2026-08-14) — **APPROVED FOR MERGE (disabled), with two test holes closed by the review**
+
+**Verdict: merge. Layer C stays disabled.** Every safety claim was re-verified against the
+shipped code rather than accepted from the report, and all of them hold. Two genuine test
+holes were found by the reviewer and closed during the review; three further silent-fault
+paths were found and are recorded as **blocking prerequisites for ever enabling the flag**,
+not for merging it off.
+
+**Independent re-verification (reviewer's own harnesses, not the implementation's):**
+
+| check | method | result |
+|---|---|---|
+| Disabled path == `master` | ran both trees on the same 6 seeds via a `master` git worktree | **byte-identical money and health on 6/6** |
+| Watchdog under stress | inflation injected **inside** the rollout loop (stricter than the implementation's post-hoc padding) on two board states | **0 `actTimeout` violations**; worst **458.3 ms (45.8%)** |
+| `actTimeout` across the eval set | full v2 decision timed on 7 seeds spread over the 50 | **5,033 turns, 0 over 450 ms, 0 over 1,000 ms**, max 421 ms, p50 1.11 ms |
+| Test suite | branch vs `master` | **319 vs 296**, both green |
+| Dependency direction | import graph | clean; `planner` is a leaf, engine import is lazy and contained |
+
+> The reviewer's worst case (458.3 ms) is **higher** than the implementation's reported
+> 360.7 ms, and the difference is a finding rather than noise: the implementation padded
+> cost *after* `_rollout` returned, which can never cross an intra-rollout deadline, so
+> **its own stress test could not exercise checkpoint 3 at all** (`abandoned` was 0 in
+> every row). Injecting the slowdown inside the loop does exercise it (`abandoned = 1`),
+> and the design still holds — two rows exceed the planner's soft 450 ms budget by ~8 ms
+> while staying far inside the hard 1,000 ms limit, which is exactly what the 550 ms of
+> deliberate slack is for.
+
+**Two UNGUARDED mechanisms found by systematic mutation, and closed.** The implementation
+found one masked check and fixed it; the reviewer treated that as reason to assume more
+rather than as the category being closed, and mutated **every** safety mechanism in
+`agent/planner.py` and `main.py` in turn, running the whole suite each time:
+
+| hole | why it mattered | closed by |
+|---|---|---|
+| `plan` passing `deadline_ms=None` to `_rollout` broke **no test** | checkpoint 3 could be silently *unwired in production* with the suite fully green — the existing test calls `_rollout` directly and proves the mechanism, never the wiring | `test_plan_actually_wires_the_deadline_into_the_rollout` |
+| deleting the `_planner_state` reset in `main.py` broke **no test** | stale `worst_candidate_ms` would leak across episodes in a reused process and arm the cold gate on the previous episode's evidence | `test_main_resets_planner_state_between_episodes` |
+
+Both were re-mutated after the tests were added and are now caught. The other 11 mutated
+mechanisms were each already caught by a test targeting them specifically.
+
+**Three further silent-fault paths, found by triggering them rather than reading code.**
+These answer the review's own question — *are there other places where containment
+produces a plausible-but-wrong result with no signal?* Yes:
+
+1. **An engine-import failure is indistinguishable from a normal timeout.**
+   `_load_interpreter` returning `None` makes `_rollout` raise `DeadlineExceeded`, which
+   the caller counts as `bail_events=1, candidates_abandoned=1, fault_events=0` — the
+   identical counter signature to legitimate time pressure. If the engine were ever
+   unavailable live, the planner would report "bailing on time" forever and the search
+   would never run, undetected. Root cause: `DeadlineExceeded` is overloaded as a generic
+   "cannot evaluate" signal.
+2. **A malformed `configuration` silently falls back to package defaults.**
+   `_config_value` swallows and substitutes `constants.TOWN_CENTER_SELL_INTERVAL` (12)
+   where the live game runs 24 — no counter, no log. This is the *same class* as the
+   `agent(obs)` defect this phase just fixed: a rollout simulating a different game than
+   is being played.
+3. **`fault_events` is written but never read in shipping code.** Only research harnesses
+   consult it, so in a live episode a contained fault is completely invisible — which
+   undercuts the implementation's own remediation for the recursion incident.
+
+**None of the three is a live risk while `_PLANNER_ENABLED = False`**, and none blocks
+merging in that state. All three are **prerequisites for enabling it.**
+
+### Ruling on the six implementation-time decisions
+
+The review was asked to rule explicitly rather than let these pass silently.
+
+| # | decision | ruling |
+|---|---|---|
+| 1 | Candidate deduplication | **ACCEPT.** Strictly correct, prevents provable waste, and directly guards the byte-identical-candidate class this project has hit three times. Tested. |
+| 2 | Hour-0-only search, replaying the *adjustment* | **ACCEPT.** A day-intent is a daily decision, and caching the adjustment rather than a finished intent correctly preserves §1.8's within-day adaptation. Caveat if revived: no event-triggered re-plan, so a mid-day change in opponent posture is never reconsidered. |
+| 3 | **`_ROLLOUT_DAYS = 2`, overriding this phase's Non-scope** | **Process ACCEPTED, evidence REJECTED as settled.** The Non-scope line asked for depth to be *measured rather than assumed*, and it was measured — so overriding it was procedurally legitimate and does **not** need to return through a planning pass before merge. But the supporting evidence is 4 seeds in the **`pass` arm**, which this project has now four times shown is not decisive, and the resulting configuration then lost 6W–44L in the arm that is. The override is therefore **moot rather than validated**. If Layer C is ever revived, depth must be re-derived in the mirror arm before being fixed at 2. |
+| 4 | Terminal score extended with capital + standing yield | **ACCEPT the reasoning, REJECT as settled.** Both terms are genuine accounting corrections rather than forecasts, so they do not breach §4.2/§4.4 — a cow contributes its purchase price, a tile the units already on it. But they were selected on the same 4-seed `pass` arm as #3 and must be re-derived in the mirror arm before reuse. |
+| 5 | Drift window = 24 turns, applied per rolled turn | **ACCEPT provisionally.** Honestly labelled unmeasured, and no safety property depends on it. Must be swept if revived. |
+| 6 | `main._PLANNER_ENABLED = False` | **ACCEPT, emphatically.** The correct response to the measured result, and now test-guarded so an accidental flip fails the suite rather than the ladder. |
+
+### Done Means, ruled individually
+
+- [~] `actTimeout` on real Kaggle hardware — **dev-machine only**, independently confirmed
+      (5,033 turns, 0 violations, max 421 ms). Stays `[~]`: no canary submission has run
+      Layer C live, and the flag is off, so it cannot be claimed.
+- [x] ≥14 candidate evaluations per decision — **14.4**, independently reproduced.
+- [ ] **v2 beats v1 in ≥60% of 50+ episodes — NOT MET: 6W–44L–0T (12.0%)**, and the
+      reviewer's 7-seed sample independently reproduced the direction (v2 lost 6 of 7).
+- [ ] ≥ $76,700 vs `starter` — **N/A**, v2 disabled; the shipped agent is v1 at $69,208.
+- [x] Watchdog covered by discriminating tests — **now stronger than claimed**: 13
+      mechanisms mutated, 2 holes found and closed, all re-verified.
+- [x] `PlannerState` threaded and reset — **was untested; now tested** (reviewer-added).
+- [x] Layer A purity holds — `tests/test_portfolio.py` green; rollouts hold a fixed intent
+      and never replay `portfolio.decide`, so the assertion is untouched.
+- [~] Health metrics — the shipped agent is **0/0/0/0**, identical to `master`. The 68
+      animal losses belong to the *enabled* configuration, which does not ship.
+- [x] Vendored engine not required — the import is lazy and degrades to Layer A.
+
+### Strategic ruling — **stop investing in search**
+
+Recorded here because it changes what Phases 7–8 are for. Full reasoning in
+`docs/state.md`'s Strategic Recommendation section.
+
+**Layer C is dormant, not scheduled.** Phase 6 has now had a complete
+design → implement → review cycle and lost decisively. The remaining defect is the
+objective's inability to value production that matures after the horizon, and closing it
+properly needs a learned or hand-built value function — §4.2 defers the first to v3 and
+§4.4 forbids the second. There is no clearly-scoped experiment that fixes it; the one
+already tried (accounting corrections) recovered a third of the gap against `pass` and
+none of it against a real opponent.
+
+**Recommended sequencing instead:** (1) the ladder analysis already scheduled as the next
+task, on 34+ real competitive episodes; (2) then the idle-crew / `hire_hands`
+investigation, informed by what the ladder shows; (3) Phase 7 resubmission on whatever
+wins. Layer C is revisited only if the ladder identifies a gap that search uniquely
+addresses **and** time remains after (2) and (3).
 
 ### Resolves
 

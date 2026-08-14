@@ -29,9 +29,96 @@
 > metric, not this project's local acceptance mean; the two measure different things and
 > are not compared here.)
 
+## ⭑ STRATEGIC RECOMMENDATION (2026-08-14 review) — stop investing in search
+
+**Direct answer: stop investing in Layer C. Treat v1 (planner disabled, ~$69,700) as the
+baseline to refine and defend for the rest of the competition. Pivot the next unit of
+effort to the idle-crew / `hire_hands` question — but sequence it *after* the ladder
+analysis, not before.**
+
+### Why not another Phase 6 iteration
+
+**There is no clearly-scoped next experiment.** The remaining defect is that the terminal
+score cannot value production maturing after the rollout horizon. Closing it needs an
+estimate of unharvested future growth — which is a value function, and §4.2 defers those
+to v3 while §4.4 forbids hand-rolled economic models. Anything cheaper is another
+accounting patch, and that path has already been walked: crediting capital and standing
+yield recovered roughly a third of the hole **against `pass`** and none of it against a
+real opponent. The residual (`hire_hands=8` winning 88 of 120 picks) is the same myopia on
+the labour axis, and it is the half that *cannot* be fixed by accounting.
+
+Phase 6 has now had one complete design → implement → review cycle and lost 6W–44L.
+A second cycle would be open-ended exploration with an uncertain payoff, against a
+component that is already known to need a v3-class mechanism to work.
+
+### Why the idle-crew question instead — with a caution
+
+Two independent signals point at the same place:
+
+- §2.4a measured the crew idling **31.7–41.4%** of unit-actions.
+- The planner preferred `hire_hands = 8` over Layer A's 10 in **88 of 120 picks, across
+  every scoring variant tried**.
+
+**Weight these unequally.** §2.4a is the strong signal — a direct measurement of the
+shipped agent. The planner's preference is *weak* evidence and possibly an artifact: it
+was produced by an objective that systematically undervalues labour, so "the planner
+fired hands" is close to what that bias predicts regardless of whether 8 is actually
+better. It is worth treating as a **pointer**, not as a result.
+
+The experiment itself is cheap, low-risk and squarely within this project's established
+method: one Layer A constant, ~8 seeds, mirror-decisive, health-gated — the same shape as
+the cow, sheep and feed-gate passes. Hours, not days, and no architectural risk. If it
+wins it is a direct gain on the *shipped* agent rather than on a disabled one.
+
+### Why it must come after the ladder analysis
+
+Self-play has now twice produced a conclusion that did not transfer: the feed-gate top-up's
+`pass`-arm result and Phase 6's `pass`-arm result both evaporated under contention. The
+scheduled ladder analysis (34+ real competitive episodes) is the highest-information,
+lowest-cost next step available, and running a `hire_hands` sweep before it risks
+optimising against the wrong target — the same error one layer up.
+
+### Sequencing
+
+1. **Ladder analysis** (already the next task). Real competitive data.
+2. **Idle-crew / `hire_hands` investigation**, scoped by what the ladder shows.
+3. **Phase 7** — resubmit with the canary removed, on whatever wins.
+4. **Layer C: dormant.** Revisit only if the ladder identifies a gap that search uniquely
+   addresses *and* time remains after 2–3.
+
+### Timeline
+
+The Final Submission Deadline is **2026-09-30**, roughly 6.5 weeks out, with Phase 7
+(resubmission, canary removal) and ongoing monitoring still ahead. That is enough runway
+for a focused Layer A/B experiment and a resubmission; it is not enough to build and
+validate a v3-class value function for a component that has already lost once. §3.2's own
+guidance applies — if the agent holds a stable top-10 rating, stop, because all top-10
+places pay identically and further work only adds regression risk to a working submission.
+
+
 ## Current Phase
 
-### **Phase 6 — planning/search layer (Layer C, v2). IMPLEMENTED 2026-08-14 and SHIPPED DISABLED. Branch `phase-6-planner`, NOT merged — review required.**
+### **Phase 6 — planning/search layer (Layer C, v2). IMPLEMENTED and DEEP-REVIEW-PASSED 2026-08-14. Approved for merge, SHIPPED DISABLED, and now DORMANT by strategic ruling (above).**
+
+> **The 2026-08-14 review re-verified every safety claim against the shipped code rather
+> than accepting the report, and all of them hold.** It also found **two unguarded
+> mechanisms the implementation's own testing missed** — `plan` could have passed
+> `deadline_ms=None` (silently unwiring the intra-rollout deadline in production) and the
+> `_planner_state` reset in `main.py` could have been deleted, both with the suite fully
+> green. Two regression tests were added during the review and both holes are now proven
+> closed. Three further **silent-fault paths** were found by triggering them: an
+> engine-import failure is counter-for-counter indistinguishable from a normal timeout, a
+> malformed `configuration` silently reverts rollouts to package defaults, and
+> `fault_events` is written but never read in shipping code. None is a live risk while the
+> flag is off; **all three are prerequisites for ever turning it on.** Detail and the
+> ruling on all six implementation-time decisions: `docs/project_plan.md`'s Phase 6
+> "Review outcome (2026-08-14)".
+>
+> Independent numbers: disabled path **byte-identical to `master` on 6/6 seeds**; watchdog
+> stressed with inflation injected *inside* the rollout loop (stricter than the
+> implementation's method, which could not exercise checkpoint 3 at all) — **0
+> `actTimeout` violations**, worst 458.3 ms of 1,000; **5,033 turns timed across 7 seeds
+> of the evaluation set, 0 over budget**; **319 tests** pass against `master`'s 296.
 
 **Every mechanical requirement passed. The primary gate failed decisively, so Layer C is
 off by default and `main.py` behaves exactly as v1.**
@@ -687,14 +774,14 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
    `COW_TARGET = 16` is still right. Do not tune either target on §6.9's data: that pass
    varied the wheat supply, not the allocation, and its 8-vs-16 cells are $12 apart. The
    sheep doc's per-slot numbers were measured at a herd of 5-6 and may not hold at 10.
-7. **Phase 6 — v2 planner. DESIGNED 2026-08-13; the next action is IMPLEMENTATION.**
-   Budget, day-intent shape, watchdog spec and success target are all measured and
-   written down (`agent-design.md` §2.3/§5.3, `docs/project_plan.md`'s Phase 6 handoff
-   table, `docs/research/simulation-results-planner-budget.md`). The implementation task
-   is to port `sim_planner_budget.py`'s reference `PlannerState`, watchdog checks,
-   `rollout_days_interruptible` and `candidate_variants` into `agent/planner.py` under
-   the project's coding standards — **not** to redesign them. Roughly one extra week of
-   margin against the corrected September 30 deadline.
+7. **Layer C / Phase 6 — DORMANT, do not resume by default.** Implemented, reviewed and
+   approved 2026-08-14, but **shipped disabled**: v2 loses to v1 6W-44L-0T. The strategic
+   ruling at the top of this file recommends **stopping investment in search**. Revisit
+   only if the ladder analysis identifies a gap search uniquely addresses and time
+   remains. If it is ever revived, three silent-fault paths are **prerequisites for
+   enabling the flag** (see `project_plan.md`'s Phase 6 review outcome), and
+   `_ROLLOUT_DAYS = 2` plus the two extra scoring terms must be re-derived in the
+   **mirror** arm — their current evidence is 4 seeds in the `pass` arm.
 8. **Phases 7-8 — second submission (canary removed), conditional v3.**
 
 ## Blockers / Open Questions
