@@ -918,16 +918,137 @@ engine facts decide it:
 So: the thing RL would have to learn, search can simply evaluate — using the *real* game
 rules, with no approximation error, for 0.129 ms a step.
 
-**Performance budget.** Extrapolating to Kaggle's 1.6 vCPU:
+**Performance budget — MEASURED 2026-08-13, not extrapolated (§6.1).** The table below
+was assumed; it is superseded, not deleted, so the magnitude of the original guess stays
+visible:
 
 | Assumed slowdown | Engine steps per 1s action budget | 24-turn day-rollouts per turn |
 |---|---|---|
 | 3x | 2,594 | 108 |
 | 5x | 1,556 | 65 |
-| **8x (design assumption)** | **973** | **41** |
+| ~~8x (design assumption)~~ | ~~973~~ | ~~41~~ |
 
-Design Layer C to **~40 day-rollouts per decision** and treat anything above that as
-headroom. The 8x derate is extrapolated, not measured — see §6.1.
+**Measured, both components separately (§6.1: interpreter() 1.46x, deepcopy 3.16x, 80
+probes, re-confirmed at 1.27x/2.62x on a second portfolio build):**
+
+```
+one 24-turn day-rollout = 24 x (interpreter derate x 0.129 ms) + (deepcopy derate x 0.39 ms)
+                         = 24 x (1.46 x 0.129) + (3.16 x 0.39)
+                         = 24 x 0.188 + 1.232
+                         ≈ 5.75 ms
+```
+
+| | value |
+|---|---|
+| Cost per 24-turn day-rollout | ~~**~5.75 ms**~~ |
+| **Day-rollouts per 1s action budget** | ~~**~170**~~ |
+
+> ## ⚠ The arithmetic above is INCOMPLETE and its ~170 figure is wrong by 3–5x
+> *Corrected 2026-08-13 by direct end-to-end measurement:
+> `docs/research/simulation-results-planner-budget.md`.*
+>
+> It counts `interpreter()` and one `deepcopy` — and **omits `route_turn`**. Layer B *is*
+> the rollout policy (see "What Layer C actually searches over" below), so every one of
+> the 24 rolled turns runs a full Layer B decision *in addition to* the engine step. That
+> is not a detail; it is most of the cost.
+>
+> **Measured end to end**, 12 snapshots × 3 seeds × 3 runs, Layer B as rollout policy,
+> `PASS` opponent, Kaggle derate applied:
+>
+> | rollout depth | Kaggle-est **mean** per candidate | Kaggle-est **worst** | candidates in 55% of budget |
+> |---|---|---|---|
+> | **1 day** | **12–18 ms** | **27 ms** | **~20** |
+> | 2 days | 24–34 ms | 51 ms | ~10 |
+>
+> **Design Layer C to ~14–17 candidates at 1-day depth.** That still clears the ~10–20 the
+> design calls for, so the conclusion survives — but the margin is **4x, not 40x**, and
+> sizing against ~170 would have been a real `actTimeout` risk rather than a conservative
+> one.
+>
+> **Cost scales with herd size, not tile count.** A 6-plant/10-animal board costs more to
+> roll than a 30-plant/0-animal one, and a deliberately-constructed 43-plant dense board is
+> *not* the worst case — animals generate daily `FEED`/`CARE`/`HARVEST`/
+> `COLLECT_FERTILIZER` chores for every unit where a plant generates one `WATER`. Since
+> §6.9 raised the sustainable herd from ~5–6 to ~8–10, rollout cost rose with it.
+> **Re-measure this budget if the herd target moves again** (Open Question 9).
+
+> ## ⚠ IMPLEMENTED 2026-08-14 — the machinery works, the objective does not
+>
+> Layer C is built (`agent/planner.py`), its watchdog is re-verified against the shipped
+> module (worst **360.7 ms** of 1,000, zero `actTimeout` violations under 100x injected
+> cost inflation), all five guards are proven to discriminate, and it evaluates **14.4
+> candidates per decision**. It also **loses to v1: 6W–44L–0T over 50 head-to-head
+> episodes, mean −$5,696**, with 68 animal losses against v1's zero.
+>
+> **It ships disabled** (`main._PLANNER_ENABLED = False`). The cause is the objective, not
+> the search: a rollout horizon short enough to fit the budget is shorter than this game's
+> 2–10 day production lead times, so the score cannot see an investment pay back and
+> systematically prefers cash retention. Crediting capital and standing yield removes most
+> of that bias and still loses once a real opponent contests the market — the
+> `pass`-arm's +$2,054 did not survive mirror play, the **fourth** time that lesson has
+> been recorded here. Full evidence:
+> `docs/research/simulation-results-planner-scoring.md`.
+>
+> Everything below this box is the validated design and remains accurate; it is what a
+> v2.1 with a corrected objective would build on.
+
+#### Runtime safety — the `actTimeout` watchdog (validated 2026-08-13, implement exactly)
+
+A budget computed offline can be wrong. This is the layer that protects against that, and
+it is a **design requirement, not an implementation detail**. Full stress evidence:
+`docs/research/simulation-results-planner-budget.md`.
+
+**Layer 1 — budget bound.** `_PLANNER_BUDGET_MS = 450`, i.e. **45% of the 1,000 ms
+`actTimeout`**. The remaining 550 ms is deliberate slack so a single pathological rollout
+that overruns the planner's own budget still cannot reach the timeout.
+
+**Layer 2 — three runtime checks.** `worst_candidate_ms` lives in a `PlannerState`
+threaded turn-to-turn exactly like `RouterState` (explicit, deep-copyable, never hidden
+module state), holding the most expensive candidate seen so far *this episode, on this
+hardware*.
+
+| # | check | when | action on trip |
+|---|---|---|---|
+| 2a | **Cold gate** — `worst_candidate_ms × 1.25 > budget` | before the *first* candidate | skip planning entirely; return Layer A's intent |
+| 2b | **Between candidates** — `elapsed + worst_candidate_ms × 1.25 > budget` | after each candidate | stop; return best-so-far |
+| 2c | **Intra-rollout deadline** | **every turn** inside the rollout loop (`check_every = 1`) | raise `DeadlineExceeded`; abandon that candidate **unscored**; return best-so-far |
+
+Before any measurement exists, `_COLD_START_CANDIDATE_MS = 40` (worst measured 1-day cost,
+rounded up) stands in.
+
+**Layer 3 — failure containment.** The planner catches its own exceptions and returns
+Layer A's intent. `main.py`'s `agent()` guard is the outer net, never the first line of
+defence — that guard converts a raising turn into `PASS`, forfeiting 240+ unit-actions,
+whereas a planner that swallows its own fault gives up only the search.
+
+**The safety property that makes this sound:** `best_intent` is initialised to Layer A's
+unmodified intent, and candidate 0 *is* that intent. **Bailing at any point — cold gate,
+between candidates, mid-rollout, or on an exception — degrades to exactly v1's shipped,
+currently-live behaviour.** There is no state in which the planner returns something
+half-formed, and no path by which it returns nothing.
+
+**Measured under deliberate cost inflation** (17 candidates, 1-day depth, 450 ms budget):
+
+| scenario | evaluated | total ms | over `actTimeout`? |
+|---|---|---|---|
+| normal | 17 | 163–218 | **no** |
+| 5x slower than estimated | 7–11 | 359–420 | **no** |
+| 30x slower | 1 | 335–457 | **no** |
+| 100x (absurd) | **0** — cold gate declines to plan | **0.002** | **no** |
+| **worst across all scenarios** | | **445.9 (44.6% of budget)** | **no** |
+
+Watchdog overhead is negligible and was measured, not assumed: 0.21–0.26 µs per
+between-candidate check, and **0.061–0.074 µs/turn** for the intra-rollout check —
+0.0015 ms per 1-day rollout, or 0.00015% of `actTimeout`. That is what licenses checking
+every turn rather than amortising. **An earlier draft checked every 4 turns and produced a
+1,171 ms `actTimeout` violation under stress**; `check_every = 1` is a shipped requirement,
+not a preference.
+
+**Implementation gotcha, found by the benchmark crashing on it:** the planner's env stub
+must carry **`info`** as well as `configuration`. `_end_of_day` reads
+`env.info.get("seed", 0)` (`kaggriculture.py:857`) to seed weed-spawn and shop-unlock RNG.
+`main.py`'s `_CanaryEnv` lacks `info` and gets away with it only because the canary never
+crosses a day boundary — **a planner crosses one on every rollout.**
 
 **Critical implementation constraint:** search must call `interpreter()` on a copied
 state **directly**. `env.run()` costs 4.7 ms/step — a **36x** overhead that is entirely
@@ -935,9 +1056,46 @@ its per-step deepcopy and JSON logging. This is why `agent/state.py` must keep t
 agent's working state in (or trivially convertible to) the engine's own dict format. It
 is a v1 decision with a v2 payoff, and retrofitting it later is expensive.
 
-**What Layer C actually searches over.** Not raw actions — *day intents*. Each candidate
-is a small struct: `{n_hands, plant_mix, buy_land: bool, n_geese_to_buy, melon_posture,
-sell_schedule}`. For each candidate:
+**What Layer C actually searches over.** Not raw actions — *day intents*.
+
+> ## ⚠ The struct below is the GEESE-ERA shape and is stale
+> *Corrected 2026-08-13.* It lists `n_geese_to_buy`; `geese_target` has been **0
+> unconditionally** since Phase 4b (§1.6), so that axis is dead — perturbing it cannot
+> change an episode. It also invents fields (`plant_mix`, `buy_land: bool`,
+> `sell_schedule`) that do not correspond to anything Layer B reads.
+>
+> **Search over the real `routing.DayIntent`, which is what Layer B actually consumes:**
+>
+> ```python
+> DayIntent(hire_hands, land_target, geese_target, sheep_target,
+>           cow_target, crop_targets: dict[str, int], sell_floor: dict[str, int])
+> ```
+>
+> Candidates are **coordinate-wise neighbours of Layer A's own output** — take
+> `portfolio.decide(parsed)` and perturb one field. The axes that actually move under the
+> shipped cow-centric portfolio, as enumerated and cost-measured in
+> `docs/research/sim_planner_budget.py`'s `candidate_variants`:
+>
+> | axis | perturbations | why it is live |
+> |---|---|---|
+> | `cow_target` | −4, +4, +8 | the core revenue engine (§1.6); herd is supply-limited, not ask-limited (§6.9) |
+> | `sheep_target` | −1, +1, +2 | shallow optimum at 1–2, reopened by §6.9 (Open Question 9) |
+> | `hire_hands` | 8, 12, 14 | fib cost curve turns sharply past 12 (§2.4) |
+> | `land_target` | 1, 2, 3 | 3 loses money under both measured configs (§2.4b) — worth re-testing per-state |
+> | `crop_targets["MELON"]` | ±5 | bounded prize, contested (§1.7/§1.8) |
+> | `crop_targets["WHEAT"]` | ±4 | feed supply, now interacting with the §6.9 top-up |
+>
+> **`geese_target` is deliberately not an axis.** Do not reintroduce it without
+> re-measuring: §1.6's crowding note shows a nonzero goose target starves cows of the feed
+> gate's per-turn allowance. `sell_floor` is also left un-perturbed for v2.0 — §1.8's
+> posture already adapts it to observed opponent melon, and searching over it duplicates a
+> mechanism that is measured and working.
+>
+> With 1 baseline + 16 perturbations that is **17 candidates**, which the corrected budget
+> above accommodates at 1-day depth with ~20 worst-case slots.
+
+~~Each candidate is a small struct: `{n_hands, plant_mix, buy_land: bool, n_geese_to_buy,
+melon_posture, sell_schedule}`.~~ For each candidate:
 
 1. `deepcopy` the reconstructed engine state.
 2. Overwrite Layer A's output with the candidate intent.
@@ -1201,12 +1359,19 @@ cannot be a decision boundary.
 **Done means:**
 - [ ] Layer C runs within the `actTimeout` **on real Kaggle hardware**, verified by a
       canary submission (§6.1), not by extrapolation.
-- [ ] ≥40 day-rollouts per decision at the measured hardware speed, or the candidate set
-      is trimmed until it fits.
+- [ ] ~~≥40 day-rollouts per decision~~ **≥14 candidate evaluations per decision at 1-day
+      depth**, or the candidate set is trimmed until it fits. Corrected 2026-08-13: the
+      ~40/~170 figures came from arithmetic that omitted `route_turn`; measured cost is
+      12–27 ms per candidate (§2.3).
 - [ ] v2 beats v1 head-to-head in **≥60% of 50+ self-play episodes**. This is a
-      meaningful gate because v1 is a real opponent, unlike `starter`.
-- [ ] Final money vs. `starter` improves materially over v1 — target **≥ $40,000** per
-      the §1.9 model.
+      meaningful gate because v1 is a real opponent, unlike `starter`. **This is the
+      primary criterion** — the money target below is a regression floor, not evidence.
+- [ ] Final money vs. `starter` improves materially over v1 — ~~**≥ $40,000** per the
+      §1.9 model~~ **≥ $76,700 (+10% over v1's measured $69,692)**, re-derived 2026-08-13.
+      The old $40,000 bar was set when v1 measured $40,065 and is now **beaten by v1 alone
+      by +74%** — it would have certified a planner that made the agent worse. See §5.3.
+- [ ] Zero `actTimeout` violations with the §2.3 watchdog active, including its
+      cold-gate and intra-rollout paths, verified on real Kaggle hardware.
 
 **Evidence to stop here:** if v2 holds a stable top-10 rating, **stop**. All top-10 places
 pay $5,000 identically (`docs/spec.md` §2), and the rating is indifferent to coin margin.
@@ -1329,8 +1494,37 @@ overshot by ~35% (§1.9), so treat them as unvalidated.**
 |---|---|---|---|
 | Reference: `starter` | $3,504 | — | The floor. Beating it means nothing. |
 | **v1** | **≥ $25,000** — **MET: $69,692 mean, 20/20 episodes, min $61,672** (**Phase 4c**, section 6.9, 2026-08-12, cow-centric portfolio + wheat feed top-up at the live `townCenterSellInterval`; supersedes Phase 4b's $59,644 no-top-up figure -- §1.9) | — | Portfolio and care loop are correct; no production leaking; zero animal losses across all 40 acceptance episodes, at a herd of ~8 rather than ~5-6. |
-| **v2** | **≥ $40,000** | ≥60% vs. v1 over 50+ episodes | Planning is adding real value. Expected competitive submission. **Note: v1 alone now exceeds this money target by a wider margin than at Phase 4b** (§1.9) -- the target predates both the cow-centric portfolio and the feed top-up and was not revisited here, since this task's scope was re-measuring v1, not re-setting v2's bar. Worth a deliberate look before Phase 6 treats $40,000 as a meaningful step up. |
-| v3 | ≥ $45,000 | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. |
+| **v2** | ~~≥ $40,000~~ → **≥ $76,700** (see below) | **≥60% vs. v1 over 50+ episodes — this is the real gate** | Planning is adding real value. **MEASURED 2026-08-14: 6W–44L–0T = 12.0%, mean −$5,696. Gate NOT met; Layer C ships disabled.** The head-to-head gate did exactly its job — it caught a regression that a money-only floor would have missed, since v2's $48,025 mirror mean looks unremarkable in isolation. |
+| v3 | ~~≥ $45,000~~ → **re-derive from v2's measured result** | ≥55% vs. v2 over 100+ episodes | Only pursued if v2 plateaus below top-10. The old $45,000 was $5k above a $40,000 v2 bar that no longer exists; setting it now would repeat the error being fixed. |
+
+> ## v2/v3 money targets re-derived 2026-08-13 — the old ones were already beaten by v1
+>
+> **$40,000 was set when v1 measured $40,065** (Phase 4, geese-centric). v1 now measures
+> **$69,692** (Phase 4c, §1.9). A "v2 succeeds at ≥$40,000" bar is one that **v1 clears by
+> +74% on its own**, so it would have certified a planner that made the agent *substantially
+> worse* as a success. Left unfixed, this was a live risk to Phase 6's review gate, not a
+> cosmetic staleness.
+>
+> **New v2 money target: ≥ $76,700 vs `starter`.** Derived, not guessed:
+>
+> | input | value | source |
+> |---|---|---|
+> | v1 baseline (mean vs `starter`) | $69,692 | §1.9, 20 episodes |
+> | v1 per-episode sd | ~$3,500 | §1.9 (min $61,672, max $74,391) |
+> | required improvement | **+10%, ≈ +$7,000 ≈ 2 sd** | below |
+>
+> **Why +10%:** it must exceed seed noise by enough that a 20-episode run can separate it
+> (2 sd), while staying achievable for a coordinate-wise search over ~17 candidates —
+> which is a local improvement over an already-tuned Layer A, not a redesign. Phase 4c's
+> feed top-up, a single well-targeted change, was worth +17%; a planner that cannot find
+> +10% across every axis at once is not paying for its complexity.
+>
+> **The money target is secondary. The head-to-head gate is primary.** ≥60% of 50+
+> self-play episodes against v1 is the criterion that actually measures whether planning
+> adds value, because it holds seeds, opponent and configuration fixed and varies only the
+> decision layer. A money threshold is a sanity floor against regression; it is not
+> evidence of improvement. **If the two disagree, the head-to-head wins** — and per
+> CLAUDE.md rule 7 a disagreement in sign is itself the finding and stops the merge.
 
 ### 5.4 Health metrics tracked every run
 
@@ -1350,19 +1544,69 @@ Logged to `replays/run_log.jsonl` alongside the win/loss row:
 
 ## 6. Known Risks and Unresolved Questions
 
-### 6.1 The 8x hardware derate is extrapolated, not measured — and it gates v2
+### 6.1 The hardware derate — RESOLVED 2026-08-13, measured across 96 probes on two builds
 
-All search-feasibility numbers in §2.3 come from a 12-core dev machine scaled by an
-assumed 8x slowdown to Kaggle's 1.6 vCPU. **This has never been measured on real Kaggle
-hardware.** If the true factor is 20x rather than 8x, the budget falls from ~41
-day-rollouts per turn to ~16 and Layer C's candidate set must shrink accordingly.
+~~All search-feasibility numbers in §2.3 come from a 12-core dev machine scaled by an
+assumed 8x slowdown to Kaggle's 1.6 vCPU. This has never been measured on real Kaggle
+hardware.~~ **Resolved.** Three submissions have played real episodes on Kaggle hardware
+(`55434445` geese-centric, `55444516`/`55469512` cow-centric), each carrying Phase 5's
+canary instrumentation. The canonical figure, and the one §2.3's budget is now sized
+against:
 
-**Mitigation — do this before committing engineering time to v2:** submit an early
-**canary** — v1 with an instrumented timing loop that runs a fixed number of `interpreter()`
-steps per turn and logs wall-clock to the downloadable agent log. Submissions are free
-(prizes are decided once, after the Final Submission Deadline; the only cost of
-over-submitting is rating noise, per `docs/spec.md` §§1/4), and 5/day are available.
-There is no reason to guess at this number.
+| | value |
+|---|---|
+| Episodes with logs retrieved | **20 (geese-era) + 4 (Phase 4c) = 24** |
+| `CANARY_ENGINE_IMPORT=OK` | **24/24** |
+| `interpreter()` derate vs dev machine | **1.46x** mean, n=80 probes, range 0.79–3.05x |
+| `deepcopy` derate | **3.16x** mean, range 1.53–6.58x |
+| `actTimeout` violations | **0**, across all 24 episodes |
+| Worst p95 / worst single turn | **1.13 ms / 102.7 ms** (budget 1,000 ms) |
+
+**This is the 80-probe figure from `docs/research/ladder-performance-analysis.md` §7,
+carried forward as canonical rather than re-derived**, per this project's rule 6 practice
+of preferring the larger sample. It was measured on the **geese-centric** build
+(submission `55434445`, pre-Phase-4b) — every probe available at the time.
+
+**Re-confirmed 2026-08-13 on a structurally different portfolio, not merely re-read.**
+The hardware derate should be a physical property of Kaggle's sandbox, independent of
+which strategy is running — that is an assumption, not a certainty, so it was checked
+rather than presumed. Pulled fresh `CANARY_TIMING`/`CANARY_ENGINE_IMPORT` logs from
+submission `55469512` (Phase 4c, cow portfolio + wheat feed top-up — a different animal
+mix, different market order pattern, different action distribution than the geese build
+the 80-probe figure came from): 4 episodes (1 Validation + 3 public, both player
+indices), 16 probes, 160 pooled `interpreter()`/`deepcopy()` calls.
+
+| | 80-probe canonical (geese-era) | **16-probe fresh check (Phase 4c)** | deviation |
+|---|---|---|---|
+| `interpreter()` derate | 1.46x | **1.27x** | 12.8% |
+| `deepcopy` derate | 3.16x | **2.62x** | 17.0% |
+| `CANARY_ENGINE_IMPORT` | 20/20 OK | **4/4 OK** | — |
+| worst p95 / max (this sample) | 1.13 ms / 102.7 ms | **0.68 ms / 1.91 ms** | — |
+
+**Both deviations are well inside rule 6's >2x (>100%) flag threshold**, so this is
+confirmation, not a discrepancy requiring investigation. The two builds' derates land
+close enough to support treating the factor as a hardware property rather than a
+portfolio-dependent one — exactly what the mitigation below assumed and never verified
+until now. **The 80-probe figure remains canonical** (larger sample); the fresh check is
+recorded as corroboration, not a replacement.
+
+**Original mitigation, now executed:** submit an early **canary** — v1 with an
+instrumented timing loop that runs a fixed number of `interpreter()` steps per turn and
+logs wall-clock to the downloadable agent log. Done, three times over, across two
+portfolio generations.
+
+**Vendor-or-import decision: import, but vendor anyway.**
+`CANARY_ENGINE_IMPORT=OK` on all 24 sampled episodes across both builds — the sandbox
+import `from kaggle_environments.envs.kaggriculture.kaggriculture import interpreter`
+works live, with zero failures. So Phase 6 is **not blocked** on vendoring; the import
+path is confirmed functional. **Vendoring is still the recommended default for Phase 6
+regardless** — not because import fails, but for the reason `docs/project_plan.md`'s
+Phase 5 scope already stated before this was measured: it pins behaviour against
+upstream `kaggle-environments` package updates, and the file is ~50 KB against the 100
+MiB submission limit, so the cost of doing it is negligible next to the risk of a
+mid-competition engine-package bump silently changing `interpreter()`'s behaviour under
+a live submission. Confirmed import success removes the *forcing* reason to vendor, not
+the *good-practice* reason.
 
 ### 6.2 The §1.9 economics are a model, not a measurement
 

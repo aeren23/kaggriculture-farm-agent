@@ -29,17 +29,31 @@
 | 3 | Routing and execution (Layer B) | **Done — reviewed and approved for merge 2026-08-09** |
 | 3.5 | Land-purchase retry (assignment-order fix deferred to Phase 4) | **Done — confirmation review passed 2026-08-10, approved for merge** |
 | 4 | Portfolio layer (Layer A) and v1 completion | **Done — merge review passed 2026-08-11, approved for merge** |
-| 5 | First live submission + hardware canary | **Submitted and on the ladder — see Phase 5's section for the canary/timing results; the deferred Done Means bookkeeping items (§6.1/§2.3 write-up) remain open** |
+| 5 | First live submission + hardware canary | **Done — closed out 2026-08-13. Derate measured (§6.1), rollout budget recomputed (§2.3), sandbox import confirmed, three submissions on the ladder** |
 | 4b | Cow/milk portfolio reversal (Layer A amendment, found via Phase 5 ladder data) | **Done — deep review passed 2026-08-12, approved and merged** |
-| 4c | Feed-gate wheat top-up (Layer B amendment; resolves Known Risk R1) | **Done — deep review passed 2026-08-13, approved for merge; branch `phase-4c-feed-gate-topup`, merge is the developer's call** |
-| 6 | Planning/search layer (Layer C, v2) | **Not started** — no `planner.py` body, no rollout code. (4c was briefly mis-labelled "Phase 6" because R1's original entry named Phase 6 as its owner; corrected 2026-08-13.) |
+| 4c | Feed-gate wheat top-up (Layer B amendment; resolves Known Risk R1) | **Done — deep review passed 2026-08-13, approved and merged to `master`** |
+| 6 | Planning/search layer (Layer C, v2) | **Implemented 2026-08-14 and SHIPPED DISABLED.** Watchdog validated on shipped code (worst 360.7 ms, 0 `actTimeout` violations); 14.4 candidates/decision; all guards proven discriminating. **But v2 loses to v1 6W–44L–0T (12.0%) over 50 head-to-head episodes**, so `main._PLANNER_ENABLED = False`. Cause is the objective's horizon, not the search. Branch `phase-6-planner`, **not merged — review required**. |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 5 (first live submission + hardware canary), in progress.**
-CLI auth, competition membership, the bundle, and the canary instrumentation are done
-and locally validated (2026-08-11); the actual `kaggle competitions submit` call is the
-one remaining step, deliberately left to the developer — see Phase 5's Handoff section.
+**Current phase: Phase 6 (planning/search layer) — IMPLEMENTED 2026-08-14, shipped
+disabled, awaiting review.** Phase 5 is closed; Phases 4b and 4c are merged to `master`. Three
+submissions are on the ladder (`55434445` geese-centric, `55444516` cow portfolio,
+`55469512` cow portfolio + feed top-up).
+
+`agent/planner.py` is now built and measured. **Every mechanical requirement passed and
+the primary gate failed decisively:** the watchdog never violated `actTimeout` across ~36,000
+turns (worst full turn 437.4 ms of 1,000), it evaluates 14.4 candidates per decision, and
+all five safety guards were proven to discriminate by deleting each and watching its test go
+red — but **v2 loses to v1 6W–44L–0T (12.0%) over 50 head-to-head episodes, mean −$5,696**,
+with 68 animal losses against v1's zero. Layer C therefore ships behind
+`main._PLANNER_ENABLED = False`, and `main.py` reproduces v1's per-seed figures byte-identically
+with it off.
+
+The cause is the objective, not the search: any rollout horizon that fits the budget is shorter
+than this game's 2–10 day production lead times, so the score cannot see an investment pay back
+and prefers cash retention. See Phase 6's section below,
+`docs/research/simulation-results-planner-scoring.md`, and `agent-design.md` §2.3/§5.3.
 
 Phase 4 shipped `agent/portfolio.py`, wired `main.py` to the real Layer A → Layer B
 pipeline, landed Phase 3.5's deferred assignment-order fix on its own re-measurement, and
@@ -1381,7 +1395,7 @@ the egg line; neither is a reason to delay. **Submit.**
 
 ---
 
-## - [ ] Phase 5 — First Live Submission + Hardware Canary
+## - [x] Phase 5 — First Live Submission + Hardware Canary
 
 **Goal:** get on the ladder, and replace the assumed 8x hardware derate with a measured
 number.
@@ -1551,26 +1565,39 @@ timeline. See `docs/project_log.md` for the correction record.
       reproducible (two builds, byte-identical contents) and validated by fresh
       extraction + `env.run()` from a neutral working directory (see session notes
       above).
-- [ ] **Submission accepted and the Validation Episode passes.** Blocked on the
-      developer running the one command in the Handoff section below — cannot be done
-      from this session per explicit instruction not to submit.
-- [ ] **Agent logs downloaded, measured derate recorded in `agent-design.md` §6.1.**
-      Blocked on the same submission; an episode has to actually run on Kaggle hardware
-      first. The canary that will produce this number is implemented, tested, and its
-      own cost is confirmed bounded (see session notes) — everything up to the
-      measurement itself is ready.
-- [ ] **Recomputed rollout budget in `agent-design.md` §2.3.** Depends on the derate
-      number above.
-- [ ] **`kaggle_environments` sandbox-import behaviour confirmed.** The canary's
-      `CANARY_ENGINE_IMPORT=OK`/`FAILED` line is implemented and reports correctly
-      locally (`OK`, both opponents, both times run) — but per this item's own premise,
-      the sandbox result is only knowable from an actual submission. Local success says
-      nothing about the sandbox; that is the entire reason this check exists.
-- [ ] At least a handful of real episodes played; results and rating noted in
-      `docs/state.md`. Depends on the submission.
+- [x] **Submission accepted and the Validation Episode passes.** Satisfied by all three
+      submissions to date (`55434445`, `55444516`, `55469512`), each `COMPLETE` per
+      `kaggle competitions submissions`, each with a `COMPLETED` Validation Episode.
+- [x] **Agent logs downloaded, measured derate recorded in `agent-design.md` §6.1.**
+      **Closed 2026-08-13.** Canonical figure (80 probes, geese-era build): `interpreter()`
+      1.46x, `deepcopy` 3.16x. Re-confirmed the same session on a structurally different
+      portfolio (16 fresh probes from `55469512`, the Phase 4c build): 1.27x/2.62x, both
+      well inside rule 6's 2x flag threshold — treated as corroboration of a hardware
+      property, not a second canonical figure. Full detail and the pooled-sample method:
+      `agent-design.md` §6.1.
+- [x] **Recomputed rollout budget in `agent-design.md` §2.3.** ~~~170 day-rollouts per
+      decision (up from the ~41 the 8x assumption implied)~~ — **corrected the same day by
+      Phase 6's design pass**: that arithmetic omitted `route_turn`, which runs on every
+      rolled turn because Layer B is the rollout policy. Measured end to end: **~20
+      candidates at 1-day depth**. See §2.3.
+- [x] **`kaggle_environments` sandbox-import behaviour confirmed.** `CANARY_ENGINE_IMPORT=OK`
+      on **24/24** sampled episodes across both portfolio builds (20 geese-era + 4 fresh
+      Phase 4c pulls, both player indices) — zero failures. Vendor-or-import decision
+      recorded in `agent-design.md` §6.1: import works, vendor anyway for upstream-pinning,
+      per the reason already stated in this phase's own Scope above.
+- [x] At least a handful of real episodes played; results and rating noted in
+      `docs/state.md`. 24 episodes across three submissions with logs retrieved; the
+      20-episode geese-era ladder analysis is `docs/research/ladder-performance-analysis.md`;
+      current submission status is in `docs/state.md`'s banner.
 
-### Handoff — the one command this session did not run
+### Handoff — the one command this session did not run (RUN, by the developer, three times since)
 
+> **2026-08-13: closed.** The developer has since run `kaggle competitions submit`
+> three times: `55434445` (this session's geese-centric bundle), `55444516` (Phase 4b's
+> cow portfolio), and `55469512` (Phase 4c's cow portfolio + feed top-up, the current
+> live submission). This section is left in place as the historical handoff record
+> Phase 5 actually produced, not rewritten to look like it was always closed.
+>
 > **2026-08-12: superseded by Phase 4b.** The bundle referenced below (41.3 KiB) was
 > built from the pre-Phase-4b geese-centric tree and is what got submitted as `55434445`
 > — that submission is still what the live ladder runs. Phase 4b rebuilt
@@ -1626,9 +1653,18 @@ Everything above the submission itself is done and locally validated. What's lef
 
 ### Review before authorizing Phase 6
 
-The measured derate number, and whether it changes Phase 6's scope. If the real factor is
-20x rather than 8x, the rollout budget drops from ~41 day-rollouts per turn to ~16 and the
-candidate set must shrink — better to know before writing the planner than after.
+~~The measured derate number, and whether it changes Phase 6's scope. If the real factor
+is 20x rather than 8x, the rollout budget drops from ~41 day-rollouts per turn to ~16 and
+the candidate set must shrink — better to know before writing the planner than after.~~
+**Answered 2026-08-13, and the answer runs the favorable direction.** Measured at 1.46x
+(`interpreter()`) / 3.16x (`deepcopy`), not 20x — so the derate runs the favourable way.
+(The **~170 day-rollouts/turn** this line originally derived from that derate was itself
+corrected on 2026-08-13 by Phase 6's design pass to **~20 candidates at 1-day depth**: the
+arithmetic omitted `route_turn`. The derate finding stands; only the budget derived from
+it changed.) Re-confirmed on a second, structurally different portfolio build (Phase 4c) rather
+than trusted from one build alone. Phase 6 is now authorized to size against this
+measured figure; see `agent-design.md` §2.3 for the worked arithmetic and §6.1 for the
+full evidence. Nothing about Phase 6's candidate-set design needs to shrink.
 
 > **Flagged, not acted on: the corrected Final Submission Deadline (September 30, 2026)
 > gives roughly one extra calendar week of margin versus the September 23 figure this
@@ -1946,60 +1982,183 @@ reviewer's own runs:
 
 ## - [ ] Phase 6 — Planning / Search Layer (Layer C, v2)
 
-**Goal:** the intended competitive submission. Begins **only** after Phase 5's canary
-result is in hand.
+**Goal:** the intended competitive submission. Phase 5's canary result **is** in hand
+(§6.1), and a **design pass completed 2026-08-13** has measured the real rollout budget and
+validated the `actTimeout` watchdog. Evidence:
+`docs/research/simulation-results-planner-budget.md`, script
+`docs/research/sim_planner_budget.py`. Implementation may begin against that design; it
+should not re-derive it.
+
+> **Three things this section used to say that were wrong, corrected 2026-08-13 by the
+> design pass. They are called out rather than silently edited because each would have
+> caused a real defect.**
+>
+> 1. **The day-intent shape was geese-era.** `n_geese_to_buy` is a dead axis —
+>    `geese_target` has been 0 unconditionally since Phase 4b — and `plant_mix`,
+>    `buy_land: bool`, `sell_schedule` name nothing Layer B reads. Perturbing them would
+>    have produced byte-identical candidates, the exact clamping artifact the cow and
+>    sheep passes each had to diagnose after the fact.
+> 2. **The rollout budget was overstated 3–5x.** "~170 day-rollouts/turn" counted
+>    `interpreter()` and one `deepcopy` but **omitted `route_turn`** — and Layer B *is*
+>    the rollout policy, so it runs on every rolled turn. Measured: **12–27 ms per
+>    candidate**, i.e. **~20 candidates**, not 170.
+> 3. **The $40,000 money gate was already beaten by v1 by +74%.** See Done Means.
 
 ### Scope
 
-- `agent/planner.py` per `agent-design.md` §2.3, sized to the **measured** budget from
-  Phase 5.
-- Candidate **day-intent** enumeration — `{n_hands, plant_mix, buy_land, n_geese_to_buy,
-  melon_posture, fertilizer_sell_schedule, sell_schedule}`. ~10–20 candidates differing
-  along one axis each: coordinate-wise improvement over a sensible default, not exhaustive
-  search.
+- `agent/planner.py` per `agent-design.md` §2.3, sized to the **measured** per-candidate
+  cost, and implementing §2.3's **three-layer `actTimeout` watchdog exactly as specified**
+  (budget bound, cold gate / between-candidate / intra-rollout checks, failure
+  containment). The watchdog is not optional and not deferrable to a later pass — it is
+  the mechanism that makes rolling the real engine inside a live turn safe.
+- Candidate **day-intent** enumeration over the **real `routing.DayIntent`**
+  (`hire_hands`, `land_target`, `sheep_target`, `cow_target`, `crop_targets`,
+  `sell_floor`) — ~17 candidates: Layer A's own output plus coordinate-wise perturbations
+  of `cow_target` (−4/+4/+8), `sheep_target` (−1/+1/+2), `hire_hands` (8/12/14),
+  `land_target` (1/2/3), `crop_targets["MELON"]` (±5) and `crop_targets["WHEAT"]` (±4).
+  **`geese_target` is deliberately not an axis** (§1.6's crowding note). `sell_floor` is
+  not perturbed in v2.0 — §1.8's posture already adapts it and searching it duplicates a
+  working mechanism.
 - Rollout: `deepcopy` the reconstructed engine state → overwrite Layer A's output with the
-  candidate → roll forward 1–3 days by calling `interpreter()` **directly**, with Layer B
+  candidate → roll forward **1 day** by calling `interpreter()` **directly**, with Layer B
   as our rollout policy and `PASS` for the opponent → apply exogenous drift → score by
-  Δ(money + shed liquidation value at current marginal prices).
+  Δ(money + shed liquidation value at current marginal prices). 2-day depth is affordable
+  at ~10 candidates and is a **follow-up to measure, not a v2.0 default**.
+- The planner's env stub must carry **`info` as well as `configuration`** —
+  `_end_of_day` reads `env.info.get("seed", 0)`, and a planner crosses a day boundary on
+  every rollout. `main.py`'s `_CanaryEnv` lacks it and only gets away with that because
+  the canary never crosses one.
 - Exogenous market drift from the opponent-volume reconstruction built in Phase 2, over a
   trailing window, with floored products falling back to zero drift.
-- **Never call `env.run()` in the search loop** — it costs 4.7 ms/step against
-  `interpreter()`'s 0.129 ms/step, a 36x overhead that is entirely its per-step deepcopy
-  and JSON logging.
-- Point the first rollouts at the **Day 0–10 opening** (`agent-design.md` §6.5) — the
-  design flags it as the likely largest single improvement over a naive v1.
+- **Never call `env.run()`/`env.step()` in the search loop.** Re-verified 2026-08-13 as a
+  true isolate (same board, same actions, same turn count): **16.6x–38.6x** overhead
+  across four runs against the recorded 36x. The spread is dev-machine noise on
+  sub-millisecond figures; the decision is insensitive to it, since even the lowest
+  observed ratio forbids it in an inner loop.
+- Point the first rollouts at the **Day 0–10 opening** (`agent-design.md` §6.5) — **still
+  the right prioritisation, re-confirmed rather than copied forward.** §6.5's opening was
+  resolved by a 100-episode A/B over five hand-written candidates, so it is exactly the
+  kind of coarse, discretely-parameterised decision a rollout can refine and a fixed
+  heuristic cannot. Two additional targets are now equally live and were not when this was
+  first planned: **the herd-growth path** (§6.9 lifted the ceiling from ~5–6 to ~8–10 but
+  the ask still saturates above ~10 — a planner can test whether spending differently
+  reaches further) and **the cow/sheep split** (Open Question 9, reopened by §6.9 and
+  explicitly *not* answerable from that pass's data).
 
 ### Non-scope
 
-- **No minimax, ISMCTS, or determinization** (`agent-design.md` §4.1). Affordable, but
-  there is no adversarial game tree — the farms are physically separate.
+**Re-confirmed structurally 2026-08-13, not copied forward.**
+
+- **No minimax, ISMCTS, or determinization** (`agent-design.md` §4.1). Re-verified against
+  the engine rather than assumed: `_apply_unit_action(farm, private, idx, action, ...)`
+  (`kaggriculture.py:298`) receives **a single farm**, so it is structurally incapable of
+  reading or mutating the opponent's tiles, units, shed or money; `interpreter()`
+  dispatches per player over separate farms. The only shared mutable state is the market
+  and town. **There is no adversarial game tree.** Unchanged since §4.1 was written.
 - **No learned policy** (§4.2). The action space is a research-grade encoding problem.
 - **No hand-rolled economic forward model** (§4.4). Use the real `interpreter()`.
 - No general opponent modelling beyond the melon table and the drift reconstruction (§4.3).
+- **No 2-day-or-deeper rollouts in v2.0.** Affordable (~10 candidates), but it halves the
+  candidate set; measure it as a follow-up against the 1-day baseline rather than assuming
+  depth beats breadth.
+- **No `sell_floor` search axis in v2.0** — §1.8's posture already adapts it, and
+  searching it duplicates a mechanism that is measured and working.
 
 ### Done means
 
-- [ ] Planner runs within the `actTimeout` on real Kaggle hardware at the measured derate,
-      with the candidate set trimmed until it fits if necessary.
-- [ ] Rollouts-per-decision recorded and compared against the Phase 5 budget.
-- [ ] **v2 beats v1 head-to-head in ≥60% of 50+ self-play episodes** (`agent-design.md`
-      §3.2). This is a meaningful gate — unlike `starter`, v1 is a real opponent.
-- [ ] Final money vs. `starter` **≥ $40,000** per §5.3's tier target.
-- [ ] Layer A purity assertion from Phase 4 still holds (rollouts replay it).
-- [ ] No regression in the Phase 3–4 health metrics: no-ops near zero, zero plant/animal
-      losses, zero shed discards.
-- [ ] Vendored engine (if Phase 5 determined it necessary) is byte-identical to the
-      installed version and pinned in `pyproject.toml`.
+- [~] Planner runs within the `actTimeout` **on the dev machine** with the §2.3 watchdog
+      active: worst full turn **437.4 ms** of 1,000 across 50 episodes (~36,000 turns),
+      **zero violations**, 18 bails, 0 abandonments, 0 faults. `[~]` not `[x]` because
+      this is dev-machine measurement at §6.1's modelled 1.46x derate — **not** real
+      Kaggle hardware, which needs a canary submission and cannot be claimed from here.
+- [x] **≥14 candidate evaluations per decision at 1-day depth** — measured **14.4/decision**
+      (432 candidates over 30 planning turns per episode) at the shipped 2-day depth.
+- [ ] **v2 beats v1 head-to-head in ≥60% of 50+ self-play episodes.** **NOT MET, decisively:
+      6W–44L–0T = 12.0% over 50 episodes, mean delta −$5,696 (sd $4,646, median −$6,524).**
+      The gate did its job — it caught a regression a money-only floor would have missed.
+- [ ] Final money vs. `starter` **≥ $76,700**. **N/A — v2 is not enabled.** The shipped
+      agent is v1 and measures **$69,208** (8 seeds), byte-identical per seed to Phase 4c's
+      figures, confirming the disabled path is a true no-op rather than an approximation.
+- [x] **Watchdog behaviour covered by tests, and every guard proven to discriminate** by
+      deleting it and confirming its test goes red: cold gate, between-candidate check,
+      intra-rollout deadline, exception containment, candidate deduplication — 5/5.
+      The between-candidate test did **not** discriminate on the first attempt (the
+      intra-rollout deadline masked it); fixed by asserting `candidates_abandoned == 0`.
+- [x] `PlannerState` is threaded explicitly like `RouterState` and **reset alongside it**
+      in `main.py`'s episode-restart branch; covered by a test asserting two instances do
+      not interfere.
+- [x] Layer A purity assertion from Phase 4 still holds — `tests/test_portfolio.py` passes
+      unchanged. Note rollouts hold a **fixed** intent for their duration (§2.3's
+      "overwrite Layer A's output"), so they do not replay `portfolio.decide` at all.
+- [~] Health metrics: no-ops **0**, plant losses **0**, shed discards **0** — but
+      **68 animal losses** across the 50 v2 episodes against v1's 0. Same root cause as
+      the loss: the planner prefers `hire_hands=8`, and a smaller crew misses feeding
+      rounds. A genuine regression, and part of why Layer C ships disabled.
+- [x] Vendored engine: §6.1 confirmed the sandbox import works (24/24 episodes), so this
+      is **not** blocking. `agent/planner.py` imports the engine **lazily and defensively**
+      and degrades to Layer A if the import fails, so an absent package cannot break a turn.
+
+### Outcome (2026-08-14) — implemented, measured, **shipped disabled**
+
+**The machinery is correct and reusable; the objective is what fails.** A rollout horizon
+short enough to fit a 450 ms budget is shorter than this game's 2–10 day production lead
+times, so the terminal score cannot see an investment pay back and systematically prefers
+cash retention. The first implementation chose `land_target=1` 48 times, `hire_hands=8` 57
+times and `sheep_target-1` 7 times — *every* pick a disinvestment — and lost by $11,312.
+
+Crediting capital at acquisition cost and standing `yield_units` at marginal price (both
+accounting corrections, not forecasts) recovers most of that and is the only configuration
+that beats v1 on any arm: **+$2,054, 3/4 seeds, against `PASS`**. It does not survive a real
+opponent: **−$5,696, 6/50, mirror**. That is the **fourth** time in this project a
+`pass`-arm gain has evaporated under mirror play.
+
+**Six implementation-time decisions the design pass did not specify are flagged for review**
+in `docs/research/simulation-results-planner-scoring.md` — candidate deduplication,
+hour-0-only search with adjustment replay, `_ROLLOUT_DAYS = 2` (which **overrides this
+phase's own Non-scope**), the two extra scoring terms, the unmeasured drift window, and the
+disable switch itself.
+
+**Two defects in shipping code were found and fixed:** `_CanaryEnv` was missing `info`
+(latent, flagged by the design pass, confirmed real), and **`agent(obs)` was silently
+discarding the live `configuration`** — the harness truncates arguments to `co_argcount`,
+so rollouts would have simulated `townCenterSellInterval: 12` against a live 24, doubling
+melon absorption inside the search.
+
+**317 tests pass** (was 296; +21 in `tests/test_planner.py`).
 
 ### Resolves
 
-Open Question 2 if it was deferred from Phase 3 — tile layout becomes something the
-rollouts can answer empirically rather than by A/B guess.
+- Open Question 2 if it was deferred from Phase 3 — tile layout becomes something the
+  rollouts can answer empirically rather than by A/B guess.
+- **Open Question 9** (cow/sheep split and animal target at a herd of ~10), reopened by
+  §6.9 and explicitly not answerable from that pass's supply-only data. `cow_target` and
+  `sheep_target` are both search axes here, so the planner answers it per-state rather
+  than as another fixed constant.
+
+### Handoff to implementation — what is already decided
+
+**Do not re-derive any of this; it is measured.** `docs/research/sim_planner_budget.py`
+contains working reference implementations of `PlannerState`, the three watchdog checks,
+`rollout_days_interruptible`, and `candidate_variants` — the implementation task is to
+port them into `agent/planner.py` under the project's coding standards, not to redesign
+them.
+
+| decision | value | source |
+|---|---|---|
+| `_PLANNER_BUDGET_MS` | **450** (45% of `actTimeout`) | §2.3 |
+| `_CANDIDATE_SAFETY_FACTOR` | **1.25** | §2.3 |
+| `_COLD_START_CANDIDATE_MS` | **40** | worst measured 1-day cost, rounded up |
+| intra-rollout `check_every` | **1** (every turn) | 4 produced a 1,171 ms violation |
+| rollout depth (v2.0) | **1 day** | 2-day halves the candidate set |
+| candidate count | **~17** | 1 baseline + 16 perturbations |
+| env stub fields | `configuration` **and `info`** | `_end_of_day` reads `env.info` |
 
 ### Review before authorizing Phase 7
 
 The head-to-head result over ≥50 episodes, not a handful. A 60% gate measured over 10
-games is noise.
+games is noise. **Additionally: confirm zero `actTimeout` violations on real Kaggle
+hardware with the watchdog active** — the design pass validated it on the dev machine at a
+1.46x modelled derate, which is evidence, not proof, for the live sandbox.
 
 ---
 

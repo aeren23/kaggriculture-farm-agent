@@ -29,7 +29,7 @@ _this_file = globals().get("__file__")
 if _this_file:
     sys.path.insert(0, os.path.dirname(os.path.abspath(_this_file)))
 
-from agent import constants, portfolio, routing, state  # noqa: E402
+from agent import constants, planner, portfolio, routing, state  # noqa: E402
 from agent.telemetry import EpisodeMetrics  # noqa: E402
 
 # --- Phase 5 canary: engine-import probe -------------------------------------------
@@ -62,8 +62,33 @@ def _fallback_action():
 # (`agent-design.md` section 2.3). Layer A holds nothing: `portfolio.decide` is a pure
 # function of the observation, which is what lets the planner replay it too (section 2.1).
 _router_state = routing.RouterState()
+_planner_state = planner.PlannerState()
 _metrics = EpisodeMetrics(strategy_tag="v1", opponent="unknown", player_index=0)
 _last_step = -1
+
+# --- Layer C master switch -----------------------------------------------------------
+# **OFF, because v2 does not beat v1 and shipping it enabled would be a regression.**
+#
+# Phase 6's planner is implemented, its watchdog is validated on this exact code (worst
+# 360.7 ms against a 450 ms budget, zero `actTimeout` violations under 100x injected cost
+# inflation), and its tests are shown to discriminate. What it does *not* do is win:
+# measured head-to-head against v1 over 50 self-play episodes, it loses -- full numbers in
+# `docs/research/simulation-results-planner-scoring.md` and Phase 6's section of
+# `docs/project_plan.md`.
+#
+# The cause is understood and is a property of the objective, not a bug in the search: a
+# rollout horizon shorter than this game's production lead time (2-10 days) cannot see an
+# investment pay back, so the search systematically prefers cash retention. Crediting
+# capital and standing yield in the terminal score removes most of that bias, and the
+# planner still loses once a *real* opponent contests the market -- the `pass` arm's
+# +$2,054 does not survive mirror play, which is the same "the pass arm is not decisive"
+# lesson the cow and sheep portfolio passes each recorded.
+#
+# The flag exists rather than the code being deleted because the expensive, reusable part
+# -- the watchdog, the state threading, the rollout plumbing, the discriminating tests --
+# is correct and measured. A v2.1 that fixes the *objective* can flip this one constant.
+# **Do not flip it without a fresh head-to-head at >=50 episodes.**
+_PLANNER_ENABLED = False
 
 
 # --- Phase 5 canary: timing instrumentation -----------------------------------------
@@ -104,14 +129,26 @@ _canary_turn_durations_seconds: list[float] = []
 
 
 class _CanaryEnv:
-    """Minimal stand-in for `kaggle_environments`' `Environment` -- `interpreter()`
-    reads only two things from it. `state.AttrDict`, not a plain dict, because
-    `interpreter()` reads most config keys through the dict-safe `get(cfg, key,
-    default)` helper but one (`episodeSteps`, for the last-turn watering-skip check) via
-    bare `cfg.episodeSteps` attribute access; a plain dict fails that one.
+    """Minimal stand-in for `kaggle_environments`' `Environment`.
+
+    `state.AttrDict`, not a plain dict, because `interpreter()` reads most config keys
+    through the dict-safe `get(cfg, key, default)` helper but one (`episodeSteps`, for
+    the last-turn watering-skip check) via bare `cfg.episodeSteps` attribute access; a
+    plain dict fails that one.
+
+    **`info` added 2026-08-14 (Phase 6).** `_end_of_day` reads `env.info.get("seed", 0)`
+    to seed the RNG driving weed spawning and shop unlocks
+    (`kaggriculture.py:857`). This canary never hit that path -- it runs 10
+    `interpreter()` calls from a single mid-day step and so never crosses a day boundary
+    -- but Phase 6's planner crosses one on *every* rollout, and the omission surfaced as
+    an `AttributeError` the first time a rollout was benchmarked. Fixed here rather than
+    only in `agent/planner.py`'s own stub so the two cannot drift, and because a stub
+    that is missing a field the engine reads is a latent trap regardless of which caller
+    trips it first.
     """
 
     def __init__(self):
+        self.info = {"seed": 0}
         self.configuration = state.AttrDict({
             "turnsPerDay": constants.TURNS_PER_DAY,
             "boardSize": constants.BOARD_SIZE,
@@ -216,32 +253,65 @@ def _canary_record_wallclock(step, duration_seconds):
     sys.stderr.flush()
 
 
-def _decide_turn(obs):
+def _decide_turn(obs, configuration=None):
     """Produce this turn's action payload. May raise; `agent()` owns the safety net.
 
     Layer A (`portfolio.decide`) reads state and produces the day's `DayIntent`;
-    Layer B (`routing.route_turn`) executes it and returns the action payload plus its
-    next `RouterState`. `state.parse_observation` is the only thing that touches the raw
-    observation dict (CLAUDE.md rule 2).
+    **Layer C (`planner.plan`) may replace it with a rollout-selected neighbour**;
+    Layer B (`routing.route_turn`) executes whichever intent results and returns the
+    action payload plus its next `RouterState`. `state.parse_observation` is the only
+    thing that touches the raw observation dict (CLAUDE.md rule 2).
+
+    `configuration` is threaded through to the planner so its rollouts run the **live**
+    game's parameters. This matters concretely: `constants.TOWN_CENTER_SELL_INTERVAL` is
+    the package default of 12 while the competition runs 24 (section 6.8), and melon is
+    the only product whose sole sink is the town centre — rolling forward at the default
+    would double melon absorption inside the search and mis-score every melon candidate.
+
+    `planner.plan` is documented never to raise and to fall back to Layer A's intent on
+    every abort path, so this call cannot cost a turn even if Layer C is broken. The
+    `agent()` guard below remains the outer net, not the first line of defence.
     """
-    global _router_state, _metrics, _last_step
+    global _router_state, _planner_state, _metrics, _last_step
 
     parsed = state.parse_observation(obs)
 
     # A step that does not advance means a fresh episode reusing this process (local
     # test harnesses do this). Reset rather than carry stale assignments into it.
+    # `_planner_state` resets alongside `_router_state`: its `worst_candidate_ms` and
+    # market history describe the previous episode's hardware and market, and carrying
+    # either into a new episode would arm the cold gate on stale evidence.
     if parsed.step <= _last_step:
         _router_state = routing.RouterState()
-        _metrics = EpisodeMetrics(strategy_tag="v1", opponent="unknown", player_index=parsed.player)
+        _planner_state = planner.PlannerState()
+        _metrics = EpisodeMetrics(
+            strategy_tag="v2" if _PLANNER_ENABLED else "v1",
+            opponent="unknown", player_index=parsed.player)
     _last_step = parsed.step
 
     intent = portfolio.decide(parsed)
+    if _PLANNER_ENABLED:
+        intent, _planner_state = planner.plan(parsed, intent, _planner_state, configuration)
     action, _router_state = routing.route_turn(parsed, intent, _metrics, _router_state)
+    if _PLANNER_ENABLED:
+        # Recorded after the action is built, so the drift series sees the orders actually
+        # issued this turn rather than a prediction of them.
+        _planner_state = planner.observe_turn(parsed, action, _planner_state)
     return action
 
 
-def agent(obs):
+def agent(obs, configuration=None):
     """Kaggriculture per-turn entry point, called once per turn with the raw observation.
+
+    **Takes `configuration` as a second parameter (added Phase 6).** The harness calls
+    `agent(observation, configuration)` and truncates the argument list to the
+    function's own `co_argcount` (`kaggle_environments/agent.py`), so declaring the
+    second parameter is what makes the live episode's real settings visible at all --
+    with one parameter they were silently discarded. Layer C needs them: rolling the
+    engine forward under `constants.py`'s package defaults would simulate a different
+    game than the one being played (section 6.8's `townCenterSellInterval` 12-vs-24).
+    Defaulted to `None` so every existing single-argument call site, including this
+    project's own tests, keeps working unchanged.
 
     Delegates to `_decide_turn` and **never lets an exception escape**. An uncaught
     exception here does not cost one turn -- `kaggle_environments` marks the agent
@@ -272,7 +342,7 @@ def agent(obs):
     turn_start = time.perf_counter()
 
     try:
-        action = _decide_turn(obs)
+        action = _decide_turn(obs, configuration)
     except Exception:  # noqa: BLE001 -- see docstring: forfeiting the episode is worse
         try:
             print(f"[agent] unhandled exception at step {step}; returning PASS",

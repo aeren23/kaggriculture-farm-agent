@@ -3,42 +3,155 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-13
+**Last updated:** 2026-08-14
 
-> ## ⚠ THE LADDER AGENT IS NOT WHAT THIS REPO CONTAINS — BUNDLE IS READY, SUBMIT IS NOT RUN
+> ## ✔ MERGED, REBUILT, AND SUBMITTED — repository, `master`, and the live ladder agree
 >
-> **Three different "how good is the agent" numbers are in play at once. They are not a
-> discrepancy, a disagreement, or an error — they are three points on one improving
-> timeline, and the only reason they differ is that submitting to Kaggle is a manual step
-> that has lagged behind development twice.** Each number is a real, measured local
-> acceptance mean; each supersedes the one above it.
+> **`phase-4c-feed-gate-topup` was merged to `master` 2026-08-13.** `submission.tar.gz`
+> was rebuilt from the merged tree (105,741 bytes, ~103 KiB) and validated the same way
+> as every prior bundle: self-containment from a neutral working directory (`import
+> agent` fails first, so the test isn't vacuous), `env.run()` smoke tests for both
+> `random` and `starter` against the extracted `main.py`, both `DONE`, health checklist
+> clean (0 no-ops, 0 plant/animal losses, 0 shed discards, worst turn 19.5 ms against the
+> 1,000 ms `actTimeout`).
 >
-> | # | Where the code lives | Portfolio it runs | Local acceptance | Why it is not live |
-> |---|---|---|---|---|
-> | 1 | **Kaggle submission `55434445`** — what the ladder actually plays | geese-centric (pre-Phase 4b) | **~$40k** | It *is* live. Everything below is newer. |
-> | 2 | **`master`** + the built `submission.tar.gz` | cows (Phase 4b) | **~$59.6k** | Bundle is built and validated but **`kaggle competitions submit` was never run** |
-> | 3 | **branch `phase-4c-feed-gate-topup`** (this review) | cows + wheat feed top-up (Phase 4c) | **~$69.7k** | Not merged to `master` yet, so not in the bundle either |
+> **The developer has since submitted it.** `kaggle competitions submissions` confirms
+> three submissions, all `COMPLETE`:
 >
-> **Consequence:** every ladder episode you can download, and every rating number in this
-> file, describes tier 1 — the **superseded** agent — not what the repository contains.
-> The gap between what is live and what is written is now **two full tiers, ~$29.7k of
-> per-episode local-measured performance**. Closing it needs two actions in order: merge
-> tier 3, then rebuild the bundle and submit. Both are the developer's call.
+> | submission | date | portfolio | public score |
+> |---|---|---|---|
+> | `55434445` | 2026-08-11 | geese-centric (pre-Phase 4b) | 509.3 |
+> | `55444516` | 2026-08-12 | cows (Phase 4b) | 592.6 |
+> | **`55469512`** | **2026-08-13** | **cows + feed top-up (Phase 4c) — current** | **589.2** |
 >
-> **2026-08-12: `submission.tar.gz` has been rebuilt from the merged `master` and fully
-> validated** (self-containment, both `env.run` smoke tests, health checklist, size —
-> see Next Steps #2 for the numbers). **It has not been submitted.** Per this project's
-> standing boundary — Claude Code prepares the bundle, the developer runs the submit —
-> the one remaining action is:
-> ```
-> kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1 cow portfolio (Phase 4b)"
-> ```
-> Run from the repository root, where the validated bundle already sits built. Until this
-> runs, the gap stays open and ladder data keeps describing the old agent.
+> **What is live, what is in the repository, and what is built now agree** — no
+> outstanding gap between `master` and the ladder. (Public score is the ladder's own
+> metric, not this project's local acceptance mean; the two measure different things and
+> are not compared here.)
 
 ## Current Phase
 
-### **Phase 4c — feed-gate wheat top-up (resolves Known Risk R1, §6.9). Implemented 2026-08-12, DEEP REVIEW PASSED 2026-08-13, approved for merge. Branch `phase-4c-feed-gate-topup`, NOT YET MERGED — the merge is the developer's call.**
+### **Phase 6 — planning/search layer (Layer C, v2). IMPLEMENTED 2026-08-14 and SHIPPED DISABLED. Branch `phase-6-planner`, NOT merged — review required.**
+
+**Every mechanical requirement passed. The primary gate failed decisively, so Layer C is
+off by default and `main.py` behaves exactly as v1.**
+
+| | result | |
+|---|---|---|
+| `actTimeout` violations (50 episodes, ~36,000 turns) | **0** — worst full turn 437.4 ms of 1,000 | PASS |
+| Watchdog under 100x injected cost inflation | worst **360.7 ms**; the 100x case declines to plan in 0.0 ms | PASS |
+| Candidates per decision | **14.4** (target ≥14) | PASS |
+| Guards proven to discriminate | **5/5** (each deleted, its test went red) | PASS |
+| no-ops / plant losses / shed discards | 0 / 0 / 0 | PASS |
+| Animal losses | **68** across 50 episodes (v1: 0) | **FAIL** |
+| **v2 beats v1 in ≥60% of 50+ episodes** | **6W–44L–0T = 12.0%, mean −$5,696** | **FAIL** |
+
+**The planner is not broken — its objective is.** Any rollout horizon short enough to fit
+a 450 ms budget is shorter than this game's 2–10 day production lead times, so the score
+cannot see an investment pay back and systematically prefers cash retention. The first
+implementation picked `land_target=1` 48 times, `hire_hands=8` 57 times and
+`sheep_target-1` 7 times — *every* choice a disinvestment — and lost by $11,312.
+Crediting capital at cost and standing `yield_units` at marginal price (accounting
+corrections, not forecasts) recovers most of it and is the only arm to beat v1 at all:
+**+$2,054, 3/4 seeds vs `PASS`** — which then **evaporates under mirror play** (−$5,696,
+6/50). That is the **fourth** time a `pass`-arm gain has failed to survive a real opponent
+in this project.
+
+**Shipped behind `main._PLANNER_ENABLED = False`**, with a test asserting it stays off
+until a fresh ≥50-episode head-to-head says otherwise. With the switch off, `main.py`
+reproduces v1's per-seed figures **byte-identically** ($65,231 / $70,441 / $66,840 / …),
+so the disabled path is a true no-op. The watchdog, state threading, rollout plumbing and
+discriminating tests are correct and measured — a v2.1 that fixes the *objective* flips
+one constant.
+
+**Two defects in shipping code found and fixed:** `_CanaryEnv` was missing `info`
+(`_end_of_day` reads it; latent until a rollout crossed a day boundary), and **`agent(obs)`
+was silently discarding the live `configuration`** — the harness truncates arguments to
+`co_argcount`, so rollouts would have run `townCenterSellInterval: 12` against a live 24,
+doubling melon absorption inside the search. `agent(obs, configuration=None)` now receives it.
+
+**Six implementation-time decisions the design pass did not specify are flagged for
+review** (candidate deduplication, hour-0-only search, `_ROLLOUT_DAYS = 2` which overrides
+Phase 6's own Non-scope, two extra scoring terms, an unmeasured drift window, and the
+disable switch). Full evidence: `docs/research/simulation-results-planner-scoring.md`.
+
+**317 tests pass** (was 296; +21).
+
+#### The 2026-08-13 design pass, kept for context — its projections vs what shipped
+
+Superseded by the implementation figures above where the two differ. Evidence:
+`docs/research/simulation-results-planner-budget.md`, script
+`docs/research/sim_planner_budget.py`; decisions in `agent-design.md` §2.3/§5.3.
+
+| | design pass projected | **implementation measured** |
+|---|---|---|
+| worst planner turn under stress | 445.9 ms (44.6%) | **360.7 ms (36.1%)** — fewer candidates after dedup |
+| candidates offered | 17 | **~15** after duplicate removal |
+| candidates per decision | ~20 affordable | **14.4** actual |
+| rollout depth | 1 day (Non-scope forbade 2) | **2 days** — 1-day measured −$11,312 |
+| terminal score | money + shed liquidation | **+ capital + standing yield** |
+| does it beat v1? | *not measured* | **no: 6W–44L–0T** |
+
+**The design pass measured cost and never measured decision quality** — which is the gap
+this implementation closed, and the reason the result is a null rather than a win.
+
+**The watchdog is the headline deliverable, and it is validated, not argued.** Three
+layers: a 450 ms planner budget (45% of the 1,000 ms `actTimeout`, the remaining 550 ms
+being deliberate slack); three runtime checks (cold gate before the first candidate,
+between-candidate check, and an **intra-rollout deadline checked every turn**); and
+planner-level exception containment. Stress-tested with per-candidate cost inflated up to
+**100x** above estimate:
+
+| scenario | candidates evaluated | planner total | over `actTimeout`? |
+|---|---|---|---|
+| normal | 17/17 | 163–218 ms | **no** |
+| 5x slower than estimated | 7–11 | 359–420 ms | **no** |
+| 30x slower | 1 | 335–457 ms | **no** |
+| 100x (absurd) | **0** — cold gate declines to plan | **0.002 ms** | **no** |
+| **worst across all scenarios** | | **445.9 ms (44.6% of budget)** | **no** |
+
+**The safety property:** `best_intent` starts as Layer A's unmodified intent and candidate
+0 *is* that intent, so bailing at any point — cold gate, between candidates, mid-rollout,
+or on an exception — degrades to **exactly v1's shipped, currently-live behaviour**.
+Watchdog overhead is 0.06–0.07 µs/turn, which is what licenses checking every turn rather
+than amortising (an earlier draft checking every 4 turns produced a **1,171 ms
+`actTimeout` violation** under stress — that measurement is why `check_every = 1` is a
+requirement, not a preference).
+
+**Three stale items corrected, each of which would have caused a real defect:**
+
+1. **The day-intent shape was geese-era.** `n_geese_to_buy` is a dead axis
+   (`geese_target` is 0 unconditionally since Phase 4b), and `plant_mix`/`buy_land`/
+   `sell_schedule` name nothing Layer B reads. Perturbing them would have produced
+   byte-identical candidates — the exact clamping artifact the cow and sheep passes each
+   had to diagnose after the fact. Corrected to the real `routing.DayIntent` with 16 live
+   perturbation axes.
+2. **The rollout budget was overstated 3–5x.** §2.3's "~170 day-rollouts/turn" counted
+   `interpreter()` and one `deepcopy` but **omitted `route_turn`** — Layer B *is* the
+   rollout policy, so it runs on every rolled turn. Measured end to end: **12–27 ms per
+   candidate**, i.e. **~20 candidates at 1-day depth**, not 170. Still clears the ~10–20
+   the design needs, but with a 4x margin rather than 40x.
+3. **The v2 money gate was already beaten by v1 by +74%.** ≥$40,000 was set when v1
+   measured $40,065; v1 now measures $69,692. That bar would have certified a planner that
+   made the agent substantially worse. Re-derived to **≥$76,700 (+10%, ≈2 sd)** — and
+   demoted to a regression floor, with the ≥60% head-to-head against v1 named as the
+   primary gate.
+
+**Also found: cost scales with herd size, not tile count.** A 6-plant/10-animal board
+costs more to roll forward than a 30-plant/0-animal one, and a synthetic 43-plant dense
+board is *not* the worst case. Since §6.9 raised the herd to ~8–10, rollout cost rose with
+it — **re-measure the budget if the herd target moves again** (Open Question 9).
+
+**One latent defect in shipping code, filed not fixed:** `main.py`'s `_CanaryEnv` has no
+`info` attribute, which `_end_of_day` needs (`env.info.get("seed", 0)`). Not a live bug —
+the canary never crosses a day boundary and its probe is already exception-wrapped — but
+**`agent/planner.py`'s env stub must carry it**, since a planner crosses a boundary on
+every rollout. Recorded as an implementation requirement in Phase 6's Scope.
+
+**No production code changed in this pass.** `agent/`, `main.py` and `tests/` are
+untouched; 296 tests pass.
+
+### **Phase 4c — feed-gate wheat top-up (resolves Known Risk R1, §6.9). Implemented 2026-08-12, DEEP REVIEW PASSED 2026-08-13, MERGED to `master` 2026-08-13 and SUBMITTED as `55469512`.**
 
 > **Numbered 4c, not 6.** It was briefly labelled "Phase 6" because R1's original Known
 > Risks entry named Phase 6 as its owner, on the assumption that answering "how large a
@@ -54,9 +167,9 @@ redesigns all lost money and the stock test was never the problem
 (`docs/research/simulation-results-feed-gate.md`). Fresh acceptance run at the live
 `townCenterSellInterval: 24`: **$69,692 mean vs `starter` / $69,567 mean vs `random`,
 20/20 above the $25,000 gate, zero animal losses across all 40 episodes** — supersedes
-Phase 4b's $59,644/$59,386 baseline below, pending merge. 296 tests pass (was 286; +10
-for the top-up, including the load-bearing regression test confirmed to fail on pre-fix
-`master`).
+Phase 4b's $59,644/$59,386 baseline below, and is now what `master` and the live
+submission both run. 296 tests pass (was 286; +10 for the top-up, including the
+load-bearing regression test confirmed to fail on pre-fix `master`).
 **The 2026-08-13 deep review re-derived every load-bearing claim from its own runs and
 approved the merge**, fixing three minor defects (the Phase 6 → 4c mislabel, a "6 of 8"
 miscount in the log that is really 5 of 8, and two constants presented as if measured
@@ -72,7 +185,21 @@ detail: `docs/project_plan.md`'s **Phase 4c** section and Known Risks R1 entry, 
 
 **The review verified rather than accepted the implementation's claims.** Independently: a 4,860-state sweep confirmed `geese_target` is 0 in every reachable state; a real episode confirmed the coop path is not merely deprioritized but never fires (0 coops, 0 `BUILD_COOP`, 0 goose purchases, 0 geese in shed — against a working control of 7 pastures built); the engine source was re-read to confirm `fertilizer_available` is set with no species check; and the animal-loss counter was proven to **discriminate** by running the superseded geese policy through the same detector and same seeds, which reported 5 losses where cows report 0. Four minor documentation/test defects were found and fixed during the review (below).
 
-### **Phase 5 — SUBMITTED and on the ladder. Canary data is in and has already paid for itself twice: the derate is far better than assumed, and it caught a live-configuration mismatch that invalidated a season of local melon evidence.**
+### **Phase 5 — CLOSED 2026-08-13. Derate measured, rollout budget recomputed, sandbox import confirmed, three submissions on the ladder. This is the canonical derate figure — cite it directly for Phase 6 planning.**
+
+> **Canonical: `interpreter()` 1.46x, `deepcopy` 3.16x** (80 probes, geese-era build
+> `55434445`). **Re-confirmed 2026-08-13** on the structurally different Phase 4c build
+> (`55469512`, cows + feed top-up): 16 fresh probes gave 1.27x/2.62x, both within rule
+> 6's tolerance (12.8%/17.0% deviation, threshold 100%) — treated as corroboration that
+> the derate is a hardware property, not re-derived as a second canonical number. Full
+> method and both samples: `agent-design.md` §6.1. Recomputed rollout budget: ~~**~170
+> day-rollouts/turn**~~ **superseded the same day by Phase 6's design pass, which measured
+> the real end-to-end cost (that figure omitted `route_turn`): **~20 candidates at 1-day
+> depth** (`agent-design.md` §2.3).
+> Vendor-or-import: `CANARY_ENGINE_IMPORT=OK` on 24/24 sampled episodes across both
+> builds — import works live, vendoring is still recommended for upstream-pinning, not
+> because import fails. All five of Phase 5's Done Means items are closed; see
+> `docs/project_plan.md`'s Phase 5 section.
 
 Submission `55434445` ("v1 heuristic + canary") is `COMPLETE`. Three episodes have run:
 the Validation episode (91997046) and two public ladder matches (91997638, 91998588).
@@ -112,10 +239,18 @@ egg/fertilizer trickle, with no compounding late-game engine.
 | worst p95 / worst single turn | **1.13 ms / 102.7 ms** (budget 1,000 ms) |
 | `actTimeout` violations | **0** |
 
-The engine **is** importable live, so Phase 6 need not vendor it. The assumed **8x derate
-was pessimistic** — at the measured rates a 24-turn day-rollout costs ~5.7 ms, giving on
-the order of **170 day-rollouts/turn** against §2.3's assumed ~41. Timing safety is now a
-confirmed pattern, not a two-episode assumption.
+The engine **is** importable live, so Phase 6 is not *forced* to vendor it — but vendoring
+is still the recommended default (pins behaviour against upstream `kaggle-environments`
+updates; ~50 KB against the 100 MiB limit), per `agent-design.md` §6.1. The assumed **8x
+derate was pessimistic** — the derate itself runs the favourable way. ~~At the measured
+rates a 24-turn day-rollout costs ~5.7 ms, giving on the order of **170
+day-rollouts/turn**~~ — **that budget was corrected on 2026-08-13 by Phase 6's design
+pass**: the 5.7 ms figure counts `interpreter()` and one `deepcopy` but omits
+`route_turn`, which runs on every rolled turn because Layer B is the rollout policy.
+Measured end to end, one candidate costs **12–27 ms**, giving **~20 candidates at 1-day
+depth**. The derate finding stands; only the budget derived from it changed. Timing safety
+is a confirmed pattern, not a two-episode assumption, and was independently re-confirmed
+on the Phase 4c build (see the closure box above).
 
 ### The configuration finding, and the re-validation it forced (2026-08-11)
 
@@ -191,7 +326,7 @@ purchased first and consume the feed gate's allowance, so both middle candidates
 inside noise. The change **replaces** geese (`geese_target` → 0), it does not supplement
 them.
 
-**Implemented 2026-08-12 (Phase 4b, branch `phase-4b-cow-portfolio`, not yet merged).**
+**Implemented 2026-08-12 (Phase 4b, branch `phase-4b-cow-portfolio`, merged to `master`).**
 `DayIntent.cow_target` shipped as a retry-safe standing quantity; `geese_target` is 0
 unconditionally, `cow_target` gated to `constants.COW_TARGET = 16` from day 4; the two
 `routing.py` patches (`_animal_orders`, `_market_orders`) landed. A fresh acceptance run
@@ -468,46 +603,49 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   failing silently.
 - `agent/routing.py` (Layer B) — the priority loop, persistent greedy-nearest dispatch,
   shed-outward clustering, wheat-pickup-then-feed logistics, market orders, and (Phase 4)
-  the two-pass distance-0 assignment order. **Plus (2026-08-12, branch
-  `phase-4c-feed-gate-topup`, not yet merged): `_wheat_topup_order` — a market
-  `BUY_PRODUCT WHEAT` order that relaxes feed supply per §6.9; `feedable_herd_growth`
-  itself is unchanged.**
+  the two-pass distance-0 assignment order. **Plus (Phase 4c, merged 2026-08-13):
+  `_wheat_topup_order` — a market `BUY_PRODUCT WHEAT` order that relaxes feed supply per
+  §6.9; `feedable_herd_growth` itself is unchanged.**
 - `agent/portfolio.py` (Layer A, Phase 4; animal engine reversed in Phase 4b) — standing
   quantities only, never one-shot flags; **ask 16 cows from day 4, geese target 0
   unconditionally** (Phase 4b, 2026-08-12; was 20 geese / 0 cows through Phase 4); always
   replant melon; `land_target = 2`; melon posture; the §2.5 liquidation schedule.
 - `main.py` — the real Layer A → Layer B pipeline, behind an exception guard that
   degrades a raising turn to `PASS` rather than forfeiting the episode, plus (Phase 5)
-  temporary canary instrumentation clearly delimited for later removal. The submitted
-  build predates Phase 4b — the live submission is still running the geese-centric
-  policy until a resubmission lands.
+  temporary canary instrumentation clearly delimited for later removal. **The live
+  submission (`55469512`) now matches `master`** — cows plus the Phase 4c feed top-up.
 - `agent/telemetry.py` — episode metrics, `run_log.jsonl`, the two-source no-op counter,
   board inspector.
-- `submission.tar.gz` — **rebuilt 2026-08-12 from the merged Phase 4b `master`**, 99.2
-  KiB, validated by fresh extraction (self-containment, both opponent smoke tests, full
-  health checklist). Superseded: the earlier 41.3 KiB build was from the pre-Phase-4b
-  geese-centric tree and is what the live ladder submission still runs. **Not yet
-  submitted** — see the banner and Next Steps #2.
-- **296 tests pass** (`uv run pytest`) — 286 on `master`, +10 on `phase-4c-feed-gate-topup`
-  for the feed top-up (regression test plus 9 guard/characterization tests).
+- `submission.tar.gz` — **rebuilt 2026-08-13 from `master` after the Phase 4c merge**,
+  105,741 bytes (~103 KiB), validated by fresh extraction (self-containment, both
+  opponent smoke tests, full health checklist) and **submitted as `55469512`**, which is
+  now the live agent on the ladder.
+- **296 tests pass** (`uv run pytest`) on `master` — 286 from Phase 4b, +10 for the Phase
+  4c feed top-up (regression test plus 9 guard/characterization tests).
 
 ## What's In Progress / Unfinished
 
-- **Record the canary results into the design docs.** The numbers are measured and in
-  hand (above), but `agent-design.md` §6.1 still states the assumed 8x derate and §2.3
-  still sizes the rollout budget from it. Phase 5's remaining Done Means items are
-  bookkeeping now, not measurement.
+- ~~Record the canary results into the design docs.~~ **Done 2026-08-13.**
+  `agent-design.md` §6.1 and §2.3 now carry the measured derate (1.46x/3.16x, 80 probes,
+  re-confirmed at 1.27x/2.62x on Phase 4c). All five of Phase 5's Done Means items are
+  checked. **Note the rollout budget that closure recorded (~170 day-rollouts/turn) was
+  itself corrected the same day by Phase 6's design pass** — it was derived from
+  `interpreter()` cost alone and omitted `route_turn`. The real figure is **~20 candidates
+  at 1-day depth**; see the current-phase section and §2.3.
+- **Phase 6 is designed but not implemented.** `agent/planner.py` is an 8-line stub. The
+  next action is porting `sim_planner_budget.py`'s validated reference implementations
+  into it; nothing in the design remains open.
 - **`docs/architecture/observability.md` not written.** `agent/telemetry.py`'s docstring
   documents the schema meanwhile.
 - ~~Deadline discrepancy flagged, not resolved.~~ **Resolved** — see the current-phase
   section above. `docs/spec.md` §1 now states the full timeline.
-- ~~**R1's feed-flow gate**~~ **Decided AND implemented 2026-08-12 (§6.9)**, on branch
-  `phase-4c-feed-gate-topup`, awaiting review/merge (not `master`). Four module constants,
-  one `_wheat_topup_order` function, one insertion in `_market_orders` —
-  `feedable_herd_growth`, `_FEED_DAYS_BUFFER`, `_sell_orders` and `portfolio.py`
-  explicitly unchanged, exactly as scoped. The load-bearing regression test was
-  confirmed to fail on pre-fix `master` (cow_target 8 vs 16 byte-identical, 8/8 seeds)
-  before the fix landed, and passes now.
+- ~~**R1's feed-flow gate**~~ **Decided, implemented, reviewed and merged — Phase 4c,
+  2026-08-13 (§6.9).** Four module constants, one `_wheat_topup_order` function, one
+  insertion in `_market_orders` — `feedable_herd_growth`, `_FEED_DAYS_BUFFER`,
+  `_sell_orders` and `portfolio.py` explicitly unchanged, exactly as scoped. The
+  load-bearing regression test was confirmed to fail on pre-fix `master` (cow_target 8
+  vs 16 byte-identical, 8/8 seeds) before the fix landed, and passes now. On `master`
+  and live as `55469512`.
 - **§1.8's unexercised posture rows** (needs a real melon opponent, which the ladder will
   provide) remain open by design, not overlooked.
 - **A latent defect found incidentally during R1's pass, tracked not fixed:** nothing
@@ -518,45 +656,29 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
 ## Next Steps
 
 1. ~~Portfolio re-evaluation experiment.~~ **DONE 2026-08-11 — cows win decisively.**
-2. **SUBMIT TO KAGGLE — the one open action, and a manual developer step.** The bundle is
-   built and validated (2026-08-12): `tar -czf submission.tar.gz main.py agent/` from the
-   merged `master`, **99.2 KiB** (well under the 100 MiB limit). Validated three ways,
-   matching Phase 5's original discipline — extracted to a neutral scratch directory
-   (outside the project tree) and run via the venv's `python.exe` directly (not `uv run`,
-   which requires the project's `pyproject.toml`): (1) confirmed `import agent` genuinely
-   fails first, so the self-containment test isn't vacuous; (2) both
-   `env.run([abs_path_to_main.py, opponent])` smoke tests finished `DONE` for `random`
-   and `starter` at seed 1, money in the expected cow-portfolio range ($59,170/$59,439);
-   (3) the full health checklist against the extracted bundle across three seed/opponent
-   combinations — 0 no-ops, 0 plant losses, 0 animal losses, 0 shed discards, worst turn
-   8.9 ms against the 1,000 ms `actTimeout`. **Not yet submitted.** Per this project's
-   standing boundary, Claude Code prepares the bundle; **the developer runs**:
-   ```
-   kaggle competitions submit kaggriculture -f submission.tar.gz -m "v1 cow portfolio (Phase 4b)"
-   ```
-   Treat it with the same deliberate go/no-go as Phase 5's first submission — it is
-   externally visible and consumes a day's submission budget — but note the cost of *not*
-   doing it is now concrete: roughly $19k/episode of local-measured performance the
-   ladder never sees.
+2. ~~SUBMIT TO KAGGLE.~~ **DONE — three times over.** `55434445` (geese, 2026-08-11),
+   `55444516` (Phase 4b cows, 2026-08-12), and `55469512` (Phase 4c cows + feed top-up,
+   2026-08-13 — current). All `COMPLETE`. The repository, `master`, and the live
+   submission now agree; see the top banner.
 3. ~~Implement the cow portfolio.~~ **DONE and MERGED 2026-08-12 — Phase 4b.**
    `DayIntent.cow_target`, the two `routing.py` patches, `geese_target → 0` /
    `cow_target = 16` in `portfolio.py`, the `constants.py` entry with its rule 7
    evidence, test coverage, and a fresh acceptance baseline at
    `townCenterSellInterval: 24` all landed, reviewed and verified end-to-end through the
    real submission path.
-4. **Close out Phase 5's bookkeeping**: write the measured derate (1.46x/3.16x) into
-   `agent-design.md` §6.1, the recomputed rollout budget (~170 day-rollouts/turn) into
-   §2.3, the vendor-or-import decision, and the ladder results into Phase 5's Done Means.
-5. ~~**R1's feed-flow gate**~~ **DECIDED AND IMPLEMENTED 2026-08-12 — and the answer was
-   not a flow gate.** The wheat top-up shipped in `agent/routing.py` on branch
-   `phase-4c-feed-gate-topup` (not merged — same review bar as Phase 4b, developer go/no-go
-   pending): fresh 20-episode acceptance confirms **$69,692 vs `starter` / $69,567 vs
-   `random`, 20/20 above gate, 0 animal losses across all 40 episodes**, up from Phase
-   4b's $59,644 / $59,386. The gate, `_FEED_DAYS_BUFFER`, `_sell_orders` and
-   `portfolio.py` were left alone, as scoped — each was tested and each is worse. **Once
-   this branch is reviewed and merged, item 2's bundle needs rebuilding again** — it
-   currently reflects Phase 4b's economics, one baseline behind what `master` will be
-   after this merges.
+4. ~~Close out Phase 5's bookkeeping.~~ **DONE 2026-08-13.** Measured derate (1.46x/3.16x,
+   re-confirmed at 1.27x/2.62x on Phase 4c) written into `agent-design.md` §6.1, the
+   rollout budget into §2.3, the vendor-or-import decision recorded, and Phase 5's Done
+   Means all checked in `project_plan.md`. **The budget figure that closure recorded
+   (~170 day-rollouts/turn) was superseded the same day** by Phase 6's design pass, which
+   measured it end to end at **~20 candidates at 1-day depth** — see item 7.
+5. ~~**R1's feed-flow gate**~~ **DECIDED, IMPLEMENTED AND MERGED — Phase 4c, 2026-08-13.**
+   The wheat top-up shipped in `agent/routing.py`, reviewed at Phase 4b depth, merged to
+   `master`, and is now what the live submission (`55469512`) runs: **$69,692 vs
+   `starter` / $69,567 vs `random`, 20/20 above gate, 0 animal losses across all 40
+   episodes**, up from Phase 4b's $59,644 / $59,386. The gate, `_FEED_DAYS_BUFFER`,
+   `_sell_orders` and `portfolio.py` were left alone, as scoped — each was tested and
+   each is worse.
 6. ~~Test sheep/wool the way cows were just tested.~~ **DONE 2026-08-12 — Open Question 8
    closed, no production change.** The shipped 1-2 allocation stands; raising it was inert
    because the feed gate had no headroom left by day 15. **Its stated condition for
@@ -565,15 +687,24 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
    `COW_TARGET = 16` is still right. Do not tune either target on §6.9's data: that pass
    varied the wheat supply, not the allocation, and its 8-vs-16 cells are $12 apart. The
    sheep doc's per-slot numbers were measured at a herd of 5-6 and may not hold at 10.
-7. **Phase 6 — v2 planner**, sized to the measured budget. Has roughly one extra week of
+7. **Phase 6 — v2 planner. DESIGNED 2026-08-13; the next action is IMPLEMENTATION.**
+   Budget, day-intent shape, watchdog spec and success target are all measured and
+   written down (`agent-design.md` §2.3/§5.3, `docs/project_plan.md`'s Phase 6 handoff
+   table, `docs/research/simulation-results-planner-budget.md`). The implementation task
+   is to port `sim_planner_budget.py`'s reference `PlannerState`, watchdog checks,
+   `rollout_days_interruptible` and `candidate_variants` into `agent/planner.py` under
+   the project's coding standards — **not** to redesign them. Roughly one extra week of
    margin against the corrected September 30 deadline.
 8. **Phases 7-8 — second submission (canary removed), conditional v3.**
 
 ## Blockers / Open Questions
 
-- ~~Unverified: the 8x hardware derate.~~ **RESOLVED by the canary** — 1.79x for
-  `interpreter()`, 5.00x for `deepcopy`, engine import works live. Needs writing into
-  §6.1/§2.3.
+- ~~Unverified: the 8x hardware derate.~~ **RESOLVED by the canary, and written into
+  §6.1/§2.3 2026-08-13.** Canonical: 1.46x `interpreter()`, 3.16x `deepcopy` (80 probes,
+  geese-era), re-confirmed at 1.27x/2.62x on the Phase 4c build (16 fresh probes).
+  Engine import works live (24/24); vendoring still recommended for upstream-pinning.
+  (The 1.79x/5.00x figure this entry previously cited was the early 2-episode read, since
+  superseded by the 80-probe figure — not a different measurement of the same thing.)
 - **Local simulation still defaults to `townCenterSellInterval: 12` unless a harness sets
   24.** §6.8 records the live value, but nothing enforces it — any future melon work that
   forgets is measuring a game the competition is not running. The v1 acceptance numbers
@@ -591,12 +722,12 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   **Sheep/wool now tested too — Open Question 8 closed 2026-08-12, decision unchanged**
   (the same conflation was found in the sheep row's reasoning, but it did not change the
   answer; the real cap is the feed gate, i.e. R1 below).
-- ~~**The feed gate is a stock test, not a flow test (R1).**~~ **RESOLVED AND IMPLEMENTED
-  2026-08-12, and the framing was wrong.** The gate's negative headroom is *accurate* —
-  wheat production is ~5.5 units/day against a herd of 5 eating 5/day — so every
-  flow-based redesign measured worse in both arms. The fix, shipped in `agent/routing.py`
-  on branch `phase-4c-feed-gate-topup` (not yet merged), is to buy the shortfall on the
-  market, leaving the gate untouched: fresh acceptance confirms **$69,692 vs `starter` /
+- ~~**The feed gate is a stock test, not a flow test (R1).**~~ **RESOLVED, IMPLEMENTED
+  AND MERGED — Phase 4c, 2026-08-13, and the framing was wrong.** The gate's negative
+  headroom is *accurate* — wheat production is ~5.5 units/day against a herd of 5 eating
+  5/day — so every flow-based redesign measured worse in both arms. The fix, shipped in
+  `agent/routing.py` and now on `master`, is to buy the shortfall on the market, leaving
+  the gate untouched: fresh acceptance confirms **$69,692 vs `starter` /
   $69,567 vs `random`, 0 animal losses across 40 episodes**, up from Phase 4b's $59,644 /
   $59,386. **The binding constraint was wheat supply, not the test that rationed it.**
   Decision, implementation and acceptance results in `agent-design.md` §6.9; see the
