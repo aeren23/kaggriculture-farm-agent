@@ -233,7 +233,50 @@ economic layer (§2.1), not hard constants.
 | **Sheep + pasture** | **1–2** ✔ **tested 2026-08-12, stands** | Bounded prize | ~~2 sheep produce ~76 wool against 59 units of headroom *shared with the opponent*. A third sheep sells into the floor.~~ **The count is right; that reasoning is not.** 59 is *standing oversupply*, not a season cap — wool's absorption is **142–394 units/season** and we produce ~13, so the floor is never approached (wool finishes 200–277 units *below* `I0` at ~$246, scarce, even under mirror and against a 7-sheep competitor). What actually caps sheep is the **whole-herd feed gate**, not the wool market. See the note below. |
 | **Fertilizer** | byproduct | **Third bounded prize** | Free — 1/animal/day, collected on a visit the unit is already making. ~$20k–$25k/season. See §1.6a. |
 | **Cow** | ~~**0**~~ **→ ~16 asked, superseded above** | ~~—~~ **Core revenue engine** | ~~Milk floors at 76 units, costs $400, and yields 39/season — strictly worse than a goose per dollar and per action.~~ **Refuted by measurement 2026-08-11**: the 76-unit figure is standing oversupply, not a season cap, and milk's 520-unit absorption means it never binds. Per animal at realised prices a cow is worth ~4× a goose, for fewer actions. |
-| **Tomato / strawberry** | **0** | Excluded | 4 units of *lifetime* production for a 12–16 day tile occupancy. Filler only if tiles genuinely have no better use. |
+| **Tomato / strawberry** | **0** ✔ **tested 2026-08-15, count stands — reasoning replaced** | Excluded **by crew throughput, not by market value** | ~~4 units of *lifetime* production for a 12–16 day tile occupancy.~~ The yield mechanic is right (4 productions, **8 fertilized**) but the *valuation* was at base price and was wrong: strawberry realizes **$272, 2.26× base**, is scarce in 39/39 live episodes, and the entire field above rating 1500 plants ~42 tiles. **Every allocation we tested still lost** (−$8,158 to −$24,204, both arms, 8 seeds) — see §1.6b. |
+
+### 1.6b Strawberry — the market case is real, the crew cannot service it (2026-08-15)
+
+**Decision: `crop_targets` stays WHEAT/CARROT/MELON. Do not add STRAWBERRY as a Layer A
+constant.** Full evidence: `docs/research/simulation-results-strawberry-portfolio.md`;
+script `docs/research/sim_strawberry_portfolio.py`.
+
+Prompted by `competitor-strategy-analysis.md`: 100% of agents rated ≥1500 plant ≥20
+strawberry tiles (~42 mean) and we plant none, because `_crop_targets` never returns it.
+
+| candidate (mirror, decisive, seeds 1–8) | mean | Δ | seeds better | plants lost | herd |
+|---|---|---|---|---|---|
+| **baseline (shipped)** | **$55,159** | — | — | **0** | **10.0** |
+| S5 add | $46,728 | −$8,431 | 1/8 | 33 | 9.0 |
+| S8 add | $43,060 | −$12,099 | 0/8 | 94 | 8.5 |
+| S5 no carrot | $47,001 | −$8,158 | 0/8 | 32 | 8.9 |
+| S8 ← melon(7) | $30,955 | −$24,204 | 0/8 | **240** | 7.6 |
+| S15 ← melon(0) | $40,271 | −$14,889 | 0/8 | 99 | 8.6 |
+
+Round 1 (seeds 1–3) additionally rejected 15/25/40-tile positions with and without carrot,
+−$3,917 to −$12,172, **0 of 3 seeds every time**. Both arms agree in sign throughout.
+
+**Two shipping-code gates bind before the market ever does:**
+
+1. **Same-day watering of new plantings.** `_new_plant` sets `consecutive_unwatered = 1` on
+   the planting day, so a tile planted and not watered that day is a `WEED` next morning.
+   All planting is confined to hours 0–9 (`_can_plant`), which §2.4a/the ladder analysis
+   measure at **96.4% crew utilisation**. The 54.6% *afternoon* idle cannot absorb the
+   extra tiles — by then the planting-day watering has already been missed.
+2. **The 10-slot market queue truncates the feed top-up.** `_market_orders` builds
+   `land → animals → seeds → wheat top-up → sells` and truncates from the end. A fourth
+   `BUY_SEED` order pushes §6.9's wheat top-up out of the budget, and the herd falls
+   **10.0 → 7.6–9.0**. *A crop-target addition silently disables a feed mechanism.*
+
+**Also settled: carrot is not harmful.** `no carrot only` measured **−$6,915 (0/3)**.
+The competitor analysis's `corr(carrot, rating) = −0.373` is confounded — `starter` is a
+single-tile carrot loop, so carrot-planting proxies for "close to the starter template".
+`_CARROT_TILES_OPENING = 14` stands. **The control candidate is the only reason this was
+caught**; a sweep without it would have removed carrot on a spurious correlation.
+
+**Reopen when, not if:** items 1–2 above are the same crew-throughput ceiling §2.4a
+diagnosed and §6.9 hit from the animal side. If the `_ANIMAL_FETCHERS` experiment moves
+that ceiling, re-run `sim_strawberry_portfolio.py` unchanged.
 
 > ## ✔ Open Question 8 CLOSED 2026-08-12 — the sheep row survives testing, its reasoning does not
 >
@@ -287,6 +330,65 @@ economic layer (§2.1), not hard constants.
 | **Carrot** | **0–filler** | Filler | 842 units of headroom but only $10.6k at N=800. Low value density; use to fill idle tiles late.|
 
 ### 1.6a Fertilizer is a third bounded prize, and it is nearly free
+
+> ## ✔ `FERTILIZE` tested 2026-08-15 — REJECTED as an isolated change, and correctly so
+>
+> **Decision: no `FERTILIZE` tier. `_TIER_ORDER` stands.** A tier was built and measured
+> **byte-identical to baseline (+$0, both arms)** — predicted in advance and confirmed:
+> the tier is scoped to **ongoing** crops (the only ones a 3-day window helps) and the
+> portfolio contains none, so `scan_tasks` returns an empty list every turn. A nonzero
+> result would have meant the patch was firing where it should not.
+>
+> **The economics are strong and are recorded for whenever an ongoing crop exists.**
+> Because fertilizer has **no sink at all**, its *marginal* sale value collapses — a
+> ~10-animal season produces ~300 units and the **last 100 average $50**. One `FERTILIZE`
+> covers **two** strawberry productions (the engine's own comment at `kaggriculture.py:425`:
+> "Active for `day`, `day+1`, `day+2`"; strawberry's `interval` is 2), i.e. **+2 units =
+> $416–554** — an **8–11× ratio over the marginal sale.** This is the strongest single
+> argument for revisiting §1.6b if Layer B throughput improves.
+>
+> **Untested extension:** one-time crops also take the bonus inside their watering window
+> (`kaggriculture.py:382-387`). Wheat reaches 4 units unfertilized against a `max_yield` of
+> 6, so fertilizing wheat is worth **~+2 units/tile (~$98)** — positive, far below
+> strawberry, and **not measured**, because the tier was scoped to ongoing crops.
+> Evidence: `docs/research/simulation-results-strawberry-portfolio.md` §2.
+
+> ## ✔ MELON fertilization tested 2026-08-15 — REJECT, and free crew capacity would not help
+>
+> The box above left the one-time-crop case untested. Melon — the one we plant heavily — was
+> tested specifically. **The gross benefit is structurally zero, provable before simulating.**
+>
+> Melon: `first_yield_day 10`, `max_yield_day 12`, `max_yield 6`, bonus window ages **6–12**,
+> `_new_plant` seeds `yield_units = 1`.
+>
+> | | reaches the `max_yield` 6 cap |
+> |---|---|
+> | unfertilized (+1/watering) | **during day 10** |
+> | fertilized (+2/watering) | during day 8 |
+>
+> **`HARVEST` is illegal until age 10**, so both paths sit at the cap the moment harvesting
+> becomes possible. Fertilizer reaches a ceiling earlier that cannot be cashed earlier —
+> **+0 units.** Confirmed against live data (6 episodes, 112 melon tiles): at hour 0 of age
+> 10 melon holds **4.97 mean (min 4, max 5)**, and that day's watering — which outranks
+> `HARVEST` in `_TIER_ORDER` — takes it to 6. We have never fertilized and melon is
+> harvested at its cap regardless.
+>
+> **Measured anyway** (seeds 1–8, `townCenterSellInterval: 24`, live shop-unlock patch):
+>
+> | candidate | **mirror (decisive)** | Δ | seeds better | vs `pass` | Δ | animals lost |
+> |---|---|---|---|---|---|---|
+> | baseline | **$55,159** | — | — | **$69,831** | — | 0 |
+> | **fertilize MELON** | $48,349 | **−$6,811** | **1/8** | $51,198 | **−$18,634** | **8** |
+>
+> **Not null — actively harmful.** With zero gross benefit only the cost remains: each
+> application is `PICKUP` + walk + `FERTILIZE`, taken from the crew that feeds animals and
+> waters plants. **8 animals starved** (baseline 0) and 65 plants died in the `pass` arm.
+>
+> **Verdict: genuinely not worth it even with free capacity.** The binding constraint is the
+> `max_yield` cap relative to `first_yield_day`, **not** the crew — so `_ANIMAL_FETCHERS`
+> freeing crew time changes nothing here. This is the opposite of strawberry, where the
+> prize is real and only throughput blocks it. Evidence:
+> `docs/research/simulation-results-strawberry-portfolio.md` §6.3.
 
 *Added 2026-08-06, after `docs/project_plan.md` was drafted. Verified against the engine.*
 
@@ -372,13 +474,42 @@ The market ceiling is the binding constraint, not the tile count:
 
 - Total headroom to the $1 floor is **158 units**, and that headroom is **shared with the
   opponent** — every melon they sell consumes ours.
-- Town center absorption is **~70 units across the whole season at the live
-  `townCenterSellInterval: 24`** (1/day, 2 after day 10, 4 after day 20), and **no shop
+- Town center absorption is ~~**~70 units across the whole season at the live
+  `townCenterSellInterval: 24`** (1/day, 2 after day 10, 4 after day 20)~~ **→ ~30 units;
+  corrected again 2026-08-15, see the box below**, and **no shop
   demands melon at all** (`SHOPS` contains no `MELON` entry), so drained inventory
   recovers only slowly. **Corrected 2026-08-11** from ~140, which was this figure at the
   package *default* interval of 12 — the value every simulation in this project used
   before the live configuration was known (§6.8). Melon is the **only** product this
   correction touches, because it is the only one whose sole sink is the town centre.
+
+> ## ⚠ CORRECTED AGAIN 2026-08-15 — melon absorption is **~30 units**, not ~70
+>
+> **The live game runs `kaggle-environments` 1.32.6; this repo has 1.32.4 installed.**
+> Found via the replays' own `module_version` field and confirmed by downloading and
+> diffing 1.32.6's source. **1.32.6 deletes `TOWN_CENTER_DEMAND_SCHEDULE` entirely** — the
+> town centre now consumes a **flat 1 unit** per product per interval:
+>
+> | | 1.32.4 (installed) | **1.32.6 (LIVE)** |
+> |---|---|---|
+> | town-centre consumption | `-= center_mult` (1 → 2 at d10 → 4 at d20) | **`-= 1`, always** |
+> | melon season absorption at interval 24 | 10·1 + 10·2 + 10·4 = **70** | **30** |
+>
+> **So the ~70 figure is overstated 2.3×, and the ~140 before it was overstated 4.7×.**
+> This is the *third* correction to the same number and the second caused by a
+> live-vs-local configuration gap — but the first caused by an **engine version** gap
+> rather than a config default.
+>
+> **It shows in live results.** Melon is our worst-priced good: **$40 realized against a
+> $250 base (0.16×)** with market inventory **+144 above `I0`** — the only product we
+> finish *glutted* on. We plant ~11.5 tiles × 6 units ≈ **69 units into a market that
+> absorbs ~30**.
+>
+> **Consequence: §1.7's 15-tile melon position is sized against a number that is 2.3× too
+> large and should be re-derived.** Not done here — this pass is verification plus one
+> measurement — but it is now the strongest-evidenced open portfolio question, and unlike
+> strawberry it points at *cutting* tiles, which frees crew capacity rather than demanding
+> it. Full detail: `docs/research/simulation-results-strawberry-portfolio.md` §6.
 - **Consequence, worth stating as its own number:** the total melon *both players
   combined* can sell across a season before flooring is `absorption + 158` — **298 units
   at the old assumed interval, but only 228 live.**
@@ -1144,6 +1275,42 @@ sharply past 12. Two constraints Layer B must respect:
   tiles in locked quadrants**, which they must walk out of. A hand working a far corner
   loses ~9 of its 24 actions to walking, which is the single strongest argument for
   clustering same-type tiles near the shed.
+
+### 2.4c `hire_hands > 10` is unreachable, and the field's "14" is a peak, not a level (2026-08-15)
+
+**Decision: `_HIRE_HANDS = 10` stands, measured in both directions.** Evidence:
+`docs/research/simulation-results-strawberry-portfolio.md` §3.
+
+**The upward direction is not tunable — it is structurally blocked.** `_hire_orders`
+returns `[]` unless `hour == 0`, and at hour 0 issues `min(want, MAX_MARKET_ORDERS_PER_TURN)`
+= at most **10**. Verified directly: `hands_wanted` of 12, 14 and 16 all issue exactly 10
+orders, and hour 1 issues 0. Candidates `hire flat 12` and `hire flat 14` were therefore
+**byte-identical to baseline (+$0)** — the same artifact the cow, sheep and feed-gate
+passes each hit. Two clamped values were included specifically so it could not hide as one
+unexplained null.
+
+**The premise behind raising it was a peak-vs-mean misreading, now corrected.**
+`competitor-strategy-analysis.md` read `peak_crew = 14` from the public dataset as a
+standing crew. **`_end_of_day` sets `farm["hands"] = []` every night**
+(`kaggriculture.py:858`) — confirmed in live replays (day 9 h23: 10 hands → day 10 h0: 0 →
+h1: 10). `peak_crew` is a single-day maximum; the comparable quantity is `total_hires / 30`:
+
+| | mean hands hired/day | peak |
+|---|---|---|
+| top band (≥3000) | **8.8** (264/30) | 14 |
+| **us** | **9.9** (298/30) | 10 |
+
+**We already hire more per day than the top band.** Their edge is a spike on the days it
+pays, which needs HIRE issued across more than one turn — currently forbidden by the
+`hour != 0` guard.
+
+**And the cost curve makes the upward direction implausible regardless:** 12 hands is
+$376/day, **14 is $986/day = $29,580/season** — 58% of our $50,650 mean output — worked by
+a crew already idling 54.6% of the afternoon.
+
+**Downward ramps were measured and all lose:** `6→10→14` −$992, `8→12→14` −$2,761,
+`6→8→12→16` −$439 (mirror, seeds 1–3; the "high" ends all clamp to 10, so these really
+test reducing early hiring).
 
 ### 2.4a Why the crew idles ~40% while the herd is stuck at ~5 — DIAGNOSED (2026-08-10)
 

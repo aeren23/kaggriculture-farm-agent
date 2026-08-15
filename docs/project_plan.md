@@ -2358,6 +2358,41 @@ tractable where a learned policy is not.
 
 ---
 
+## Scope note for the next experiment (`_ANIMAL_FETCHERS`) — added 2026-08-15
+
+The strawberry/fertilize/hire pass (`docs/research/simulation-results-strawberry-portfolio.md`)
+changes what the already-scoped `_ANIMAL_FETCHERS` experiment should carry alongside it.
+
+**Add to what it measures:**
+
+- **Melon tile count and melon revenue**, not just herd and money. §6.8's melon absorption
+  figure is **overstated 2.3×** — the live engine (1.32.6) consumes a flat 1 unit/interval
+  where 1.32.4 ramped 1 → 2 → 4, so live season absorption is **~30 units, not ~70**. We
+  plant ~11.5 tiles ≈ 69 units into it and finish **glutted** ($40 realized vs a $250 base,
+  inventory +144 above `I0`). **Cutting melon is the one portfolio change found so far that
+  *frees* crew capacity rather than demanding it**, which makes it a natural second axis for
+  a throughput experiment rather than a separate pass.
+- **Same-day watering headroom for new plantings** — plants planted but unwatered that day.
+  This is the gate that blocked strawberry, and it is the same crew ceiling
+  `_ANIMAL_FETCHERS` targets from the animal side. If the fix moves it, re-run
+  `sim_strawberry_portfolio.py` unchanged.
+
+**Do NOT add:**
+
+- **Melon fertilization.** Rejected on structural grounds, not capacity: melon reaches its
+  `max_yield` cap during day 10 unfertilized and `HARVEST` is illegal until age 10, so
+  fertilizer buys **+0 units** at any crew capacity. Measured **−$6,811 mirror / −$18,634
+  vs `pass`, 8 animals starved.** Freeing crew time cannot change a zero gross benefit.
+
+**Environment prerequisite, and it is not optional.** The live game runs
+**`kaggle-environments` 1.32.6**; this repo has **1.32.4** installed, and the diff contains
+**four behavioural changes** (shop unlock with replacement, the town-centre schedule
+deletion above, `townCenterSellInterval` default 12 → 24, and `PLACE` resolving before the
+`LOCKED` guard). **Run `pip show kaggle-environments` and either upgrade to 1.32.6 or patch
+the divergences before trusting any further local measurement** — otherwise the experiment
+measures a game the competition is not running. See `CLAUDE.md`'s absorption-table warnings
+and `sim_strawberry_portfolio.py::_patch_live_shop_unlock`.
+
 ## Known Risks — latent defects, tracked but not scheduled
 
 Distinct from the Backlog below: these are **defects or defect-shaped risks in code that

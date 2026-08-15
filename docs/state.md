@@ -29,6 +29,246 @@
 > metric, not this project's local acceptance mean; the two measure different things and
 > are not compared here.)
 
+## ⚠⚠ THE LOCAL ENGINE IS TWO VERSIONS BEHIND THE LIVE ONE (2026-08-15) — check this before any measurement
+
+**The live competition runs `kaggle-environments` 1.32.6. This repo has 1.32.4 installed.**
+Found via the replays' own `module_version` field; confirmed by downloading 1.32.6 and
+diffing. **`pip show kaggle-environments` before trusting any local number.**
+
+| # | 1.32.4 (installed) → **1.32.6 (LIVE)** | consequence |
+|---|---|---|
+| 1 | shop unlock **without → WITH replacement** (`MAX_SHOP_INSTANCES = 8`) | shop-served goods' absorption variance is unmeasurable locally; strawberry slots are **2–6**, not a fixed 4 |
+| 2 | **`TOWN_CENTER_DEMAND_SCHEDULE` deleted** — centre consumes a flat **1**, not 1→2→4 | **melon season absorption ~30 units, not the ~70 §6.8 documents — overstated 2.3×** |
+| 3 | `townCenterSellInterval` default **12 → 24** | 1.32.6's default *is* the live value; the standing "local defaults to 12" caveat is 1.32.4-specific |
+| 4 | `PLACE` resolves **before** the `LOCKED` guard | shed access from locked shed-adjacent tiles works live, not in 1.32.4 |
+
+**Change 2 is portfolio-relevant and is the strongest open question now.** Melon's only
+sink is the town centre, so we plant ~11.5 tiles ≈ **69 units into a ~30-unit market** —
+which is why melon is our **worst-priced good** ($40 realized against a $250 base, 0.16×,
+inventory **+144 above `I0`**, the only product we finish glutted on). **§1.7's 15-tile
+melon position is sized against a 2.3×-inflated number and should be re-derived.** Unlike
+strawberry this points at *cutting* tiles — the only portfolio change found so far that
+**frees** crew capacity instead of demanding it. Folded into the `_ANIMAL_FETCHERS`
+experiment's scope in `docs/project_plan.md`.
+
+**Also settled this pass: melon fertilization — REJECT, and free capacity would not help.**
+Melon reaches its `max_yield` cap **during day 10** unfertilized and `HARVEST` is illegal
+until age 10, so fertilizer buys **+0 units** (verified against 112 live melon tiles).
+Measured anyway: **−$6,811 mirror (1/8 seeds) / −$18,634 vs `pass`, with 8 animals
+starved** — not null but actively harmful, because the `PICKUP` + walk + `FERTILIZE` cost
+comes out of the crew that feeds animals. **The constraint is the yield cap, not the crew**,
+so `_ANIMAL_FETCHERS` cannot unlock it. Opposite of strawberry, where the prize is real and
+only throughput blocks it.
+
+## ✔ ALL THREE COMPETITOR-DERIVED GAPS TESTED AND REJECTED (2026-08-15) — planning pass, no code changed
+
+**Full evidence: `docs/research/simulation-results-strawberry-portfolio.md`; script
+`docs/research/sim_strawberry_portfolio.py`.** Config: `townCenterSellInterval: 24`,
+shipped `portfolio.decide` with only `crop_targets`/`hire_hands` rewritten, both arms,
+round 2 at 8 seeds. **`agent/portfolio.py` and `agent/routing.py` are unmodified.**
+
+| gap | verdict | mirror (decisive) |
+|---|---|---|
+| **strawberry into `_crop_targets`** | **REJECT** as a Layer A change | every allocation **−$8,158 to −$24,204**, best 1/8 seeds, **32–240 plants lost** |
+| **`FERTILIZE` tier** | **REJECT** (inert) | **byte-identical, +$0** — no ongoing crops exist to fertilize |
+| **hire ramp / raise `_HIRE_HANDS`** | **REJECT**, premise was wrong | `>10` **structurally unreachable**; every downward ramp lost |
+
+**The strawberry market case is NOT refuted — our crew simply cannot service it.**
+Strawberry still ends at $295–314 even when we plant 25 tiles. Two shipping-code gates
+bind first, both diagnosed rather than just reported:
+1. **Same-day watering.** A tile planted and not watered that day is a `WEED` next morning
+   (rule 3), and all planting is confined to hours 0–9 — the window measured at **96.4%
+   crew utilisation**. The 54.6% afternoon idle arrives too late to help.
+2. **The 10-slot market queue.** `_market_orders` builds `land → animals → seeds → wheat
+   top-up → sells` and truncates from the end, so a fourth `BUY_SEED` order pushes §6.9's
+   wheat top-up out of the budget — **a crop-target addition silently disables a feed
+   mechanism**, and the herd falls 10.0 → 7.6.
+
+**Three corrections to the 2026-08-14 competitor analysis, from this pass's own measurement:**
+- **`hire_hands > 10` is unreachable, not untuned.** `_hire_orders` fires only at hour 0
+  and caps at 10; flat 12/14 were byte-identical to baseline. Worse, the premise was a
+  **peak-vs-mean misreading** — hands reset nightly, so the field's `peak_crew 14` is a
+  one-day spike. On mean hands/day the top band is **8.8** and **we are 9.9**: we already
+  hire more. 14 hands would cost **$29,580/season**, 58% of our output.
+- **Carrot is not harmful.** `no carrot only` measured **−$6,915**. The `−0.373`
+  correlation is confounded — `starter` is a single-tile carrot loop, so carrot-planting
+  proxies for weak agents. **Only the control candidate caught this**; a sweep without it
+  would have cut carrot on a spurious signal.
+- **A second live-vs-local engine divergence found.** The installed engine unlocks shops
+  **without replacement** (always 8 distinct → strawberry always exactly 4 slots); **live
+  draws WITH replacement — 12 of 12 replays contain duplicates**, giving strawberry **2–6
+  slots (12–36 units/day, not 24)**. Local sim cannot produce the downside case at all.
+  Same shape as the `townCenterSellInterval` error. **Any future simulation of a
+  shop-served good must patch this**; only melon and fertilizer are immune.
+  `CLAUDE.md`'s absorption table now carries both warnings.
+
+**`CLAUDE.md`'s strawberry reasoning is corrected** (rule 9's fifth instance): the "~$480,
+a trap" line valued 4 units at the **$120 base** when strawberry realizes **$272**. The
+count stays 0 — for the crew reason, not the market reason.
+
+**Next:** the `_ANIMAL_FETCHERS` throughput experiment now clearly outranks the portfolio
+work — items 1–2 above are the *same* crew ceiling from a different angle. If it moves that
+ceiling, re-run `sim_strawberry_portfolio.py` unchanged.
+
+## ⚑ PORTFOLIO HOLE FOUND (2026-08-14) — we do not plant strawberry; every agent above rating ~1500 does
+
+**Full analysis: `docs/research/competitor-strategy-analysis.md`.** This supersedes the
+"top-10 is not reachable by constant-tuning" framing below as a *settled* conclusion —
+that was an extrapolation made without any observation of top-tier play. We now have one.
+
+**A public dataset changed what is knowable.** `georgymamarin/kaggriculture-episodes`
+(CLI-accessible; the *pages* are still JS-rendered and unreadable, as previously recorded)
+ships `episode_features.csv` — **66,000 seat-rows across the whole competition**, joinable
+to per-episode ratings, with its feature definitions published so our own replays can be
+measured **identically**. Kaggle also publishes official daily episode dumps
+(`kaggle/kaggriculture-episodes-2026-08-XX`). The project did not know these existed.
+
+| feature (same definitions, both measured) | **OURS** | **TOP ≥3000** | our band <700 |
+|---|---|---|---|
+| final money | $50,650 | **$89,222** | $36,498 |
+| **strawberry plantings** | **0.0** | **41.7** | 16.1 |
+| **carrot plantings** | **33.9** | **0.0** | 25.3 |
+| wheat plantings | 82.1 | 107.4 | 57.8 |
+| **peak crew** | **10.0 (flat)** | **14.0 (ramped)** | 7.3 |
+| first land day | **0.0** | **7.0** | 6.5 |
+
+**Every agent rated ≥1500 plants strawberry (100% at ≥5 tiles; 99.6-100% at ≥20). We
+plant zero and structurally cannot** — `portfolio.py`'s `_crop_targets` only ever returns WHEAT/CARROT/MELON.
+`corr(peak_crew, rating) = +0.679` — the strongest single feature; `strawberry +0.358`;
+**`carrot −0.373`**.
+
+**Why strawberry was excluded, and why that was wrong (rule 9, fifth instance).**
+`CLAUDE.md`'s "strawberry is a trap, ~$480/tile" prices 4 units at the **$120 base**.
+Verified against the engine, the *mechanic* is right (4 productions, or **8 fertilized**)
+but strawberry does not trade at base: measured over our own 39 episodes it ends at
+**$272 (2.26× base), 350 units below `I0`, scarce in 39/39** — the most under-supplied
+good in the game and the only one whose price **rises monotonically all season**. The
+"62 units to the $1 floor" figure in `CLAUDE.md`'s table is a **standing-oversupply**
+threshold, not a season cap: strawberry is in **4 of 8 shops**, giving ~**720 units** of
+season absorption — a ~12× understatement, the same conflation already recorded for
+`townCenterSellInterval`, milk (76) and wool (59).
+
+> **Rule 6 check, which cut against the finding and is recorded rather than buried:**
+> strawberry's premium is **bracket-dependent**. At rating ≥3000 it is fully contested and
+> hits the $1 floor in **62.4%** of episodes (median min **$1**); in our band it floors in
+> **3.9%** (median min $120). Top agents still plant ~42 tiles, so it is worth planting
+> under contention — but **the premium shrinks as we climb.** Expect a real gain now, not
+> a shortcut to 3,000.
+
+**Two smaller gaps found alongside it:**
+- **We never `FERTILIZE`.** `routing.py`'s `_TIER_ORDER` has `COLLECT_FERTILIZER` but no
+  `FERTILIZE`. We sell fertilizer into the one market we personally glut, realizing **$47
+  against a $100 base**, while one application **doubles** a production event — worth
+  ~$240 on a strawberry tile in our bracket.
+- **The scoped `_HIRE_HANDS` sweep points the wrong way.** Top band peaks at **14**
+  concurrent hands while making *fewer* total hires than us (264 vs 298) — they **ramp**;
+  we hold a flat 10 from day 0. The 8/10/12 sweep should become **10/12/14/16 with a ramp
+  axis**.
+
+**Revised experiment order** (supersedes the ladder analysis's ordering):
+1. **Strawberry into Layer A** — sweep 0/15/25/40 tiles, funded by cutting
+   `_CARROT_TILES_OPENING` 14 → 0; last useful planting ~**day 12**; seed cost $4,000 vs a
+   $3,000 opening bank, so **land-purchase timing (`_LAND_TARGET_QUADRANTS`, currently day
+   0 vs the top band's day 7) is part of this experiment**; sell discipline is
+   load-bearing (62-unit standing threshold vs ~160 units produced).
+2. **`FERTILIZE` tier** — only meaningful *with* (1).
+3. **`_HIRE_HANDS` 10/12/14/16 + ramp** (revised).
+4. Animal-placement throughput (`_ANIMAL_FETCHERS`) — still valid, now ranked below the
+   portfolio work.
+
+All: ~8 seeds, interval 24, **mirror-decisive** (the `pass` arm will flatter strawberry),
+health-gated. Projected size **+14% to +50%** is *arithmetic from realized prices, not
+simulation* — rule 9 applies.
+
+**Part 2 — reachability, now measured rather than extrapolated.** Score **625.0, rank
+2,659 of 4,484**; rank 10 is **3,049.0** (**4.88×**). **All 39 of our opponents matched to
+the leaderboard: 0 are top-100, median rank 2,682 ≈ our own 2,659.** The opponents that
+out-earned us 2:1 ($108,617 / $103,442) are ranked 2,151 / 2,273 — the rating is
+indifferent to coin margin, so beating everyone we have played is *not* a path to top-10.
+Our single direct observation of near-top play is episode `92479266` vs **tyz123456**
+(rank 136) — a loss, and they ran 47 strawberry tiles.
+
+## ⬤ CURRENT STANDING (2026-08-14, 40 episodes of `55469512`) — below median, and the field is outpacing us
+
+**Full analysis: `docs/research/ladder-performance-analysis-55469512.md`.** Supersedes
+`ladder-performance-analysis.md` (20 episodes, geese-era `55434445`) where they conflict.
+
+| | value |
+|---|---|
+| Record | **20W–19L–0T (51.3%)**, all 40 `DONE` |
+| Our final money | **$50,650** mean, sd 18% |
+| Opponent final money | **$53,670** mean, sd 42% |
+| Public score | **605.3** (was 589.2 on 2026-08-13) |
+| **Leaderboard rank** | **2,702 of 4,405 — below the field median of 739.8** |
+| Score at rank 10 | **3,059.1** — roughly **5×** our rating |
+| vs opponents scoring ≥$65k | **0W–12L** |
+| `actTimeout` violations | **0** in 28,760 turns; worst turn 108 ms of 1,000 |
+
+**The feed-gate top-up worked, and it is visible live.** Output +64% vs the geese-era
+ladder ($30,835 → $50,650; local acceptance predicted +74%, same order — rule 6 clean).
+Win rate against *competent* opponents (≥$15k) rose **9% → 50%**.
+
+**Three of the earlier analysis's findings are reversed:**
+- **Our late game now accelerates** — $902/day (d10–20) → **$2,957/day (d20–29)**, where
+  it previously *decayed* $1,954 → $1,117. The compounding engine that was missing now
+  exists. It is still only **56%** of a strong opponent's $5,261/day.
+- **We now score more in wins than losses** (+$4,993). But **86% of the win/loss swing is
+  still the opponent**, so the "flat output, opponent decides" finding holds in substance.
+- **Contested melon now costs nothing** ($50,968 vs $50,451, curves identical at every
+  checkpoint). We are no longer melon-dependent. Melon-heavy opponents are simply weaker
+  opponents — `corr(opp melon, opp money) = +0.002` against `corr(opp animals, opp money)
+  = +0.645`.
+
+**But the field improved faster than we did: +74% against our +64%.** Underdeveloped
+opponents collapsed from 30% of matchups to 2.6%, so the earlier 45% record was inflated
+by free wins that no longer exist. **Milk's premium is eroding as the field converges on
+cows — mean end price $310 → $203 (base $160).**
+
+> **A data-integrity correction was required before any of this could be trusted.**
+> Our agent played **player index 1 in 15 of 40 episodes**; the collection pass requested
+> index 0 unconditionally, which is why 15 agent-log downloads returned 403 (it was asking
+> for the *opponent's* log) — and, far worse, why **15 of 40 results were mislabeled
+> win↔loss** in the first manifest. Naive index-0 reading gives 15W–24L with our sd at
+> **37%**; the corrected figures are 20W–19L at **18%**. Index is now resolved per episode
+> from `info.TeamNames` and independently cross-checked against the canary's own
+> `player=` line — **40/40 agree**. All 15 logs re-downloaded at index 1; **0 genuine
+> failures remain.** Any future collection must resolve the index per episode.
+
+**Next experiment, scoped by this data — the target moved.** The idle-crew investigation
+Phase 6's review sequenced is confirmed worth running, but its primary target is **not**
+`hire_hands`:
+
+1. **PRIMARY — animal-placement throughput (Layer B).** `agent/routing.py:645`'s
+   `_fetch_animal_from_shed` is **farmer-only**. Measured: **29.1% of turns hold a
+   bought-but-unplaced animal while an empty structure stands ready**, alongside a
+   **54.6%-idle afternoon crew** and a herd (10.1) **3.1 below the strong-opponent mean
+   (13.2)**. Sweep a new `_ANIMAL_FETCHERS` over 1/2/3. **Keep the "no other assignment
+   this turn" condition** — removing it previously left animals unfed for whole days.
+2. **SECONDARY — `_HIRE_HANDS` (Layer A, `portfolio.py:81`), swept two-sided 8/10/12.**
+   This analysis predicts **8 will lose**: the morning is **96.4% utilised** (idle is
+   3.6% in hours 1–10 and 54.6% in hours 11–23), and at 9 units the crop-tile cap falls to
+   36 against observed day-1/2 planting of 36.8. The whole prize is **~$89/day ≈
+   $2,670/season**. This also explains Phase 6's `hire_hands=8` preference as the
+   artifact its review suspected.
+
+Both: ~8 seeds, `townCenterSellInterval: 24`, **mirror-decisive**, health-gated.
+
+**Honest framing:** both experiments together plausibly address **single-digit
+percentages**, against a gap to the top tier of ~2× in output and ~5× in rating.
+**`docs/spec.md` §3's top-10 target is not reachable by constant-tuning from here** — a
+fact worth stating deliberately rather than discovering at the deadline. This is *not* an
+argument to revive Layer C, which lost on its own merits.
+
+> **⚑ REVISED 2026-08-14 by `competitor-strategy-analysis.md` — read that first.** The
+> paragraph above was written **without any observation of top-tier play** (none of our 39
+> opponents is top-100) and treated the gap as opaque. It is not: the top band's play is
+> now measured across 66,000 seat-rows, and the difference is a **specific list** — ~42
+> strawberry tiles, zero carrot, 14 ramped hands, first land day 7. The two experiments
+> scoped above are **no longer the highest-value work**; a portfolio hole outranks them.
+> The 4.88× rating gap is confirmed and is genuinely *categorical* (beating every opponent
+> we have faced would not approach top-10) — but "not reachable by constant-tuning" was an
+> extrapolation from an unobserved target and should not be cited as settled.
+
 ## ⭑ STRATEGIC RECOMMENDATION (2026-08-14 review) — stop investing in search
 
 **Direct answer: stop investing in Layer C. Treat v1 (planner disabled, ~$69,700) as the
@@ -296,6 +536,14 @@ at exactly their pre-canary totals).
 **Ladder results — 9W-11L over 20 public episodes.** Rating 600.0 → 415.4 (after two
 opening losses) → **502.2** now. All 20 finished `DONE` on both sides; no crash, timeout
 or error. Full analysis: `docs/research/ladder-performance-analysis.md`.
+
+> **⚠ Everything in this Phase 5 block describes the geese-era build `55434445` and is
+> retained as the historical record only. It is SUPERSEDED for all current purposes by
+> `docs/research/ladder-performance-analysis-55469512.md`** (39 public episodes of the
+> shipped Phase 4c build) and by the **Current Standing** section at the top of this file.
+> Three of the findings below are **actively reversed** there: the late-game decay, the
+> "we score more in our losses" result, and the contested-melon cost. Do not cite the
+> numbers below as current.
 
 **The single most important number in that dataset:**
 
@@ -820,19 +1068,53 @@ fix pending real portfolio logic — the incident that produced CLAUDE.md rule 7
   Decision, implementation and acceptance results in `agent-design.md` §6.9; see the
   resolved section above. Above a herd of ~8-10 the constraint becomes animal
   *placement* throughput — Layer B/C, not Layer A.
-- **Our late game has no engine.** Income decays $1,954/day → $1,117/day while strong
-  opponents accelerate to $4,066/day. This is the mechanism behind every loss and is a
-  Layer A property, not a search-quality one.
-- **Melon-race dynamics: partially validated, and the open part got sharper.** §1.8's
-  **row 3 fired for the first time in live play** and behaved as designed; contested
-  melon measurably costs ~$4,900 and flips the record (2W-4L vs 7W-7L). What remains open
-  is whether always-replant is right against a melon-*heavy* opponent: mirror self-play
-  only contests melon with our own 15-tile posture cap, while live opponents commit 22-25
-  tiles and floor the market. Open Question 6.
-- **Field maturity is a moving target.** These 20 episodes are from the competition's
-  first hours. Both the milk premium and the melon contention rate may shift as the field
-  converges — any strategy conclusion drawn now should be re-checked as episodes
-  accumulate.
-- **No competitive intelligence.** Kaggle's forum and notebooks are JS-rendered and could
-  not be read by available tooling. We will learn what the field does from ladder results,
-  not in advance.
+- ~~**Our late game has no engine.**~~ **REFUTED 2026-08-14 by 39 public episodes of
+  `55469512`.** Income now **accelerates** $902/day (d10–20) → **$2,957/day (d20–29)**,
+  where the geese-era build decayed $1,954 → $1,117. The cow herd plus the feed top-up
+  built the compounding engine. **What remains open is its size:** strong opponents run
+  $5,261/day, so we are at 56% of their late-game rate.
+- **Animal placement throughput is the new binding constraint — and it is now measured.**
+  `agent/routing.py:645` restricts `_fetch_animal_from_shed` to the farmer, one animal at
+  a time. Live: **29.1% of turns hold a bought-but-unplaced animal while an empty
+  structure stands ready**, mean backlog 1.38, against a 54.6%-idle afternoon crew. This
+  is exactly what §6.9 predicted would bind once supply was relaxed; nobody had measured
+  its size until now. **Primary next experiment** — see Current Standing above.
+- ~~**Melon-race dynamics**~~ **RESOLVED 2026-08-14; the earlier finding no longer
+  holds.** Contested melon (opp ≥16 tiles, n=15) now costs **nothing measurable**:
+  $50,968 vs $50,451 uncontested, with our money curve identical at every checkpoint.
+  Melon still crashes when contested (end price $7 vs $60) — we simply no longer depend on
+  it. **Open Question 6 is weakly resolved in favour of always-replant.** The apparent
+  83% win rate vs melon-heavy opponents is a **selection effect**, not a melon effect:
+  those opponents field 6.5 animals against everyone else's 10.2.
+- **Field maturity is no longer a hypothesis — it is happening, and it is outpacing us.**
+  Between the two ladder datasets the field's mean output rose **+74%** against our
+  **+64%**; underdeveloped opponents fell from **30% of matchups to 2.6%**; and **milk's
+  mean end price fell $310 → $203** (base $160) as the field converged on cows. The cow
+  decision remains correct, but the margin that justified it is thinner and still moving.
+  **Rule 9 applies to every animal-allocation figure measured on 2026-08-11 prices.**
+- **We have never beaten a top-tier opponent: 0W–12L against opponents scoring ≥$65k.**
+  Their mean herd is 13.2 animals against our 10.1, and `corr(opp animals, opp money) =
+  +0.645` is the strongest predictor in the dataset.
+- ~~**No competitive intelligence.**~~ **PARTIALLY RESOLVED 2026-08-14.** The forum and
+  notebook *pages* remain JS-rendered and unreadable (re-confirmed) — but the **Kaggle CLI
+  reaches dataset files without JS**, and the competition has a public episode ecosystem
+  this project did not know about: `georgymamarin/kaggriculture-episodes` (analysis-ready
+  CSVs + a 4 GB replay parquet, refreshed daily, **66,000 seat-rows with per-episode
+  ratings and published feature definitions**), Kaggle's own daily dumps
+  (`kaggle/kaggriculture-episodes-2026-08-XX`, ~400–500 MB/day), and
+  `raykkretzschmar/kaggriculture-reference-agents`. **We can now observe top-tier play
+  directly instead of inferring it from our own rating-matched opponents.**
+- **`STRAWBERRY` is absent from Layer A and this is now the largest known gap.**
+  `portfolio.py`'s `_crop_targets` returns only WHEAT/CARROT/MELON. Every agent rated
+  ≥1500 plants strawberry (100% at ≥5 tiles, 99.6–100% at ≥20); we plant 0. See the
+  Portfolio Hole section at the top.
+- **`CLAUDE.md`'s crop-portfolio guidance needs correcting once the experiment settles it.**
+  "Skip tomato and strawberry" and the "62 units to the $1 floor" row are the load-bearing
+  claims, and the second is a standing-oversupply threshold being read as a season cap —
+  rule 9's fifth instance. **Not yet corrected in `CLAUDE.md`**, because the fix should
+  land with measured evidence rather than on this analysis alone.
+- **Is the top band's 100% strawberry adoption independent convergence, or one shared
+  public-notebook lineage?** `stream_hashes.csv` in the same dataset (sha256 of each
+  seat's action stream cut at turns 24/100/200/400/719) could settle it and was not
+  pulled. Does not change whether the strategy wins — it is at the top of the ladder
+  either way — but changes how much independent evidence the unanimity represents.

@@ -131,7 +131,7 @@ writing any action logic:**
 - Absorption capacity varies by **orders of magnitude** — "premium vs. staple" is the
   wrong mental model. Measured units of net oversupply to reach the $1 floor:
 
-| Product | Shop demand/day (all 8 shops) | Units to hit $1 floor |
+| Product | Shop demand/day (all 8 shops) | Units of **standing** oversupply to hit $1 floor |
 |---|---|---|
 | Wheat | 30 | **un-crashable** (>20M) |
 | Egg | 12 | **un-crashable** (>20M) |
@@ -141,6 +141,52 @@ writing any action logic:**
 | Milk | 18 | 76 |
 | Strawberry | 24 | 62 |
 | Wool | 12 | 59 |
+
+> **Read the right-hand column as a *standing oversupply* threshold, never as a season
+> cap.** Shops consume **continuously** (`_town_consume` subtracts from inventory every
+> `townShopSellInterval`), so the drain keeps pulling inventory back down and season
+> absorption is far larger than the threshold. **Misreading this column has now caused
+> four wrong conclusions** — milk (76 read as a cap; real absorption ~520), wool (59 vs
+> 142–394), strawberry (62 vs ~720), and it is rule 9's recurring shape. Strawberry's
+> $272 realized price against a 62-unit "cap" is the clearest demonstration.
+>
+> **⚠ The left column is also wrong for the LIVE game — CONFIRMED AT SOURCE 2026-08-15.**
+> It assumes 8 **distinct** shops. **The live game runs `kaggle-environments` 1.32.6; this
+> repo has 1.32.4 installed, and the two differ.** Verified by downloading 1.32.6's source
+> and diffing, after the replays' own `module_version: 1.32.6` field identified the gap:
+>
+> | | 1.32.4 (installed / local sim) | **1.32.6 (LIVE)** |
+> |---|---|---|
+> | shop unlock | `remaining = [s for s in SHOPS if s not in unlocked]` — **without** replacement | `if len(unlocked) < MAX_SHOP_INSTANCES: unlocked.append(rng.choice(sorted(SHOPS)))` — **WITH** replacement, cap 8 |
+>
+> 1.32.6's own comment: *"Drawn with replacement: the same shop can unlock repeatedly, and
+> each copy consumes independently. Variety is not guaranteed; only the total instance
+> count is capped."* Strawberry's consuming slots therefore range **2–6 (mean 4.5)**, not a
+> fixed 4, so its demand is **12–36/day, not 24**. Statistically confirmed across our 40
+> replays: mean distinct shops **5.225** against the with-replacement prediction of
+> **5.251**; without-replacement predicts 8 distinct in 100% of episodes and we observe
+> **0/40**. Only **melon** (no shop demand) and **fertilizer** (no sink) are immune. See
+> `sim_strawberry_portfolio.py::_patch_live_shop_unlock`.
+>
+> ### ⚠⚠ THE ENGINE VERSION GAP IS ITSELF THE HAZARD — three other divergences
+>
+> **`pip show kaggle-environments` before trusting any local measurement.** The 1.32.4 →
+> 1.32.6 diff contains **four** behavioural changes, not one:
+>
+> | # | change | effect on local measurement |
+> |---|---|---|
+> | 1 | shop unlock **with replacement** (above) | shop-served goods' absorption variance is unmeasurable locally |
+> | 2 | **`TOWN_CENTER_DEMAND_SCHEDULE` deleted** — the centre now consumes a flat **1**, not 1 → 2 (d10) → 4 (d20) | **melon's season absorption is ~30 units, not ~70** — see below |
+> | 3 | `townCenterSellInterval` **default 12 → 24** | 1.32.6's default already equals the live value; the standing "local defaults to 12" warning is **1.32.4-specific** |
+> | 4 | `PLACE` now resolves **before** the `LOCKED` guard | shed access from locked shed-adjacent tiles works live but not in 1.32.4 |
+>
+> **Change 2 is a portfolio-relevant correction, not a footnote.** Melon's only sink is the
+> town centre, so at interval 24 the live absorption is **1/day × 30 days ≈ 30 units**,
+> against the **~70** `agent-design.md` §6.8 documents. **That figure is overstated 2.3×**,
+> and it explains why melon is our worst-priced good in live data ($40 realized against a
+> $250 base, 0.16×, inventory **+144 above `I0`**): we plant ~11.5 tiles × 6 units ≈ 69
+> units into a market absorbing ~30. **Melon sizing (§1.7's 15 tiles) should be re-derived
+> against ~30 units before the next submission.**
 
 - **Wheat and egg use `above_func: log` with `above_target: 0.20`** — their glut curves
   are effectively flat (egg still ~$38 after 800 units sold). They are the only products
@@ -158,8 +204,25 @@ writing any action logic:**
 - **One-time crops** (wheat/carrot/melon): cap on `yield_units` accumulated via watering.
 - **Ongoing crops** (tomato/strawberry): a **lifetime cap on total scheduled
   productions** — *not* a rate. Verified by simulation: tomato yields **4 units total**
-  (not 4/day) and strawberry **4 units total** (not 2/day). Both are traps — strawberry
-  ties up a tile 16+ days for ~$480.
+  (not 4/day) and strawberry **4 units total** (not 2/day) — **8 if fertilized**, since
+  each production adds `2 if fertilized else 1`. Strawberry ties up a tile ~17 days.
+  > **⚠ The "~$480, both are traps" framing that stood here until 2026-08-15 was wrong,
+  > and it was rule 9's error again — the fifth instance.** $480 is 4 units × strawberry's
+  > **$120 base**. Strawberry does not trade at base: measured across 39 live episodes it
+  > ends at **$272 (2.26× base), ~350 units below `I0`, scarce in 39/39** — the most
+  > under-supplied good in the game and the only one whose price *rises monotonically all
+  > season*. The mechanism is 4-shop **continuous** absorption (below), not a one-shot
+  > 62-unit cap. **Every agent rated ≥1500 plants ~42 strawberry tiles; we plant 0.**
+  >
+  > **But do not "fix" this by adding strawberry to `_crop_targets` — that was measured
+  > and it loses.** Every allocation (5/8/15/25/40, additive or displacing melon, with or
+  > without carrot) lost in **both** arms at 8 seeds, −$8,158 to −$24,204, with 32–240
+  > plants lost. Two shipping-code gates bite: newly planted tiles must be watered the
+  > **same day** (rule 3) and the crew is already 96.4% utilised in the hours-0–9 planting
+  > window; and a fourth `BUY_SEED` order truncates the Phase 4c wheat top-up out of the
+  > 10-slot market queue, collapsing the herd 10.0 → 7.6. **The prize is real and we
+  > cannot currently reach it** — it needs Layer B throughput, not a Layer A constant.
+  > Full evidence: `docs/research/simulation-results-strawberry-portfolio.md`.
 - **Animals**: this is `max_held` (concurrent-holding cap), **not** a lifetime cap.
   Animals produce **indefinitely** while fed. `CARE` roughly doubles-to-quadruples
   output — measured over 30 days: goose 27 → **56**, cow 12 → **39**, sheep 9 → **38**.
@@ -181,7 +244,21 @@ writing any action logic:**
 - **Wheat:** grow it, primarily as **herd feed** (every species eats 1 wheat/animal/day —
   so the switch from geese to cows leaves feed demand unchanged). Buying instead drains
   market inventory and pushes wheat's steep scarcity curve against you.
-- **Skip tomato and strawberry** except as marginal tile filler.
+- **Skip tomato and strawberry — but for the *crew* reason, not the market reason.**
+  Measured 2026-08-15: strawberry is the game's most under-supplied good ($272 realized,
+  2.26× base) and the whole competitive field above rating 1500 plants ~42 tiles of it,
+  yet **every allocation we tested lost in both arms** (−$8,158 to −$24,204, 8 seeds)
+  because same-day watering of new plantings and the 10-slot market queue both bind first.
+  **Do not re-add it as a Layer A constant.** Re-test only after Layer B crew throughput
+  improves. Evidence: `docs/research/simulation-results-strawberry-portfolio.md`.
+- **`FERTILIZE` is currently inert and correctly unused** — it only pays on *ongoing*
+  crops and we grow none, so adding the tier measured byte-identical. If strawberry ever
+  becomes viable, fertilizer is worth **8–11× its marginal sale value** (one application
+  covers two productions; fertilizer has no market sink so its last units sell near $1).
+- **`hire_hands > 10` is unreachable**, not merely untuned: `_hire_orders` fires only at
+  hour 0 and caps at `maxMarketOrdersPerTurn` = 10. The field's "peak 14" is a single-day
+  spike (hands reset nightly); on **mean hands/day the top band is 8.8 and we are 9.9**.
+  Flat 10 is measured-correct in both directions.
 
 **Action economy — hands are extremely cheap, hire aggressively.** `_hire_cost` is
 `fib(n)` resetting daily: the n-th hand costs 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144…
