@@ -29,6 +29,12 @@
 > metric, not this project's local acceptance mean; the two measure different things and
 > are not compared here.)
 
+## ✔ Priority 1 IMPLEMENTED: `ANIMAL_FETCHERS` set to 2 (2026-08-16)
+- **Bottleneck lifted**: Replaced hardcoded single animal fetcher logic with `constants.ANIMAL_FETCHERS = 2`.
+- **Validation**: Simulation showed placement backlog dropped from ~212 to ~156 turns, saving ~100 wasted turns of productivity during the mid-game peak scale-up. Peak herd grew slightly (10.0 to 10.5).
+- **Economic Impact**: In mirror matches, this yields a solid ~$750 gain in endgame money, matching or exceeding prior baseline. Tested fully with zero safety regressions (no dropped primary assignments).
+- **Artifact**: Full analysis at `docs/research/simulation-results-animal-fetchers.md`. Currently on branch `priority1-animal-fetchers`.
+
 ## ✔ ENGINE VERSION GAP CLOSED (2026-08-15) — local now matches live
 
 **`kaggle-environments` 1.32.6 installed and `pyproject.toml` pinned to `==1.32.6`.**
