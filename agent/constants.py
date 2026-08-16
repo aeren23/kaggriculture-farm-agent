@@ -215,3 +215,9 @@ LAND_TARGET_QUADRANTS = 2
 # value's +$21,759. Adding cows without zeroing geese silently reproduces the null, not
 # the win.
 COW_TARGET = 16
+
+# Maximum number of units (by index, 0=farmer first) allowed to fetch
+# animals from the shed when they have no other assignment this turn.
+# Shipped value: 1 (farmer only). Swept over 1/2/3 in the
+# _ANIMAL_FETCHERS experiment (docs/research/strategic_gap_analysis.md Priority 1).
+ANIMAL_FETCHERS = 1

@@ -642,7 +642,7 @@ def _fetch_animal_from_shed(
     measured directly as animals left unfed with no feeder assigned at all,
     for the entire day the purchase was pending placement.
     """
-    if unit_index != 0:
+    if unit_index >= constants.ANIMAL_FETCHERS:
         return None
     for animal in ("GOOSE", "SHEEP", "COW"):
         if private["shed"].get(animal, 0) <= 0:
