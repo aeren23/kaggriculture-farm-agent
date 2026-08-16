@@ -220,6 +220,7 @@ def test_policy_thresholds_hold_their_measured_values():
         "MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80,
     }
     assert constants.COW_TARGET == 16                 # section 1.6, corrected 2026-08-11
+    assert constants.ANIMAL_FETCHERS == 1             # priority 1 experiment default
 
 
 def test_policy_thresholds_are_floored_products_only():
@@ -288,6 +289,7 @@ def test_no_constants_module_value_is_unverified():
     project_policy = {
         "LIQUIDATION_DAY", "LIQUIDATION_PRICE_FLOOR", "STEADY_STATE_DAY",
         "SELL_PRICE_FLOORS", "LAND_TARGET_QUADRANTS", "COW_TARGET",
+        "ANIMAL_FETCHERS",
     }
     verified = verified_against_engine | project_policy
     public = {
