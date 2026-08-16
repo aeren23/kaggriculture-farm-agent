@@ -914,9 +914,10 @@ def feedable_herd_growth(farm: dict[str, Any], shed: dict[str, int], wanted: int
 
 
 def _animal_orders(
-    metrics: EpisodeMetrics, farm: dict[str, Any], shed: dict[str, int], intent: "DayIntent"
+    metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], intent: "DayIntent"
 ) -> list[list[str]]:
     orders: list[list[str]] = []
+    shed = private["shed"]
     # Order matters: `feedable_herd_growth` approves roughly one animal per species per
     # eligible turn, so whichever species is listed first consumes that turn's allowance
     # first. Section 1.6's shipped policy asks 0 geese, so this doesn't currently ration
@@ -930,7 +931,8 @@ def _animal_orders(
     ):
         if target <= 0:
             continue
-        held_or_placed = shed.get(animal, 0) + sum(
+        carried = sum(inv.get(animal, 0) for inv in private.get("inventories", []))
+        held_or_placed = shed.get(animal, 0) + carried + sum(
             1 for row in farm["tiles"] for tile in row
             if _is_animal(tile) and tile.get("animal") == animal
         )
@@ -1088,7 +1090,7 @@ def _market_orders(
     orders = _hire_orders(farm, hour, intent.hire_hands)
     if hour == 1:
         orders += _land_orders(farm, intent)
-        orders += _animal_orders(metrics, farm, private["shed"], intent)
+        orders += _animal_orders(metrics, farm, private, intent)
         orders += _seed_orders(metrics, farm, private, intent, day)
         topup = _wheat_topup_order(metrics, farm, private, market_state, intent, day)
         if topup is not None:

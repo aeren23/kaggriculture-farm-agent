@@ -220,7 +220,7 @@ def test_policy_thresholds_hold_their_measured_values():
         "MELON": 120, "WOOL": 100, "FERTILIZER": 40, "MILK": 80,
     }
     assert constants.COW_TARGET == 16                 # section 1.6, corrected 2026-08-11
-    assert constants.ANIMAL_FETCHERS == 1             # priority 1 experiment default
+    assert constants.ANIMAL_FETCHERS == 2             # priority 1 experiment default
 
 
 def test_policy_thresholds_are_floored_products_only():

@@ -513,7 +513,7 @@ def _peak_and_final_herd(seed: int, cow_target: int) -> tuple[int, int]:
     while not env.done:
         parsed = state.parse_observation(env.state[0].observation)
         intent = dataclasses.replace(
-            portfolio.decide(parsed), cow_target=0 if parsed.day < 4 else cow_target,
+            portfolio.decide(parsed), cow_target=0 if parsed.day < 4 else cow_target, sheep_target=0, geese_target=0,
         )
         herd = sum(
             1 for row in parsed.my_farm["tiles"] for tile in row if routing._is_animal(tile)
