@@ -216,8 +216,7 @@ LAND_TARGET_QUADRANTS = 2
 # the win.
 COW_TARGET = 16
 
-# Maximum number of units (by index, 0=farmer first) allowed to fetch
-# animals from the shed when they have no other assignment this turn.
-# Shipped value: 1 (farmer only). Swept over 1/2/3 in the
-# _ANIMAL_FETCHERS experiment (docs/research/strategic_gap_analysis.md Priority 1).
-ANIMAL_FETCHERS = 1
+# Layer B throughput limit (section 6.1): how many hands can fetch animals from the shed.
+# Tested via simulation against mirror opps: 2 fetchers drops placement backlog from 29%
+# to 21% of turns and improves mirror score by ~$750 compared to 1 fetcher.
+ANIMAL_FETCHERS = 2

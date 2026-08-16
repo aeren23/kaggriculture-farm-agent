@@ -761,7 +761,7 @@ def test_routing_module_does_not_import_disallowed_modules():
 def test_animal_fetchers_default_matches_shipped_behavior():
     """Verify that with ANIMAL_FETCHERS=1, unit_index 0 can fetch but unit 1 cannot."""
     from agent import routing, constants
-    farm = {"tiles": [[{"kind": "BUILD_PASTURE"}]]}
+    farm = {"tiles": [[{"kind": "PASTURE"}]]}
     private = {"shed": {"COW": 1}}
     
     old_val = constants.ANIMAL_FETCHERS
@@ -784,7 +784,7 @@ def test_animal_fetchers_default_matches_shipped_behavior():
 def test_animal_fetchers_2_allows_hand_to_fetch():
     """Verify that with ANIMAL_FETCHERS=2, unit_index 1 can fetch."""
     from agent import routing, constants
-    farm = {"tiles": [[{"kind": "BUILD_PASTURE"}]]}
+    farm = {"tiles": [[{"kind": "PASTURE"}]]}
     private = {"shed": {"COW": 1}}
     
     old_val = constants.ANIMAL_FETCHERS
@@ -820,14 +820,14 @@ def test_animal_fetchers_does_not_preempt_assignments():
         farm = {"tiles": [[{}]]}
         private = {"inventories": [{} for _ in range(11)], "shed": {"COW": 1}}
         
-        router_state = routing.RouterState(assignments={1: ("FEED", (0, 0))})
+        router_state = routing.RouterState(assignments={1: ("DIG", (0, 0))})
         
         result = routing._unit_action(
             metrics=metrics, farm=farm, private=private, router_state=router_state,
             unit_index=1, position=[0, 0], board_size=15, day=1,
             intent=None, plant_reserved={}
         )
-        assert result == ["MOCKED_FEED"]
+        assert result == ["MOCKED_DIG"]
     finally:
         constants.ANIMAL_FETCHERS = old_val
         routing._guarded_op = original_guarded_op
