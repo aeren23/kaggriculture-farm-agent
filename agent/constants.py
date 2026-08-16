@@ -72,9 +72,11 @@ SHOPS: dict[str, list[str]] = {
 
 TOWN_CENTER_PRODUCTS: list[str] = [p for p in PRODUCTS if p != "FERTILIZER"]
 
-# (day_threshold, multiplier), highest threshold first -- kaggriculture.py
-# TOWN_CENTER_DEMAND_SCHEDULE.
-TOWN_CENTER_DEMAND_SCHEDULE: list[tuple[int, int]] = [(20, 4), (10, 2), (0, 1)]
+# Maximum number of shop instances the town will ever unlock.  Shops are drawn
+# with replacement, so this caps total count, not variety.
+# -- kaggriculture.py MAX_SHOP_INSTANCES (added in 1.32.6; TOWN_CENTER_DEMAND_SCHEDULE
+#    was removed in the same version -- the town centre now drains a flat 1).
+MAX_SHOP_INSTANCES: int = 8
 
 # --- Land and hiring: kaggriculture.py LAND_ORDER / LAND_PRICES / _fib ---
 LAND_ORDER: list[str] = ["NE", "SW", "SE"]
@@ -93,7 +95,7 @@ STARTING_MONEY = 3000
 WEED_SPAWN_CHANCE = 0.005
 TOWN_SHOP_UNLOCK_INTERVAL = 3
 TOWN_SHOP_SELL_INTERVAL = 4
-TOWN_CENTER_SELL_INTERVAL = 12
+TOWN_CENTER_SELL_INTERVAL = 24
 
 # ==========================================================================
 # Project policy thresholds -- NOT engine mirrors

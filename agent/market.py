@@ -113,8 +113,7 @@ def town_consumption(
             if item in products:
                 consumed += 2 if len(products) == 1 else 1
     if step % center_sell_interval == 0 and item in constants.TOWN_CENTER_PRODUCTS:
-        multiplier = next(m for threshold, m in constants.TOWN_CENTER_DEMAND_SCHEDULE if day >= threshold)
-        consumed += multiplier
+        consumed += 1  # 1.32.6: flat drain, no escalating schedule
     return consumed
 
 

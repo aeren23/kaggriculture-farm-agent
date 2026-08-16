@@ -1923,45 +1923,36 @@ branch convention; both are covered by `docs/project_plan.md` Phase 0.
 
 ### 6.8 The live competition configuration is not the package default — record it here
 
-*Added 2026-08-11, from the Phase 5 canary. This section exists because the project had
-no record of what configuration it was measuring under, and that silence cost a season's
-worth of melon evidence.*
+*Added 2026-08-11, from the Phase 5 canary. Updated 2026-08-15: the version gap is
+closed — `kaggle-environments` 1.32.6 is now installed locally, matching the confirmed
+live version (from replay `module_version` fields, 40/40 episodes).*
 
-**The live competition runs `townCenterSellInterval: 24`. The pip package's schema
-default — which every simulation in this project used, because none of them set it — is
-`12`.** Confirmed identical across all three downloaded live episodes (91997046,
-91997638, 91998588) and against `kaggriculture.json`'s schema. Every other configuration
-value matches the default.
+**The live competition runs `townCenterSellInterval: 24`, and since the 1.32.6 upgrade
+the pip package's default is also `24`.** The standing "local defaults to 12" warning
+was **1.32.4-specific** and no longer applies. Local simulation now uses the correct
+interval by default without any harness patching.
 
-| Parameter | Live | Package default | Matters? |
+| Parameter | Live | Package default (1.32.6) | Matters? |
 |---|---|---|---|
-| `townCenterSellInterval` | **24** | **12** | **Yes — halves melon's season absorption, 140 → 70 (§1.7)** |
+| `townCenterSellInterval` | **24** | **24** | **No longer a hazard — defaults match** |
 | `townShopSellInterval` | 4 | 4 | — |
 | `townShopUnlockInterval` | 3 | 3 | — |
 | `episodeSteps` | 720 | 720 | — |
 | `actTimeout` | 1 | 1 | — |
 | `shedCapacity` / `boardSize` / `startingMoney` / `turnsPerDay` / `weedSpawnChance` / `farmHandCostMult` / `maxMarketOrdersPerTurn` | 100 / 10 / 3000 / 24 / 0.005 / 1 / 10 | same | — |
 
-**Scope of the impact — narrow, and verified rather than assumed.** Only **melon** is
-materially affected: it is the sole product whose *only* market sink is the town centre
-(`SHOPS` contains no `MELON` entry). Fertilizer is **not** affected at all — it is
-excluded from `TOWN_CENTER_PRODUCTS` outright, so its absorption is 0 at either interval
-(§1.6a). The seven shop-demanded products each lose the same 70 units of centre
-absorption, which is 10–20% of their total and economically irrelevant for the two that
-matter (wheat and egg ride a near-flat `log` glut curve). §2.1a's herd/geese decisions
-have no exposure to this parameter.
+**Melon absorption at the corrected 1.32.6 engine: ~30 units/season.** 1.32.6 deleted
+`TOWN_CENTER_DEMAND_SCHEDULE` (the 1→2→4 escalation), so the town centre drains a flat
+1/day × 30 days = 30 units. The prior figures: ~140 (at 1.32.4 default interval 12),
+~70 (at 1.32.4 with interval 24 patch) were both overstated. Full migration record:
+`docs/architecture/engine-version-migration-1.32.4-to-1.32.6.md`.
 
-**Re-validation outcome: both §1.7 decisions survived** (always-replant, ~15-tile first
-cycle), so no code changed. §1.3's and §1.6a's numbers were re-derived and are unaffected,
-being pure price-curve properties. Full evidence:
-`docs/research/simulation-results-town-interval.md`.
-
-**Standing requirement, added to this project's practice (CLAUDE.md rule 7).** Any future
-measurement touching melon must state the `townCenterSellInterval` it ran under. Local
-`make("kaggriculture", ...)` still defaults to 12 unless the configuration sets 24
-explicitly — **a harness that does not set it is measuring a game the competition is not
-running.** More generally: when a live configuration value is discovered, record it here
-rather than in a session note.
+**Re-validation outcome: the 15-tile melon position and always-replant decisions both
+survived** the interval-24 re-check (run under 1.32.4+patch, absorption=70). Under
+1.32.6 (absorption=30) the first-cycle sizing is if anything *more* defensible — the
+early-sale revenue that funds the animal operation is identical (pure price-curve
+property), while the competing alternatives suffer more from the even-worse late-season
+pricing.
 
 ### 6.9 Known Risk R1 — the feed gate — RESOLVED 2026-08-12, and the diagnosis inverts
 

@@ -299,15 +299,15 @@ def test_rollout_env_carries_info_for_the_day_boundary():
 
 
 def test_rollout_uses_live_configuration_not_package_defaults():
-    """Section 6.8: the live game runs `townCenterSellInterval: 24`, the package default
-    is 12, and melon is the only product whose sole sink is the town centre. A rollout
-    built from the default would simulate double melon absorption."""
-    assert constants.TOWN_CENTER_SELL_INTERVAL == 12, "fixture assumption"
+    """Section 6.8: the live game runs `townCenterSellInterval: 24`.  Since the
+    1.32.6 upgrade the package default is also 24, so the constant and the live
+    value now agree.  This test verifies both paths produce 24."""
+    assert constants.TOWN_CENTER_SELL_INTERVAL == 24, "1.32.6 default is 24"
     from_live = planner._RolloutEnv({"townCenterSellInterval": 24})
     from_none = planner._RolloutEnv(None)
     assert from_live.configuration["townCenterSellInterval"] == 24
-    assert from_none.configuration["townCenterSellInterval"] == 12, (
-        "with no configuration supplied the constant is the documented fallback")
+    assert from_none.configuration["townCenterSellInterval"] == 24, (
+        "with no configuration supplied the constant matches live (1.32.6)")
 
 
 def test_rollout_does_not_mutate_the_live_observation():

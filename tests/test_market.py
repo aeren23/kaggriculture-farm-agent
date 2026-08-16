@@ -115,7 +115,7 @@ def town_only_delta(env, turn, item):
     the same way `_town_consume` does, using the same public fields our reconstruction
     reads -- this exists to give `test_town_consumption_matches_a_live_episode` a ground
     truth without re-deriving player order dependencies."""
-    from kaggle_environments.envs.kaggriculture.kaggriculture import SHOPS, TOWN_CENTER_DEMAND_SCHEDULE, TOWN_CENTER_PRODUCTS
+    from kaggle_environments.envs.kaggriculture.kaggriculture import SHOPS, TOWN_CENTER_PRODUCTS
 
     town = env.steps[turn - 1][0].observation.town
     day = env.steps[turn - 1][0].observation.day
@@ -126,9 +126,8 @@ def town_only_delta(env, turn, item):
             products = SHOPS[shop_name]
             if item in products:
                 consumed += 2 if len(products) == 1 else 1
-    if step % 12 == 0 and item in TOWN_CENTER_PRODUCTS:
-        multiplier = next(m for threshold, m in TOWN_CENTER_DEMAND_SCHEDULE if day >= threshold)
-        consumed += multiplier
+    if step % 24 == 0 and item in TOWN_CENTER_PRODUCTS:
+        consumed += 1  # 1.32.6: flat drain, no escalating schedule
     return consumed
 
 

@@ -7,6 +7,6 @@ dependencies = []
 [dependency-groups]
 dev = [
     "kaggle>=2.2.4",
-    "kaggle-environments>=1.32.5",
+    "kaggle-environments==1.32.6",
     "pytest>=9.1.1",
 ]

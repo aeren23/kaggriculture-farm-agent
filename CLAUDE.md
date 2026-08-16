@@ -150,43 +150,24 @@ writing any action logic:**
 > 142–394), strawberry (62 vs ~720), and it is rule 9's recurring shape. Strawberry's
 > $272 realized price against a 62-unit "cap" is the clearest demonstration.
 >
-> **⚠ The left column is also wrong for the LIVE game — CONFIRMED AT SOURCE 2026-08-15.**
-> It assumes 8 **distinct** shops. **The live game runs `kaggle-environments` 1.32.6; this
-> repo has 1.32.4 installed, and the two differ.** Verified by downloading 1.32.6's source
-> and diffing, after the replays' own `module_version: 1.32.6` field identified the gap:
+> **Engine version: 1.32.6 — CONFIRMED LIVE, INSTALLED LOCALLY (2026-08-15).**
+> `pyproject.toml` pins `kaggle-environments==1.32.6`. This is the confirmed live
+> version from replay `module_version` fields (40/40 episodes of submission `55469512`).
+> **PyPI latest is 1.32.7** — the live version and PyPI latest differ; if the competition
+> upgrades, re-run the migration process documented in
+> `docs/architecture/engine-version-migration-1.32.4-to-1.32.6.md`.
 >
-> | | 1.32.4 (installed / local sim) | **1.32.6 (LIVE)** |
+> **Four behavioural changes from the prior 1.32.4 were migrated (see migration doc):**
+>
+> | # | change | status |
 > |---|---|---|
-> | shop unlock | `remaining = [s for s in SHOPS if s not in unlocked]` — **without** replacement | `if len(unlocked) < MAX_SHOP_INSTANCES: unlocked.append(rng.choice(sorted(SHOPS)))` — **WITH** replacement, cap 8 |
+> | 1 | shop unlock **with replacement** (`MAX_SHOP_INSTANCES = 8`) | `constants.py` updated, tests pass |
+> | 2 | `TOWN_CENTER_DEMAND_SCHEDULE` **deleted** — flat 1/interval | `constants.py`, `market.py` updated |
+> | 3 | `townCenterSellInterval` default **12 → 24** | `constants.py` corrected |
+> | 4 | `PLACE` resolves **before** `LOCKED` guard | documented; no agent code change needed |
 >
-> 1.32.6's own comment: *"Drawn with replacement: the same shop can unlock repeatedly, and
-> each copy consumes independently. Variety is not guaranteed; only the total instance
-> count is capped."* Strawberry's consuming slots therefore range **2–6 (mean 4.5)**, not a
-> fixed 4, so its demand is **12–36/day, not 24**. Statistically confirmed across our 40
-> replays: mean distinct shops **5.225** against the with-replacement prediction of
-> **5.251**; without-replacement predicts 8 distinct in 100% of episodes and we observe
-> **0/40**. Only **melon** (no shop demand) and **fertilizer** (no sink) are immune. See
-> `sim_strawberry_portfolio.py::_patch_live_shop_unlock`.
->
-> ### ⚠⚠ THE ENGINE VERSION GAP IS ITSELF THE HAZARD — three other divergences
->
-> **`pip show kaggle-environments` before trusting any local measurement.** The 1.32.4 →
-> 1.32.6 diff contains **four** behavioural changes, not one:
->
-> | # | change | effect on local measurement |
-> |---|---|---|
-> | 1 | shop unlock **with replacement** (above) | shop-served goods' absorption variance is unmeasurable locally |
-> | 2 | **`TOWN_CENTER_DEMAND_SCHEDULE` deleted** — the centre now consumes a flat **1**, not 1 → 2 (d10) → 4 (d20) | **melon's season absorption is ~30 units, not ~70** — see below |
-> | 3 | `townCenterSellInterval` **default 12 → 24** | 1.32.6's default already equals the live value; the standing "local defaults to 12" warning is **1.32.4-specific** |
-> | 4 | `PLACE` now resolves **before** the `LOCKED` guard | shed access from locked shed-adjacent tiles works live but not in 1.32.4 |
->
-> **Change 2 is a portfolio-relevant correction, not a footnote.** Melon's only sink is the
-> town centre, so at interval 24 the live absorption is **1/day × 30 days ≈ 30 units**,
-> against the **~70** `agent-design.md` §6.8 documents. **That figure is overstated 2.3×**,
-> and it explains why melon is our worst-priced good in live data ($40 realized against a
-> $250 base, 0.16×, inventory **+144 above `I0`**): we plant ~11.5 tiles × 6 units ≈ 69
-> units into a market absorbing ~30. **Melon sizing (§1.7's 15 tiles) should be re-derived
-> against ~30 units before the next submission.**
+> **Melon absorption is ~30 units/season, not ~70.** §1.7's 15-tile position overshoots.
+> Strawberry demand range is **2–6 shop instances (mean ~4.5)**, not a fixed 4.
 
 - **Wheat and egg use `above_func: log` with `above_target: 0.20`** — their glut curves
   are effectively flat (egg still ~$38 after 800 units sold). They are the only products

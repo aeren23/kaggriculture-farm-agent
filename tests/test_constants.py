@@ -114,22 +114,23 @@ def test_town_center_products_excludes_fertilizer():
     assert "FERTILIZER" not in constants.TOWN_CENTER_PRODUCTS
 
 
-def test_town_center_demand_schedule_matches_engine_exactly():
-    assert constants.TOWN_CENTER_DEMAND_SCHEDULE == engine.TOWN_CENTER_DEMAND_SCHEDULE
+def test_max_shop_instances_matches_engine_exactly():
+    """1.32.6 replaced TOWN_CENTER_DEMAND_SCHEDULE with MAX_SHOP_INSTANCES.
+    Shops are now drawn with replacement up to this cap."""
+    assert constants.MAX_SHOP_INSTANCES == engine.MAX_SHOP_INSTANCES
 
 
-def test_town_center_demand_step_ups_are_day_10_and_day_20():
-    """Pins the day-10 -> 2x and day-20 -> 4x step-ups by evaluating the schedule
-    the same way `_town_consume` does, rather than re-asserting the literal."""
-    def multiplier_on(day):
-        return next(m for threshold, m in constants.TOWN_CENTER_DEMAND_SCHEDULE if day >= threshold)
-
-    assert multiplier_on(0) == 1
-    assert multiplier_on(9) == 1
-    assert multiplier_on(10) == 2
-    assert multiplier_on(19) == 2
-    assert multiplier_on(20) == 4
-    assert multiplier_on(29) == 4
+def test_town_center_drains_flat_one():
+    """1.32.6 deleted the escalating schedule; the town centre now drains
+    a flat 1 per product per interval.  Verify that `town_consumption`
+    (our mirror of `_town_consume`) returns 1 for a town-centre-only
+    product at an interval step, regardless of the day."""
+    from agent import market
+    for day in (0, 9, 10, 19, 20, 29):
+        assert market.town_consumption(
+            "MELON", [], step=0, day=day,
+            center_sell_interval=1,
+        ) == 1, f"day {day}: expected flat 1"
 
 
 # --- Land and hiring --------------------------------------------------------
@@ -278,7 +279,7 @@ def test_no_constants_module_value_is_unverified():
     """
     verified_against_engine = {
         "CROPS", "ANIMALS", "PRODUCTS", "MARKET_I0", "PRICE_FLOOR", "MARKET_PARAMS",
-        "SHOPS", "TOWN_CENTER_PRODUCTS", "TOWN_CENTER_DEMAND_SCHEDULE",
+        "SHOPS", "TOWN_CENTER_PRODUCTS", "MAX_SHOP_INSTANCES",
         "LAND_ORDER", "LAND_PRICES", "FARM_HAND_COST_MULT",
         "SHED_CAPACITY", "MAX_MARKET_ORDERS_PER_TURN", "TURNS_PER_DAY", "BOARD_SIZE",
         "STARTING_MONEY", "WEED_SPAWN_CHANCE", "TOWN_SHOP_UNLOCK_INTERVAL",

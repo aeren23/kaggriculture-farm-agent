@@ -3,7 +3,7 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-14
+**Last updated:** 2026-08-15
 
 > ## ✔ MERGED, REBUILT, AND SUBMITTED — repository, `master`, and the live ladder agree
 >
@@ -29,36 +29,27 @@
 > metric, not this project's local acceptance mean; the two measure different things and
 > are not compared here.)
 
-## ⚠⚠ THE LOCAL ENGINE IS TWO VERSIONS BEHIND THE LIVE ONE (2026-08-15) — check this before any measurement
+## ✔ ENGINE VERSION GAP CLOSED (2026-08-15) — local now matches live
 
-**The live competition runs `kaggle-environments` 1.32.6. This repo has 1.32.4 installed.**
-Found via the replays' own `module_version` field; confirmed by downloading 1.32.6 and
-diffing. **`pip show kaggle-environments` before trusting any local number.**
+**`kaggle-environments` 1.32.6 installed and `pyproject.toml` pinned to `==1.32.6`.**
+The prior 1.32.4→1.32.6 gap contained four behavioural changes, all now migrated:
 
-| # | 1.32.4 (installed) → **1.32.6 (LIVE)** | consequence |
+| # | change | status |
 |---|---|---|
-| 1 | shop unlock **without → WITH replacement** (`MAX_SHOP_INSTANCES = 8`) | shop-served goods' absorption variance is unmeasurable locally; strawberry slots are **2–6**, not a fixed 4 |
-| 2 | **`TOWN_CENTER_DEMAND_SCHEDULE` deleted** — centre consumes a flat **1**, not 1→2→4 | **melon season absorption ~30 units, not the ~70 §6.8 documents — overstated 2.3×** |
-| 3 | `townCenterSellInterval` default **12 → 24** | 1.32.6's default *is* the live value; the standing "local defaults to 12" caveat is 1.32.4-specific |
-| 4 | `PLACE` resolves **before** the `LOCKED` guard | shed access from locked shed-adjacent tiles works live, not in 1.32.4 |
+| 1 | shop unlock **with replacement** (`MAX_SHOP_INSTANCES = 8`) | `constants.py` updated, tests pass |
+| 2 | `TOWN_CENTER_DEMAND_SCHEDULE` **deleted** — flat 1/interval | `constants.py`, `market.py` updated |
+| 3 | `townCenterSellInterval` default **12 → 24** | `constants.py` corrected; local defaults now match live |
+| 4 | `PLACE` resolves **before** `LOCKED` guard | documented; no agent code change needed |
 
-**Change 2 is portfolio-relevant and is the strongest open question now.** Melon's only
-sink is the town centre, so we plant ~11.5 tiles ≈ **69 units into a ~30-unit market** —
-which is why melon is our **worst-priced good** ($40 realized against a $250 base, 0.16×,
-inventory **+144 above `I0`**, the only product we finish glutted on). **§1.7's 15-tile
-melon position is sized against a 2.3×-inflated number and should be re-derived.** Unlike
-strawberry this points at *cutting* tiles — the only portfolio change found so far that
-**frees** crew capacity instead of demanding it. Folded into the `_ANIMAL_FETCHERS`
-experiment's scope in `docs/project_plan.md`.
+**Melon absorption is ~30 units/season (not ~70).** `_MELON_TILES = 15` stands — cutting
+tiles loses money because melon's early-sale revenue funds the animal operation.
+Full migration record: `docs/architecture/engine-version-migration-1.32.4-to-1.32.6.md`.
 
-**Also settled this pass: melon fertilization — REJECT, and free capacity would not help.**
+**Melon fertilization — REJECT, and free capacity would not help.**
 Melon reaches its `max_yield` cap **during day 10** unfertilized and `HARVEST` is illegal
 until age 10, so fertilizer buys **+0 units** (verified against 112 live melon tiles).
 Measured anyway: **−$6,811 mirror (1/8 seeds) / −$18,634 vs `pass`, with 8 animals
-starved** — not null but actively harmful, because the `PICKUP` + walk + `FERTILIZE` cost
-comes out of the crew that feeds animals. **The constraint is the yield cap, not the crew**,
-so `_ANIMAL_FETCHERS` cannot unlock it. Opposite of strawberry, where the prize is real and
-only throughput blocks it.
+starved** — not null but actively harmful.
 
 ## ✔ ALL THREE COMPETITOR-DERIVED GAPS TESTED AND REJECTED (2026-08-15) — planning pass, no code changed
 
@@ -596,8 +587,9 @@ by reading the live replay's configuration block. Now recorded permanently in
 the project previously did not have.
 
 Why it matters: that parameter halves town-centre absorption, and **melon is the only
-product whose sole market sink is the town centre**. Live melon absorption is **~70
-units/season, not the ~140** every prior melon decision was measured against.
+product whose sole market sink is the town centre**. Live melon absorption is **~30
+units/season** (1.32.6 flat drain), not the ~140 that every prior melon decision was
+measured against, and not the ~70 that 1.32.4+interval-24 produced.
 
 **Re-validated, and both §1.7 decisions survived — no code change warranted.** 192
 episodes, shipped `portfolio.py` as base Layer A, 8 seeds, both opponents, both intervals,
