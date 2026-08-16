@@ -755,3 +755,79 @@ def test_routing_module_does_not_import_disallowed_modules():
     allowed = {"agent", "agent.actions", "agent.constants", "agent.market", "agent.state", "agent.telemetry"}
     disallowed = imported_agent_submodules - allowed
     assert not disallowed, f"agent/routing.py imports disallowed modules: {disallowed}"
+
+# --- ANIMAL_FETCHERS Priority 1 Experiment ---------------------------------
+
+def test_animal_fetchers_default_matches_shipped_behavior():
+    """Verify that with ANIMAL_FETCHERS=1, unit_index 0 can fetch but unit 1 cannot."""
+    from agent import routing, constants
+    farm = {"tiles": [[{"kind": "BUILD_PASTURE"}]]}
+    private = {"shed": {"COW": 1}}
+    
+    old_val = constants.ANIMAL_FETCHERS
+    constants.ANIMAL_FETCHERS = 1
+    
+    try:
+        assert routing._fetch_animal_from_shed(
+            farm=farm, private=private, unit_index=0,
+            position=[0, 0], board_size=15, shed_adjacent=True
+        ) == ["PICKUP", "COW", "1"]
+        
+        assert routing._fetch_animal_from_shed(
+            farm=farm, private=private, unit_index=1,
+            position=[0, 0], board_size=15, shed_adjacent=True
+        ) is None
+    finally:
+        constants.ANIMAL_FETCHERS = old_val
+
+
+def test_animal_fetchers_2_allows_hand_to_fetch():
+    """Verify that with ANIMAL_FETCHERS=2, unit_index 1 can fetch."""
+    from agent import routing, constants
+    farm = {"tiles": [[{"kind": "BUILD_PASTURE"}]]}
+    private = {"shed": {"COW": 1}}
+    
+    old_val = constants.ANIMAL_FETCHERS
+    constants.ANIMAL_FETCHERS = 2
+    
+    try:
+        assert routing._fetch_animal_from_shed(
+            farm=farm, private=private, unit_index=1,
+            position=[0, 0], board_size=15, shed_adjacent=True
+        ) == ["PICKUP", "COW", "1"]
+        
+        assert routing._fetch_animal_from_shed(
+            farm=farm, private=private, unit_index=2,
+            position=[0, 0], board_size=15, shed_adjacent=True
+        ) is None
+    finally:
+        constants.ANIMAL_FETCHERS = old_val
+
+
+def test_animal_fetchers_does_not_preempt_assignments():
+    """Verify that an assignment (e.g., FEED) prevents fetching regardless of index."""
+    from agent import routing, constants
+    from agent.telemetry import EpisodeMetrics
+    
+    original_guarded_op = routing._guarded_op
+    routing._guarded_op = lambda *args, **kwargs: ["MOCKED_" + args[4]]
+    
+    old_val = constants.ANIMAL_FETCHERS
+    constants.ANIMAL_FETCHERS = 3
+    
+    try:
+        metrics = EpisodeMetrics("test", "pass", 0)
+        farm = {"tiles": [[{}]]}
+        private = {"inventories": [{} for _ in range(11)], "shed": {"COW": 1}}
+        
+        router_state = routing.RouterState(assignments={1: ("FEED", (0, 0))})
+        
+        result = routing._unit_action(
+            metrics=metrics, farm=farm, private=private, router_state=router_state,
+            unit_index=1, position=[0, 0], board_size=15, day=1,
+            intent=None, plant_reserved={}
+        )
+        assert result == ["MOCKED_FEED"]
+    finally:
+        constants.ANIMAL_FETCHERS = old_val
+        routing._guarded_op = original_guarded_op
