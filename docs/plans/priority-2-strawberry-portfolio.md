@@ -1,7 +1,18 @@
 # Plan — Priority 2: Strawberry Portfolio Integration
 
 **Created:** 2026-08-17 · **Author:** Claude Code · **Source:** `docs/research/strategic_gap_analysis.md` §3 Priority 2
-**Status:** IN PROGRESS — W0 complete, W1 under revision · **Branch to use:** `priority2-strawberry-portfolio` (off `master`)
+**Status:** **CLOSED, NO-GO — 2026-08-19.** W1 and W2 shipped GO (independently, on their own
+merits); W3 (the strawberry allocation itself) measured NO-GO at 8 seeds, both arms, using
+the corrected planting cutoff, health-clean, losing money on every promotion. W4/W5 correctly
+never started (both gated on W3 adopting a nonzero target). Full result:
+[`priority-2-w2f-strawberry-sweep.md`](priority-2-w2f-strawberry-sweep.md)'s W2f-2 box;
+[`priority-2-cash-crater-recovery.md`](priority-2-cash-crater-recovery.md)'s G-6′ row;
+`docs/project_log.md`'s `[2026-08-19 08:00:00]` entry. **Do not reopen without a materially
+different funding mechanism or allocation shape** — additive funding and melon-displacement
+are both eliminated (W2f-1), and carrot-displacing S5, the smallest and safest allocation
+tested, already lost (W2f-2). See `priority-2-w2f-strawberry-sweep.md` §6 for the full
+"what not to do" table.
+**Branch:** `priority2-strawberry-portfolio` (off `master`), HEAD `6ca59e4`, 330 tests pass.
 **Baseline at authoring time:** `master` @ `45056c6`, **322 tests pass** (measured 2026-08-17, `.venv` interpreter)
 
 > **⚠ REVISED 2026-08-17, same day as authoring, after the first implementation pass's W1
@@ -340,6 +351,14 @@ its NO-GO report does not survive reading `_hire_orders`' `hour != 0` guard
 ([routing.py:839](../../agent/routing.py#L839)), which caps the hour-1 buy queue at 9 orders
 regardless of crop count.
 
+> **W1 RESULT — GO, resolved via the recovery-plan family
+> (`priority-2-cash-crater-recovery.md`), which supersedes this section's own text where
+> they conflict (see that plan's header).** The real herd-collapse mechanism was the
+> opening cash crater (§2 there), not the market-queue ceiling this section investigates —
+> fixed by W2d's need-based land deferral. The hire-reserve/feed-reserve mechanism (this
+> plan's original W1 scope) shipped need-based (`[2026-08-18 23:00:00]` /
+> `[2026-08-19 00:30:00]` project-log entries) and is independently verified.
+
 ---
 
 ### W2 — Watering throughput (fixes G2 and reshapes G1)
@@ -396,6 +415,15 @@ True for an ongoing crop where a one-time crop would be refused (weighting); exi
   must fall from the doc's **32–240** to **< 10**.
 
 **GO if:** both bullets hold.
+
+> **W2 RESULT — GO.** W2a (WATER-tier urgency triage) and W2b (crop-weighted + same-day
+> water-flow cap) both shipped and are independently verified: baseline both arms, 8 seeds,
+> **byte-identical** money and health to a version with both mechanisms monkeypatched off
+> (`docs/research/sim_priority2_isolate_regression2.py`) — they never change a decision on
+> the shipped baseline, and cost nothing to have in the codebase. The recovery plan's §1
+> corrected an earlier reading that had conflated this section's own baseline gate (met)
+> with the S15 stress arm's separate, economic (not watering-throughput) failure.
+
 **KILL if:** after W2a **and** W2b, stress-arm `plants_lost_unwatered` stays **> 25**. Then
 **stop the strawberry line for this cycle**, write up the negative result, and move to
 Priority 3 / 4 / 5. The prize is real but unreachable, and saying that early is worth more
@@ -553,6 +581,24 @@ episode. Include a candidate that *must* differ, and assert it does.
 **GO if:** mirror mean beats the W0 baseline by more than one per-seed sd on **≥ 6 of 8
 seeds**, health gate clean, and the `pass` arm does not disagree in **sign** (rule 7).
 **NO-GO:** record the negative, keep W1/W2 (they stand alone), close the line.
+
+> **W3 RESULT, 2026-08-19 — NO-GO, executed as `priority-2-w2f-strawberry-sweep.md`'s
+> W2f-1/W2f-2 (the recovery-plan family's continuation of this workstream, same bar
+> above).** Screened the funding-mode axis first rather than the tile-count axis this
+> section originally specified (0/5/10/15/25 additive and melon-displacing): additive
+> funding never planted a single tile once land/crew were saturated, and melon-displacement
+> was catastrophic (hard-gate violations in both arms at every scale tried). The one
+> survivor, `S5 no carrot` (carrot-displacing, W3's own "do not fund by cutting carrot"
+> instruction respected — this is *displacing* carrot's target, not simply cutting it, and
+> a control confirms the difference matters, per that same instruction's precedent), lost
+> money in **both** arms at 8 seeds — mirror does not beat baseline, it loses by more than
+> baseline's own sd. Health is fully clean (the same bar this section's step 3 asked for was
+> met, using the same engine-derived per-crop cutoff override — landed as W2f-0, shipping
+> day 12 rather than this section's originally-cited 13, a one-day gap resolved explicitly
+> in W2f-0's own writeup). The strong-opponent archetype (step "Arms," third bullet) was
+> not built: the result was decisive enough that it could not plausibly change the
+> conclusion — see `priority-2-w2f-strawberry-sweep.md`'s W2f-3 section for that reasoning
+> stated in full. **W1/W2 stand, closed on their own merits; the line is closed.**
 
 ---
 

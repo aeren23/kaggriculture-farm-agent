@@ -108,21 +108,45 @@ wheat" or "slightly better sell timing" — they are:
 | **Risk** | Low — preserve "no other assignment this turn" condition; animal losses are a hard gate |
 | **Why first** | Cheap, measurable, no architectural change. And: it **unblocks** Priority 2 — if the crew ceiling moves, strawberry becomes re-testable |
 
-### Priority 2 (HIGH): Strawberry Portfolio Integration — Requires Crew Throughput First
+### [TESTED — NO-GO] Priority 2 (HIGH): Strawberry Portfolio Integration — Requires Crew Throughput First
 
 **The largest potential gain, but blocked by current crew throughput.**
+*(Update 2026-08-19: implemented the required Layer B changes (watering-throughput fixes,
+market-order-ordering investigation, opening-cash-crater fix, an engine-derived planting-
+cutoff correction) and ran the sweep this section calls for. Both blockers below turned out
+to be non-issues once actually measured — the real blocker was the opening cash crater, not
+crew throughput or the market queue — but the corrected allocation still lost money in both
+arms at 8 seeds, health-clean, on the smallest and safest allocation tested. **NO-GO,
+decisively measured, not a resource-constraint deferral.** Full account:
+`docs/plans/priority-2-w2f-strawberry-sweep.md`'s W2f-2 result, `docs/plans/priority-2-strawberry-portfolio.md`'s
+W3 result, `docs/project_log.md`'s `[2026-08-19 08:00:00]` entry. Do not reopen without a
+materially different funding mechanism or allocation shape than what was already
+eliminated — additive funding and melon-displacement — or, if reopened anyway, budget for a
+multi-day investigation, not a quick win: getting the supporting mechanisms merely
+health-safe took five separate implement-measure cycles.)*
 
 | aspect | detail |
 |---|---|
 | **Problem** | We grow 0 strawberry. Every agent ≥1500 rating grows ~42 tiles. Strawberry is the most under-supplied good ($272 realized, 2.26× base), and fertilizer applied to strawberry is worth ~$240 vs $47 sold. |
-| **Blockers** | (1) Same-day watering at 96.4% morning utilization → plants die. (2) 10-slot market queue → 4th `BUY_SEED` truncates wheat top-up → herd collapses 10→7.6 |
-| **Required changes** | Multiple Layer B changes: planting-hour scheduling, market-order priority restructuring, `FERTILIZE` tier in `_TIER_ORDER`, and likely the animal-fetcher fix from Priority 1 |
-| **Expected impact** | +$7k to +$25k (arithmetic projection, bracket-dependent — premium erodes as we climb) |
+| **Blockers** | (1) Same-day watering at 96.4% morning utilization → plants die. (2) 10-slot market queue → 4th `BUY_SEED` truncates wheat top-up → herd collapses 10→7.6. **Both disproven as the real constraint** — see the update above; (2) specifically was found not to survive reading `_hire_orders`' own guard (caps the hour-1 queue at 9, not 10). |
+| **Required changes** | Multiple Layer B changes: planting-hour scheduling, market-order priority restructuring, `FERTILIZE` tier in `_TIER_ORDER`, and likely the animal-fetcher fix from Priority 1. **Done: watering throughput (W2a/W2b), planting-cutoff correction (W2f-0), opening-cash-crater fix (W2d), market-order-ordering investigation (W2g). Not needed: `FERTILIZE` tier — correctly stayed unbuilt, since it only pays on a nonzero strawberry target, which was never adopted.** |
+| **Expected impact** | +$7k to +$25k (arithmetic projection, bracket-dependent — premium erodes as we climb) → **Actual: −$5,045 (mirror) / −$3,261 (pass) at the smallest allocation tested, both arms, 8 seeds.** |
 | **Risk** | Medium-high — this is not a constant change, it needs code restructuring |
 
-### Priority 3 (HIGH): Opening Sequence — Land Deferral & Crew Ramp
+### [PARTIALLY IMPLEMENTED] Priority 3 (HIGH): Opening Sequence — Land Deferral & Crew Ramp
 
 **A concrete, measurable inefficiency.**
+*(Update 2026-08-19: the land-deferral half was built as W2d during the Priority 2 line —
+`_land_target(day, crop_targets)`, `agent/portfolio.py` — but it is deliberately **need-based**,
+not a universal day-7 defer: it only defers while the opening seed bill would exceed the
+starting bank, which the shipped 3-crop baseline never does ($2,640 vs. $3,000, $360 to
+spare — verified byte-identical to no-deferral). So **this priority's original universal
+framing ("top agents defer to day 7" as a blanket rule) is still open** — W2d proved a
+blanket version actively *regresses* the baseline (introduced `animals_lost_unfed` where
+none existed) when it was tried and reverted the same day, which is direct evidence against
+the universal framing, not merely an untested alternative. The **crew ramp schedule half is
+untouched**. See `docs/plans/priority-2-cash-crater-recovery.md`'s W2d section for the full
+account and the blanket-vs-need-based finding before attempting a broader version here.)*
 
 | aspect | detail |
 |---|---|

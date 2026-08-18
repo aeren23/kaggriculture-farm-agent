@@ -260,6 +260,16 @@ never been built**. Do not build it speculatively: it only changes a decision if
 lands close to its threshold, where `mirror` self-play may be flattering a strategy that a
 differently-shaped opponent would punish. If W2f-2 is decisive in either direction, skip.
 
+> **SKIPPED, 2026-08-19 — a deliberate scope decision, not an oversight.** W2f-2's result
+> was decisive: `S5 no carrot` lost money in *both* arms, missed every clause of the GO bar
+> (not merely the mean), and mirror self-play — the arm a strong-opponent archetype would
+> most plausibly overturn — was itself one of the two arms that lost. There is no plausible
+> way a harder opponent makes a losing allocation win. Building the archetype now would
+> spend runway confirming a conclusion the data already settles. If the strawberry line is
+> ever reopened (a materially different funding mechanism or allocation shape — see the
+> parent plan's "Do not" table), the archetype becomes load-bearing again at that point, not
+> before.
+
 ---
 
 ## 5. Recommended alongside: merge what is already won
