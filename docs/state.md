@@ -11,7 +11,9 @@
 > fix, W2a (WATER-tier urgency triage), W2b (crop-weighted + same-day water-flow cap), a
 > need-based hire-reserve/feed-reserve mechanism, **W2d** (need-based land deferral,
 > `agent/portfolio.py::_land_target`), and **W2g**'s corrected `_market_orders` docstring
-> (documentation only — the shipped ordering itself is unchanged). **328 tests pass.**
+> (documentation only — the shipped ordering itself is unchanged), committed as `db8f991`.
+> **328 tests pass. `agent/routing.py`/`tests/test_routing.py` are confirmed byte-identical
+> to `db8f991`** — W2e was attempted and fully reverted (see below), nothing from it shipped.
 >
 > **W2a, W2b, W2d, and W2g are all DONE and closed.** Each was measured to be a genuine
 > no-op or a genuine, verified improvement on the shipped baseline; none costs anything
@@ -28,8 +30,7 @@
 > `docs/project_log.md`'s `[2026-08-19 01:30:00]`, `[2026-08-19 03:00:00]`, and
 > `[2026-08-19 04:30:00]` entries.
 >
-> **Commit hygiene resolved.** Working tree matches commit `2ac7043` exactly plus one
-> docstring-only change to `agent/routing.py::_market_orders` (not yet committed).
+> **Commit hygiene resolved.** Working tree matches commit `db8f991` exactly.
 >
 > **Root cause of the S15-stress-arm failures (strawberry-inclusive portfolios), found and
 > fixed 2026-08-18:** a heavier opening's seed bill can exceed the $3,000 starting bank net
@@ -46,18 +47,50 @@
 > progress, not yet 0). **G-4′ is MET** (scoped to the baseline portfolio). The residual
 > animal losses under an actual strawberry load carry forward as **W2e**'s open item.
 >
-> **Active plan:** `docs/plans/priority-2-cash-crater-recovery.md`. **Next step: W2e**
-> (gate `_seed_orders` on plantable tile capacity, closing D2's residual
-> `animals_lost_unfed`), then **W2f** (the strawberry allocation re-sweep, small end
-> first — S5/S8/S10/S15 — against the now-honest baseline above). W2d and W2g both
-> cleared early; the **2026-08-25** calendar abort applies to W2e/W2f.
+> **W2e — ATTEMPTED 2026-08-19, REVERTED. G-5′ NOT MET.** Three separate design
+> iterations of a `_seed_orders` tile-capacity clamp were implemented, measured, and
+> each found a genuine, different bug: (1) comparing against a live "empty tiles right
+> now" snapshot punished the shipped agent's *normal* standing seed-purchase backlog
+> (20-28 units sit unplanted almost the entire season by design) as if it were land
+> scarcity, regressing D1 baseline `pass` by ~$10,000 and reintroducing the exact
+> mirror-collapse magnitude (worst seed $30,788) W2g had just eliminated; (2) a
+> speculative addition reserving land for targeted animal structures choked WHEAT seed
+> purchases specifically, breaking `test_raising_the_cow_target_changes_the_realized_herd`
+> (2-3 `animals_lost_unfed` at `cow_target=16`); (3) even the corrected, minimal version
+> exposed the *same* pre-existing day-21 feed-cutoff risk found (and its fix reverted)
+> during W2g, on a *different* seed — reapplying that fix on its own closed the health
+> violation but left D1 still ~$8-10k short, and D2 (`pass`) developed a *new* hard-gate
+> violation (`plants_lost_unwatered=35`, one seed near-total collapse) even with the
+> capacity clamp fully disabled. **`agent/routing.py`/`tests/test_routing.py` confirmed
+> byte-identical to `db8f991`** (`git diff --stat`: no output) — nothing shipped. Full
+> account: `docs/plans/priority-2-cash-crater-recovery.md`'s W2e result box and
+> `docs/project_log.md`'s `[2026-08-19 06:00:00]` entry.
 >
-> **Do not**: relax `animals_lost_unfed == 0` (attempted twice this work item, both
-> reverted); reuse `simulation-results-strawberry-portfolio.md`'s `plants_lost` figures
-> (measured through the now-fixed broken counter); apply a Layer A constant change as a
-> blanket rule without first checking whether the shipped baseline needs it; add another
-> Layer B cash-reallocation mechanism (the seed-6 trace already shows reallocation alone
-> cannot manufacture cash the economy doesn't have); or restore `master`'s market-queue
+> **Carried forward for a future attempt:** the tile-capacity idea is not free to
+> implement — budget for real diagnostic cycles, not a same-day land. It should be
+> **need-based from the start** (gate on `sum(crop_targets) meaningfully exceeding
+> farm_tile_count`, matching `_land_target`'s pattern), since the shipped baseline was
+> never proven to need this protection at all. The day-21 feed-cutoff risk is now known
+> to be triggerable by *any* sufficiently large shift in crop/feed purchase timing, not
+> only the topup ordering that first exposed it — worth fixing on its own merits,
+> independently validated against D2/strawberry (never done so far), before it is
+> needed again as a dependency of something else.
+>
+> **Active plan:** `docs/plans/priority-2-cash-crater-recovery.md`. **Next step:** either
+> re-attempt W2e with a need-based design, or skip to **W2f** (the strawberry allocation
+> re-sweep, small end first — S5/S8/S10/S15) and accept D2's residual `animals_lost_unfed`
+> (1 pass / 3 mirror) as a known, carried-forward risk for that sweep to re-surface. W2d
+> and W2g both cleared early; the **2026-08-25** calendar abort applies to whichever is
+> chosen next.
+>
+> **Do not**: relax `animals_lost_unfed == 0` (attempted three times across this work item
+> now, all reverted); reuse `simulation-results-strawberry-portfolio.md`'s `plants_lost`
+> figures (measured through the now-fixed broken counter); apply a Layer A constant
+> change as a blanket rule without first checking whether the shipped baseline needs it;
+> add another Layer B cash-reallocation mechanism (the seed-6 trace already shows
+> reallocation alone cannot manufacture cash the economy doesn't have); ship a seed- or
+> feed-timing fix validated only against D1 baseline without also checking D2/strawberry
+> (W2e's third iteration is the concrete example of why); or restore `master`'s market-queue
 > ordering to chase its mean (it reintroduces a 3-of-8-seed mirror collapse — see W2g).
 
 ---

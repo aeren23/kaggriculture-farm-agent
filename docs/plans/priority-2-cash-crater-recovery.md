@@ -503,6 +503,100 @@ plantable capacity; with ample space, behaviour is unchanged (neutrality).
 **GO if:** mirror neutral-or-better at baseline **and** improves (or holds) D2's strawberry
 cell, health gate clean in both.
 
+> **W2e RESULT, 2026-08-19 — ATTEMPTED, THREE DESIGN ITERATIONS, REVERTED. NO-GO for
+> now.** Full evidence: `docs/project_log.md`'s `[2026-08-19 06:00:00]` entry;
+> `agent/routing.py` and `tests/test_routing.py` are confirmed byte-identical to `db8f991`
+> (no diff) -- nothing shipped.
+>
+> **Iteration 1 — "empty tiles right now minus seeds held."** Implemented literally as
+> specified above. D1 baseline regressed severely: `pass` $68,221 → $58,132 (−$10,089),
+> `mirror` $49,834 → $42,647 (−$7,187, worst seed $43,898 → $30,788 — reintroducing the
+> exact collapse magnitude W2g had just eliminated). D2 developed a hard-gate violation
+> (`plants_lost_unwatered=19` on one seed). **Root cause, traced day-by-day**
+> (`docs/research/sim_priority2_w2e_capacity_trace.py`): the crew plants far slower than
+> seed gets bought, so 20-28 units of bought-but-unplanted seed sit in `private["seeds"]`
+> as *normal*, healthy standing inventory for nearly the entire season under the shipped
+> agent — not evidence of scarcity. Subtracting that backlog from a live "empty right now"
+> snapshot punished the system for its own normal operating state, driving capacity to
+> 0 repeatedly while real land (25-36 tiles) stayed plentiful throughout.
+>
+> **Iteration 2 — stable land ceiling (`_farm_tile_count` minus total crop commitment)
+> plus a tile reservation for targeted animal structures.** Fixed iteration 1's bug
+> (confirmed via `sim_priority2_w2e_ablation.py`: an isolated "tiles-only" variant no
+> longer collapsed money the same way once the ceiling stopped reacting to planting
+> pace), but the animal-reservation half was a design addition beyond what this section
+> specifies, and it broke a different, load-bearing test:
+> `test_raising_the_cow_target_changes_the_realized_herd` and
+> `test_feed_topup_health_gate_clean_at_higher_target` both failed (`animals_lost_unfed`
+> 2-3 at `cow_target=16`). Reserving land for a large animal target chokes off WHEAT seed
+> purchases specifically, at the exact moment more wheat is needed to feed the larger
+> herd the reservation was meant to make room for. Removed the same day —
+> `_animal_orders`/`_can_build` already gate animal and structure purchases on their own
+> terms and have never needed a crop-side land reservation.
+>
+> **Iteration 3 — land ceiling only (no animal reservation).** Fixed the health
+> violation from iteration 2 in isolation, but re-running the full 8-seed D1/D2 sweep
+> found a *third*, different problem: even without any animal reservation,
+> `test_multi_seed_loss_rate_bounded` and `test_feed_topup_health_gate_clean_at_higher_target`
+> still failed on baseline **seed 2** — traced to the *same pre-existing, already-known*
+> day-21 feed-cutoff risk this project found and reverted a fix for during W2g (see
+> `[2026-08-19 01:30:00]`): a full herd starving late in the season because
+> `_FEED_TOPUP_LAST_DAY` stops *all* wheat purchases, including maintenance of animals
+> already owned and already earning. W2e's capacity clamp does not cause this defect —
+> it merely shifts crop-purchase timing enough to expose a risk that was already latent
+> on seed 2 under the shipped agent. **Reapplied W2g's maintenance-past-cutoff sizing fix
+> to `_wheat_topup_order` on its own** (not paired with the check-order fix or
+> topup-last ordering that made it unsafe under W2g) — this closed the health violation
+> (334 tests passed) but **D1 baseline money was still down ~$8-10k against the
+> $68,221/$49,834 reference**, and D2 mirror developed a *new* hard-gate violation
+> (`plants_lost_unwatered=19` on a different seed).
+>
+> **Isolating step, decisive** (`docs/research/sim_priority2_w2e_isolate_maintenance_fix.py`):
+> disabled the capacity clamp entirely (forced unconstrained) while keeping the
+> maintenance-past-cutoff fix active. **D1 fully recovered** — `pass` $67,901, `mirror`
+> $49,052 (worst seed $43,088) — confirming the capacity clamp, not the maintenance fix,
+> is the sole source of D1's regression across all three iterations. **But D2 (`pass`
+> arm) showed yet another new violation with the clamp already off**: `plost=35` on one
+> seed, worst-case money $0 (near-total collapse). This means the maintenance-past-cutoff
+> fix — validated in W2g only against the strawberry-free baseline — has its own,
+> separate, unexamined problem when combined with an S15-style strawberry-inclusive
+> portfolio, a scenario that fix was never tested against.
+>
+> **Decision: revert everything from this work item.** Per rule 7 ("a fix must be
+> measured under the configuration that will actually ship, both baseline and stress,
+> before it ships") the maintenance-past-cutoff fix cannot ship on the strength of a
+> clean D1 alone while D2 shows an unexamined new hard-gate violation — shipping it
+> piecemeal here would repeat the exact mistake W2g's own history already warns against.
+> `git checkout -- agent/routing.py tests/test_routing.py` restored both files to
+> `db8f991` exactly (confirmed via `git diff --stat`, no output); 328 tests pass,
+> matching the pre-W2e baseline.
+>
+> **What is real and worth keeping from this cycle, even though nothing shipped:**
+> - The tile-scarcity hypothesis this section opened with is **not free to implement** —
+>   three attempts each found a genuine, different way for a seed-purchase clamp to
+>   interact badly with this codebase's other mechanisms (standing seed backlog, feed
+>   supply, the day-21 cutoff). A fourth attempt should budget for this, not assume the
+>   next design will be clean.
+> - **The day-21 feed-cutoff risk (first found in W2g) is more load-bearing than it
+>   looked.** It was originally framed as something the topup check-order fix would
+>   *expose*; this cycle shows any sufficiently large shift in crop/feed purchase timing
+>   — including one unrelated to the topup function at all — can expose it too. It may be
+>   worth fixing on its own merits before attempting W2e again, independent of whichever
+>   mechanism next perturbs the timing enough to trigger it. Its own fix (maintenance vs.
+>   growth sizing) is written, understood, and known-safe on D1 baseline; it has simply
+>   never been validated on D2/strawberry, which is now known to matter.
+> - **A future W2e attempt should be need-based from the start**, matching this project's
+>   own established pattern (`_land_target`, the hire-reserve gate): gate the capacity
+>   clamp on whether `sum(intent.crop_targets.values())` actually, meaningfully exceeds
+>   `_farm_tile_count(farm)` by a wide margin, rather than applying it unconditionally —
+>   the shipped 3-crop baseline was never proven to need this protection at all (§1: W2's
+>   baseline gate was already met before W2e existed), and applying it unconditionally is
+>   exactly the shape of error `_land_target`'s own blanket-vs-need-based correction
+>   already diagnosed once this project (W2d).
+>
+> **G-5′ does not close.** D2's residual `animals_lost_unfed` (1 pass / 3 mirror, from
+> W2d) remains open and unaddressed, carried forward to whoever attempts this next.
+
 ---
 
 ### W2f — Re-run the strawberry allocation sweep, small end first
@@ -523,8 +617,10 @@ Also apply the engine-derived `STRAWBERRY_LAST_PLANTING_DAY = 13` from the paren
 **Seeds:** screen 1–3, promote survivors to 1–8.
 
 **GO if:** mirror beats the W2d baseline by more than one sd on ≥ 6/8 seeds, health gate clean.
-**NO-GO:** record the negative and close the strawberry line. W2a/W2b/W2d/W2e still ship on
-their own merits — that is the containment this plan is built around.
+**NO-GO:** record the negative and close the strawberry line. W2a/W2b/W2d/W2g still ship on
+their own merits — that is the containment this plan is built around. (W2e itself did not
+ship — reverted 2026-08-19, see its result box — so it is not among the "ships regardless"
+set; D2's residual `animals_lost_unfed` it was meant to close remains open.)
 
 ---
 
@@ -534,7 +630,7 @@ their own merits — that is the containment this plan is built around.
 |---|---|---|
 | **G-2′** (replaces G-2) | W2a/W2b baseline clean, both arms | **HEALTH met, MONEY NOT MET** — corrected 2026-08-18. §1 verified only `plants_lost`/`animals_lost` (0/0), not the parent plan's own "money neutral-or-better" half of the original W2 gate. Direct comparison against `master` found `pass` −$7,897 (−11.1%) / `mirror` −$1,962 (−4.0%). **Superseded by G-7′ below** — G-2′ does not close until G-7′ does. |
 | **G-4′** | W2d D1 mirror neutral-or-better, `animals_lost_unfed == 0` | **MET 2026-08-18** — D1 candidate is byte-identical to control (both arms, both metrics 0/0), after a blanket-defer design was measured, found to regress baseline `animals_lost_unfed` 0→3 mirror/0→12 pass, and replaced same-day with the need-based `_land_target` gate. See W2d's result box. |
-| **G-5′** | W2e neutral at baseline, no health regression | still open — D2's `animals_lost_unfed` is 3 (mirror) / 1 (pass), not yet 0; carried into W2e/W2f as the next thing to clear |
+| **G-5′** | W2e neutral at baseline, no health regression | **NOT MET — W2e attempted 2026-08-19, reverted.** Three design iterations each found a genuine bug (standing-seed-backlog scarcity, animal-tile-reservation starving WHEAT, a day-21 feed-cutoff interaction plus a new D2 pass-arm violation) — see W2e's result box above. `agent/routing.py`/`tests/test_routing.py` confirmed byte-identical to `db8f991`, nothing shipped. D2's `animals_lost_unfed` is still 3 (mirror) / 1 (pass), unaddressed; carried forward to a future, need-based W2e redesign. |
 | **G-7′** (new, W2g) — **REVISED 2026-08-19, see below** | ~~D1 byte-identical-or-better vs. `master`'s $70,915/$49,212~~ → **D1 baseline, 8 seeds, both arms: health 0/0; mirror mean ≥ $49,212 AND mirror sd ≤ $5,000 AND mirror worst-seed ≥ $40,000; `pass` mean within 1 sd of `master`'s $70,915.** No configuration may raise mirror sd above $5,000 whatever it does to any mean. | **MET by `2ac7043`** on the revised condition (mirror $49,834 / sd $3,311 / worst $43,898; `pass` $68,221, inside `master`'s own $3,473 sd). **The original condition was mis-specified and unsafe:** `master`'s $49,212 mirror mean has sd **$14,132** and collapses to ~$31k on 3 of 8 seeds; restoring it means reintroducing those collapses. Two implement/revert cycles were driven by chasing it. Full evidence and the revised plan: [`priority-2-w2g-topup-ordering-and-variance.md`](priority-2-w2g-topup-ordering-and-variance.md). Historical detail of the two failed cycles: |
 | | | **PARTIAL — not met, two implement/measure/revert cycles so far.** Hire-reserve/W2a/W2b fixed (D1 now $68,221/$45,815, up from $63,018/$47,250) — this part shipped, it's real. The `_wheat_topup_order` check-order bug is root-caused and its fix closes the isolated gap perfectly, but every attempt to ship it regresses the real system: cycle 1 broke health (`animals_lost_unfed` 0→1, hire-reserve hypothesis); cycle 2 fixed a second bug it exposed (a stale day-21 cutoff conflating herd maintenance with herd growth — now fixed and health-clean) but still regressed `pass` money by ~$5,856 vs. the shipped state. Both reverted. Current best guess at the real cause: a shared-`budget[0]` design in `_market_orders` (predates this session) that `master`'s independent-per-function money checks don't have — see the plan's W2g progress note and `docs/project_log.md`'s `[2026-08-19 01:30:00]` entry. D2 separately gave back money (−$3,622 `pass` / −$2,076 `mirror` vs. W2d-only) to fully close its remaining `animals_lost_unfed` in the shipped hire-reserve fix — a real trade-off requiring a decision, not an oversight. Blocks G-2′'s closure and must clear before W2f is measured. |
 | **G-6′** | W2f mirror > W2d baseline + 1 sd on ≥ 6/8 seeds | close strawberry; ship W2a/b/d/e |
