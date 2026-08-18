@@ -601,6 +601,17 @@ cell, health gate clean in both.
 
 ### W2f — Re-run the strawberry allocation sweep, small end first
 
+> **Full standalone execution plan, 2026-08-19:**
+> [`priority-2-w2f-strawberry-sweep.md`](priority-2-w2f-strawberry-sweep.md) — includes the
+> profitability analysis that ordered **W2f before a W2e redesign** (W2e's value is
+> conditional on W2f's answer; its S15-scaled target likely does not exist at S5/S8 —
+> rule 9), and a newly-found **prerequisite**: `planting_cutoff_passed` is wrong for
+> *ongoing* crops (it ignores `interval × (max_yield − 1)`), currently permitting
+> strawberry planting through **day 18** where only day ≤ 13 yields all 4 productions.
+> Days 14–18 are a 25–75% write-off on the game's most expensive seed, paid in crew time —
+> so **every prior strawberry measurement was biased pessimistic**. That document is
+> authoritative for anyone executing W2f; the section below is kept for continuity.
+
 **Only after W2d GO.** Every input to the old sweep is stale (§3).
 
 **Sweep:** **S5 / S8 / S10 / S15**, plus **0 as control**. Small end first — §2.1 shows S5 fits

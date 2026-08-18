@@ -76,12 +76,26 @@
 > independently validated against D2/strawberry (never done so far), before it is
 > needed again as a dependency of something else.
 >
-> **Active plan:** `docs/plans/priority-2-cash-crater-recovery.md`. **Next step:** either
-> re-attempt W2e with a need-based design, or skip to **W2f** (the strawberry allocation
-> re-sweep, small end first — S5/S8/S10/S15) and accept D2's residual `animals_lost_unfed`
-> (1 pass / 3 mirror) as a known, carried-forward risk for that sweep to re-surface. W2d
-> and W2g both cleared early; the **2026-08-25** calendar abort applies to whichever is
-> chosen next.
+> **Active plan:** `docs/plans/priority-2-w2f-strawberry-sweep.md` (created 2026-08-19).
+> **Next step: W2f, NOT a W2e redesign** — decided on a written profitability analysis:
+> W2e's value is *conditional* on W2f's answer (it only ever helps strawberry portfolios
+> and measurably hurts baseline), and its target — D2's residual `animals_lost_unfed` — was
+> measured at **S15**, whose root cause (opening seed bill $2,860 vs $3,000 bank) **does
+> not occur at S5 ($2,860 total, fits) or S8 (short $160, already covered by W2d)**. Rule 9.
+> W2f's own 3-seed screen tests that for free.
+>
+> **W2f carries one newly-found prerequisite (W2f-0):** `planting_cutoff_passed` is wrong
+> for *ongoing* crops — it uses `first_yield_day` alone and ignores
+> `interval × (max_yield − 1)`, so it currently permits **strawberry planting through day
+> 18** when only day ≤ 13 yields all 4 productions (day 18 yields **1 of 4**, at full $100
+> seed cost plus 11 days of tile and every-other-day watering). **Every prior strawberry
+> measurement in this project ran with this defect, biasing all of them pessimistic.** The
+> fix is provably a no-op on the shipped agent — only TOMATO/STRAWBERRY are `ongoing` and
+> `portfolio._crop_targets` contains neither (verified) — so it carries zero baseline risk.
+>
+> W2d and W2g both cleared early; the **2026-08-25** calendar abort applies to W2f.
+> **Recommended alongside: merge `be948e1` to `master` now** rather than holding a proven
+> consistency win behind an uncertain strawberry result (see the W2f plan §5).
 >
 > **Do not**: relax `animals_lost_unfed == 0` (attempted three times across this work item
 > now, all reverted); reuse `simulation-results-strawberry-portfolio.md`'s `plants_lost`
