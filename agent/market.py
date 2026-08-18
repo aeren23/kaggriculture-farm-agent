@@ -70,6 +70,46 @@ def cumulative_sell_revenue(
     return total
 
 
+def cumulative_buy_cost(
+    item: str,
+    units: int,
+    starting_inventory: float,
+    params: dict | None = None,
+) -> int:
+    """Cost of buying `units` of `item` one at a time from the market.
+    
+    Mirrors the engine's per-unit price update: inventory drops by 1
+    after each unit purchased.
+    """
+    inventory = starting_inventory
+    total = 0
+    for _ in range(units):
+        unit_price = price(item, inventory, params)
+        total += unit_price
+        inventory -= 1
+    return total
+
+
+def max_buyable_units(
+    item: str,
+    budget: float,
+    starting_inventory: float,
+    params: dict | None = None,
+) -> int:
+    """How many units can be bought before exceeding `budget`."""
+    inventory = starting_inventory
+    spent = 0.0
+    count = 0
+    for _ in range(_MAX_SELL_LOOP_ITERATIONS):
+        unit_price = price(item, inventory, params)
+        if spent + unit_price > budget:
+            break
+        spent += unit_price
+        inventory -= 1
+        count += 1
+    return count
+
+
 def max_units_above_price(
     item: str,
     starting_inventory: float,

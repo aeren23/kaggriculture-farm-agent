@@ -316,7 +316,20 @@ def _count_idle_turns(action: dict[str, Any]) -> int:
     return sum(1 for unit_action in unit_actions if unit_action and unit_action[0] == "PASS")
 
 
-def _count_plants_lost(farm_before: dict[str, Any], farm_after: dict[str, Any]) -> int:
+def _count_plants_lost(farm_before: dict[str, Any], farm_after: dict[str, Any], is_day_boundary: bool) -> int:
+    """
+    Counts plants that died of thirst (unwatered) between two steps.
+    
+    This function relies on a strict engine execution order assumption from kaggriculture.py:
+    1. _decay_plants runs on every turn BEFORE _end_of_day. If a plant dies of old age, it is turned into a WEED here.
+    2. _end_of_day calls _daily_refresh_plants, which ONLY processes tiles with kind == "PLANT".
+    
+    Because _decay_plants turns dead plants into WEEDs before _daily_refresh_plants runs, a plant dying of old age 
+    on the day boundary step will NOT be processed by _daily_refresh_plants. Therefore, it is mathematically 
+    impossible for a single plant to die of BOTH thirst and old age on the exact same step. 
+    If the engine version changes and this execution order is reversed, this metric will overcount thirst deaths 
+    by misidentifying old-age deaths that happen to occur at the day boundary on unwatered tiles.
+    """
     board_size = len(farm_before["tiles"])
     lost = 0
     for y in range(board_size):
@@ -326,7 +339,12 @@ def _count_plants_lost(farm_before: dict[str, Any], farm_after: dict[str, Any]) 
             was_plant = isinstance(before_tile, dict) and before_tile.get("kind") == "PLANT"
             became_weed = isinstance(after_tile, dict) and after_tile.get("kind") == "WEED"
             if was_plant and became_weed:
-                lost += 1
+                # Distinguish death by thirst from death by old age (overripeness)
+                # If thirst, it MUST happen exactly at the day boundary where consecutive_unwatered is incremented/checked
+                unwatered = before_tile.get("consecutive_unwatered", 0)
+                watered = before_tile.get("watered_today", False)
+                if is_day_boundary and unwatered >= 1 and not watered:
+                    lost += 1
     return lost
 
 
@@ -387,7 +405,7 @@ def _accumulate_turn(
     is_day_boundary = turn % turns_per_day == 0
     metrics.postcondition_failures += detect_no_ops(action, farm_before, farm_after, is_day_boundary)
     metrics.idle_turns += _count_idle_turns(action)
-    metrics.plants_lost_unwatered += _count_plants_lost(farm_before, farm_after)
+    metrics.plants_lost_unwatered += _count_plants_lost(farm_before, farm_after, is_day_boundary)
     metrics.animals_lost_unfed += _count_animals_lost(farm_before, farm_after)
 
     shed_total_before = _shed_total(private_before)

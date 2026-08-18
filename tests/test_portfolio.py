@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent import portfolio, routing  # noqa: E402
+from agent import constants, portfolio, routing  # noqa: E402
 from agent.state import ParsedState  # noqa: E402
 
 _BOARD = 10
@@ -124,10 +124,44 @@ def test_cow_target_is_sixteen_from_day_four():
 
 def test_land_target_is_two_and_lapses_at_steady_state():
     """Section 2.4b: the 3rd quadrant loses money under both measured configurations
-    and breaks the health gate against a mirror opponent."""
+    and breaks the health gate against a mirror opponent.
+
+    W2d (2026-08-18, docs/plans/priority-2-cash-crater-recovery.md) does not change
+    this on the *shipped* baseline: `_land_target`'s need-based gate only defers when
+    the day's own crop-seed bill would not fit the opening bank alongside land, and
+    the shipped 3-crop portfolio fits with $360 to spare (`_parsed`'s default farm has
+    no strawberry). A first, blanket "defer for every portfolio regardless of need"
+    version was measured and rejected same-day -- it cost the shipped baseline
+    `animals_lost_unfed` 0 -> 3 (mirror, 8 seeds) / 0 -> 12 (pass, 8 seeds). This test
+    is what would have caught that: it must keep passing unchanged for the shipped
+    portfolio no matter how the deferral mechanism is implemented."""
     assert portfolio.decide(_parsed(day=0)).land_target == 2
     assert portfolio.decide(_parsed(day=14)).land_target == 2
     assert portfolio.decide(_parsed(day=15)).land_target == 1
+
+
+def test_land_target_defers_only_when_the_opening_cannot_afford_it():
+    """W2d (docs/plans/priority-2-cash-crater-recovery.md): the second quadrant is
+    deferred to `LAND_DEFER_DAY` only when this portfolio's own opening seed bill plus
+    land would exceed `STARTING_MONEY` -- not for every portfolio by blanket day cutoff
+    (see `_land_target`'s docstring for why the blanket version was rejected).
+
+    A cash-short portfolio is simulated the same way the sim harness injects
+    strawberry: read the shipped `crop_targets`, add a crop expensive enough to blow
+    the opening budget, and confirm `_land_target` (not `decide`, since `decide`'s own
+    `_crop_targets` never includes a crop this expensive -- CLAUDE.md's "skip
+    strawberry" is still shipped) defers while the affordable baseline does not.
+    Deleting the affordability check (i.e. making `_land_target` unconditional again)
+    must turn this red -- that is what makes it discriminating."""
+    affordable = portfolio._crop_targets(day=0, opponent_farm=_farm())
+    assert portfolio._land_target(day=0, crop_targets=affordable) == 2
+    assert portfolio._land_target(day=constants.LAND_DEFER_DAY - 1, crop_targets=affordable) == 2
+
+    cash_short = dict(affordable, STRAWBERRY=15)  # $1,500 more seed than the opening bank has room for
+    assert portfolio._land_target(day=0, crop_targets=cash_short) == 1
+    assert portfolio._land_target(day=constants.LAND_DEFER_DAY - 1, crop_targets=cash_short) == 1
+    assert portfolio._land_target(day=constants.LAND_DEFER_DAY, crop_targets=cash_short) == 2
+    assert portfolio._land_target(day=constants.STEADY_STATE_DAY, crop_targets=cash_short) == 1
 
 
 def test_melon_is_always_replanted_under_every_posture():

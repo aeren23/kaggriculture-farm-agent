@@ -78,6 +78,10 @@ _MELON_TILES = 15             # section 1.7's resolved first-cycle size
 # section 2.4b -- do not raise without new measurement; the rule 7 evidence for this
 # value is recorded at its definition in `constants.py`.
 _LAND_TARGET_QUADRANTS = constants.LAND_TARGET_QUADRANTS
+# W2d (docs/plans/priority-2-cash-crater-recovery.md) -- do not lower without new
+# measurement; the rule 7 evidence for this value is recorded at its definition
+# in `constants.py`.
+_LAND_DEFER_DAY = constants.LAND_DEFER_DAY
 _HIRE_HANDS = 10              # section 2.4
 
 # --- Selling (sections 1.3, 1.6a, 1.7) ------------------------------------
@@ -159,6 +163,42 @@ def _crop_targets(day: int, opponent_farm: dict[str, Any]) -> dict[str, int]:
     }
 
 
+def _opening_seed_bill(crop_targets: dict[str, int]) -> int:
+    """Cost of buying every seed the day's `crop_targets` ask for, at fixed
+    `BUY_SEED` pricing (`constants.CROPS[item]["seed"]` is flat, not market-quoted --
+    `actions.guarded_buy_seed`'s docstring)."""
+    return sum(n * constants.CROPS[crop]["seed"] for crop, n in crop_targets.items())
+
+
+def _land_target(day: int, crop_targets: dict[str, int]) -> int:
+    """Standing quadrant target for today (section 2.4b, amended by W2d).
+
+    Defers the second quadrant past `_LAND_DEFER_DAY` **only while this portfolio's
+    own opening seed bill would exceed the opening bank alongside it** -- not a
+    blanket day cutoff for every portfolio regardless of need.
+
+    W2d (`docs/plans/priority-2-cash-crater-recovery.md`) first shipped a blanket
+    `1 if day < _LAND_DEFER_DAY else _LAND_TARGET_QUADRANTS` rule, found by tracing a
+    15-tile strawberry portfolio's cash crater (seed bill $2,860 + day-0 land $1,000
+    against a $3,000 bank -- $860 short, which pins cash near $0 for days and
+    collapses the crew). Measured 8 seeds, both arms, against the **shipped
+    3-crop baseline** (which was never cash-constrained: $1,640 seed bill + $1,000
+    land = $2,640, $360 of slack) that blanket rule introduced NEW losses it had no
+    reason to touch: `animals_lost_unfed` 0 -> 3 (mirror) / 0 -> 12 (pass). This
+    need-based gate reproduces the pre-W2d baseline exactly (uses
+    `constants.STARTING_MONEY`, not live money, so the decision is a fixed property
+    of the portfolio's opening shape and cannot flip-flop turn to turn within a day
+    the way a live-money check would) while still deferring for any portfolio whose
+    opening genuinely does not fit -- including a future strawberry-inclusive
+    `_crop_targets` (W2f), without needing separate re-tuning when that lands.
+    """
+    if day >= _STEADY_STATE_DAY:
+        return 1
+    if _opening_seed_bill(crop_targets) + constants.LAND_PRICES[0] > constants.STARTING_MONEY:
+        return 1 if day < _LAND_DEFER_DAY else _LAND_TARGET_QUADRANTS
+    return _LAND_TARGET_QUADRANTS
+
+
 def _sell_floor(day: int, opponent_farm: dict[str, Any]) -> dict[str, int]:
     """Per-item price floors, dropped to $1 once the endgame liquidation starts.
 
@@ -187,11 +227,15 @@ def decide(parsed: ParsedState) -> DayIntent:
     """
     day = parsed.day
     opponent_farm = parsed.opponent_farm
+    crop_targets = _crop_targets(day, opponent_farm)
     return DayIntent(
         hire_hands=_HIRE_HANDS,
         # Standing quantity: `_land_orders` retries until it is met or affordable
         # (section 2.4b). Lapses at steady state -- land bought later cannot pay back.
-        land_target=_LAND_TARGET_QUADRANTS if day < _STEADY_STATE_DAY else 1,
+        # W2d: deferred at the opening too, but only when this portfolio's own opening
+        # seed bill needs the cash -- see `_land_target`'s docstring for why a blanket
+        # day cutoff was tried first and rejected.
+        land_target=_land_target(day, crop_targets),
         # Geese are zero, unconditionally -- section 1.6's corrected decision. Left as
         # an explicit field rather than dropped, since `DayIntent.geese_target` still
         # exists (routing.py's Phase 3 `default_intent` placeholder still uses it) and
@@ -203,6 +247,6 @@ def decide(parsed: ParsedState) -> DayIntent:
         # for geese (section 2.1a) and the same mechanism applies here.
         cow_target=0 if day < _FIRST_ANIMAL_DAY else _COW_TARGET,
         sheep_target=0 if day < _STEADY_STATE_DAY else _SHEEP_TARGET,
-        crop_targets=_crop_targets(day, opponent_farm),
+        crop_targets=crop_targets,
         sell_floor=_sell_floor(day, opponent_farm),
     )

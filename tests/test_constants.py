@@ -221,6 +221,12 @@ def test_policy_thresholds_hold_their_measured_values():
     }
     assert constants.COW_TARGET == 16                 # section 1.6, corrected 2026-08-11
     assert constants.ANIMAL_FETCHERS == 2             # priority 1 experiment default
+    assert constants.CROP_WATERING_WEIGHTS == {
+        "WHEAT": 1.0, "CARROT": 1.0, "TOMATO": 0.5, "STRAWBERRY": 0.5, "MELON": 1.0
+    } # W2b weighting
+    assert constants.WATER_FLOW_CAP_PER_UNIT == 1.5   # W2b same-day water-flow cap
+    assert constants.FEED_CRITICAL_DAYS_BUFFER == 2   # W1 feed-reserve throttle
+    assert constants.LAND_DEFER_DAY == 7              # W2d opening cash-crater fix
 
 
 def test_policy_thresholds_are_floored_products_only():
@@ -289,7 +295,8 @@ def test_no_constants_module_value_is_unverified():
     project_policy = {
         "LIQUIDATION_DAY", "LIQUIDATION_PRICE_FLOOR", "STEADY_STATE_DAY",
         "SELL_PRICE_FLOORS", "LAND_TARGET_QUADRANTS", "COW_TARGET",
-        "ANIMAL_FETCHERS",
+        "ANIMAL_FETCHERS", "CROP_WATERING_WEIGHTS",
+        "WATER_FLOW_CAP_PER_UNIT", "FEED_CRITICAL_DAYS_BUFFER", "LAND_DEFER_DAY",
     }
     verified = verified_against_engine | project_policy
     public = {

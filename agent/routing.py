@@ -406,6 +406,7 @@ def _pick_task(
     can_build: bool,
     deliver_target: tuple[int, int] | None,
     tier_order: tuple[str, ...],
+    farm: dict[str, Any],
 ) -> tuple[str, tuple[int, int]] | None:
     """Nearest unclaimed task in the highest non-empty priority tier.
 
@@ -434,28 +435,45 @@ def _pick_task(
                 if xy not in taken:
                     return tier, xy
             continue
-        best, best_distance = None, None
+        best, best_distance, best_risk = None, None, -1
         for xy in candidates:
             if xy in taken:
                 continue
             distance = _manhattan(tuple(position), xy)
-            if best_distance is None or distance < best_distance:
-                best, best_distance = xy, distance
+            risk = 0
+            if tier == "WATER":
+                tile = _tile_at(farm, xy)
+                risk = tile.get("consecutive_unwatered", 0) if isinstance(tile, dict) else 0
+            if best is None or risk > best_risk or (risk == best_risk and distance < best_distance):
+                best, best_distance, best_risk = xy, distance, risk
         if best is not None:
             return tier, best
     return None
 
 
-def _can_plant(farm: dict[str, Any], private: dict[str, Any], day: int, hour: int, n_units: int) -> bool:
+def _can_plant(farm: dict[str, Any], private: dict[str, Any], day: int, hour: int, n_units: int, plantings_this_turn: int = 0) -> bool:
     """Whether planting/building is worth assigning a unit to right now."""
     if hour > _LAST_PLANTING_HOUR:
         return False
-    growing = sum(
-        1 for row in farm["tiles"] for tile in row
+    growing_weight = sum(
+        constants.CROP_WATERING_WEIGHTS.get(tile.get("crop"), 1.0)
+        for row in farm["tiles"] for tile in row
         if _is_plant(tile)
     )
-    if growing >= n_units * _CROP_TILES_PER_UNIT:
+    if growing_weight >= n_units * _CROP_TILES_PER_UNIT:
         return False
+        
+    unwatered = sum(
+        1 for row in farm["tiles"] for tile in row
+        if _is_plant(tile) and not tile.get("watered_today")
+    )
+    
+    # W2b: Strict same-day water flow cap.
+    # Prevent planting if the backlog of unwatered plants is too large.
+    # Allowing the backlog to grow wastes early daylight on planting, causing thirst deaths.
+    if unwatered + plantings_this_turn > n_units * constants.WATER_FLOW_CAP_PER_UNIT:
+        return False
+
     return any(
         n > 0 and not planting_cutoff_passed(crop, day)
         for crop, n in private["seeds"].items()
@@ -520,7 +538,6 @@ def refresh_assignments(
     taken = {xy for op, xy in kept.values() if op != "DELIVER"}
     feeders = sum(1 for op, _ in kept.values() if op == "FEED")
     feeders_allowed = len(tasks["FEED"])
-    can_plant = _can_plant(farm, private, day, hour, len(positions))
     can_build = _can_build(farm, private)
     n_growers = max(1, int(len(positions) * _GROWER_SHARE)) if len(positions) > 2 else 0
 
@@ -556,9 +573,11 @@ def refresh_assignments(
                 if _deliverable_items(_inventory_of(idx)) else None
             )
             tier_order = _GROWER_TIER_ORDER if idx < n_growers else _TIER_ORDER
+            plantings = sum(1 for op, _ in kept.values() if op == "PLANT")
+            can_plant = _can_plant(farm, private, day, hour, len(positions), plantings)
             picked = _pick_task(
                 position, tasks, taken, feeders < feeders_allowed,
-                can_plant, can_build, deliver_target, tier_order,
+                can_plant, can_build, deliver_target, tier_order, farm,
             )
             if picked is None:
                 continue
@@ -828,8 +847,14 @@ def _fib(n: int) -> int:
         a, b = b, a + b
     return a
 
+def _cost_to_hire(n_hands: int) -> float:
+    """Calculates the cumulative cost to hire `n_hands` at hour 0.
+    Used for reserve calculations; actual hiring has its own early-break logic.
+    """
+    return sum(constants.FARM_HAND_COST_MULT * _fib(i) for i in range(n_hands))
 
-def _hire_orders(farm: dict[str, Any], hour: int, hands_wanted: int) -> list[list[str]]:
+
+def _hire_orders(farm: dict[str, Any], hour: int, hands_wanted: int, reserve_for_feed: float = 0.0) -> list[list[str]]:
     """`HIRE` is a market order capped at `maxMarketOrdersPerTurn`; only issue it
     at hour 0 so hour 1's land/animal/seed orders have queue room this same turn.
     Stops early if the cumulative fib-scaled cost would exceed available money --
@@ -841,7 +866,7 @@ def _hire_orders(farm: dict[str, Any], hour: int, hands_wanted: int) -> list[lis
     already = farm.get("hires_today", 0)
     want = max(0, hands_wanted - already)
     orders: list[list[str]] = []
-    money = farm["money"]
+    money = max(0.0, farm["money"] - reserve_for_feed)
     for i in range(min(want, constants.MAX_MARKET_ORDERS_PER_TURN)):
         cost = constants.FARM_HAND_COST_MULT * _fib(already + i)
         if money < cost:
@@ -851,7 +876,7 @@ def _hire_orders(farm: dict[str, Any], hour: int, hands_wanted: int) -> list[lis
     return orders
 
 
-def _land_orders(farm: dict[str, Any], intent: "DayIntent") -> list[list[str]]:
+def _land_orders(budget: list[float], farm: dict[str, Any], intent: "DayIntent") -> list[list[str]]:
     """Section 6.5: `BUY_LAND` before any animal purchase, while the intent still
     wants more quadrants and the next one is affordable. Sequencing (this function
     running before `_animal_orders` in `_market_orders` below) is what enforces
@@ -873,8 +898,9 @@ def _land_orders(farm: dict[str, Any], intent: "DayIntent") -> list[list[str]]:
     n_unlocked_extra = unlocked - 1
     if n_unlocked_extra >= len(constants.LAND_PRICES):
         return []
-    if farm["money"] < constants.LAND_PRICES[n_unlocked_extra]:
+    if budget[0] < constants.LAND_PRICES[n_unlocked_extra]:
         return []
+    budget[0] -= constants.LAND_PRICES[n_unlocked_extra]
     return [["BUY_LAND"]]
 
 
@@ -914,7 +940,7 @@ def feedable_herd_growth(farm: dict[str, Any], shed: dict[str, int], wanted: int
 
 
 def _animal_orders(
-    metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], intent: "DayIntent"
+    metrics: EpisodeMetrics, budget: list[float], farm: dict[str, Any], private: dict[str, Any], intent: "DayIntent"
 ) -> list[list[str]]:
     orders: list[list[str]] = []
     shed = private["shed"]
@@ -939,17 +965,26 @@ def _animal_orders(
         wanted = feedable_herd_growth(farm, shed, max(0, target - held_or_placed))
         if wanted <= 0:
             continue
+        cost = constants.ANIMALS[animal]["cost"]
+        max_buyable = int(budget[0] // cost)
+        wanted = min(wanted, max_buyable)
+        if wanted <= 0:
+            continue
         guarded = actions.guarded_buy_shed_item(
             metrics, "BUY_ANIMAL", animal, wanted, shed, constants.SHED_CAPACITY,
-            farm["money"], constants.ANIMALS[animal]["cost"],
+            budget[0], cost,
         )
         if guarded != ["PASS"]:
+            # guarded_buy_shed_item doesn't restrict by budget if we pass budget[0] correctly, 
+            # but we already clamped `wanted`.
+            # We assume it returned exactly what we asked for.
+            budget[0] -= wanted * cost
             orders.append(guarded)
     return orders
 
 
 def _seed_orders(
-    metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], intent: "DayIntent", day: int
+    metrics: EpisodeMetrics, budget: list[float], farm: dict[str, Any], private: dict[str, Any], intent: "DayIntent", day: int
 ) -> list[list[str]]:
     orders: list[list[str]] = []
     for crop, target in intent.crop_targets.items():
@@ -958,8 +993,14 @@ def _seed_orders(
         have = _planted_tile_count(farm, crop) + private["seeds"].get(crop, 0)
         if have >= target:
             continue
-        guarded = actions.guarded_buy_seed(metrics, crop, target - have, farm["money"])
+        seed_cost = constants.CROPS[crop]["seed"]
+        max_buyable = int(budget[0] // seed_cost)
+        buy_qty = min(target - have, max_buyable)
+        if buy_qty <= 0:
+            continue
+        guarded = actions.guarded_buy_seed(metrics, crop, buy_qty, budget[0])
         if guarded != ["PASS"]:
+            budget[0] -= buy_qty * seed_cost
             orders.append(guarded)
     return orders
 
@@ -991,11 +1032,12 @@ def _wheat_topup_order(
     """
     if day > _FEED_TOPUP_LAST_DAY:
         return None
-    total_target = intent.geese_target + intent.sheep_target + intent.cow_target
-    if total_target <= 0:
-        return None
     shed = private["shed"]
     herd = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
+    herd += sum(shed.get(a, 0) for a in ("GOOSE", "SHEEP", "COW"))
+    if herd == 0:
+        return None
+    total_target = intent.geese_target + intent.sheep_target + intent.cow_target
     want = (
         _FEED_DAYS_BUFFER * min(herd + _FEED_TOPUP_LOOKAHEAD, total_target)
         + _FEED_TOPUP_MARGIN
@@ -1009,12 +1051,14 @@ def _wheat_topup_order(
     quantity = min(need, room, budget_units)
     if quantity <= 0:
         return None
+    
     guarded = actions.guarded_buy_shed_item(
         metrics, "BUY_PRODUCT", "WHEAT", quantity, shed, constants.SHED_CAPACITY,
         farm["money"], unit_price,
     )
-    return None if guarded == ["PASS"] else guarded
-
+    if guarded != ["PASS"]:
+        return guarded
+    return None
 
 def _sell_orders(
     metrics: EpisodeMetrics, market_state: dict[str, Any], shed: dict[str, int],
@@ -1087,14 +1131,42 @@ def _market_orders(
     simply building the list in that order and truncating from the end if it
     overflows the budget.
     """
-    orders = _hire_orders(farm, hour, intent.hire_hands)
+    # Predict feed cost at hour 0 to prioritize it over HIRE ONLY when feed is critically low
+    feed_reserve = 0.0
+    if hour == 0:
+        herd_size = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
+        herd_size += sum(private["shed"].get(a, 0) for a in ("GOOSE", "SHEEP", "COW"))
+        
+        # Only reserve money from HIRE if we have animals and are critically low on feed (e.g. less than 1.5 days worth)
+        # This prevents starving cows on poor seeds without unnecessarily crippling HIRE on rich seeds.
+        if herd_size > 0 and private["shed"].get("WHEAT", 0) < herd_size * constants.FEED_CRITICAL_DAYS_BUFFER:
+            topup_mock = _wheat_topup_order(metrics, farm, private, market_state, intent, day)
+            if topup_mock is not None:
+                qty_mock = int(topup_mock[2]) if len(topup_mock) > 2 else 0
+                feed_reserve = market.cumulative_buy_cost("WHEAT", qty_mock, market_state["inventory"]["WHEAT"] - 1)
+            
+    orders = _hire_orders(farm, hour, intent.hire_hands, reserve_for_feed=feed_reserve)
     if hour == 1:
-        orders += _land_orders(farm, intent)
-        orders += _animal_orders(metrics, farm, private, intent)
-        orders += _seed_orders(metrics, farm, private, intent, day)
+        current_hands = len(farm["hands"])
+        hands_still_needed = max(0, intent.hire_hands - current_hands)
+        if hands_still_needed > 0:
+            reserve = _cost_to_hire(intent.hire_hands)
+        else:
+            reserve = 0.0
+        
         topup = _wheat_topup_order(metrics, farm, private, market_state, intent, day)
         if topup is not None:
             orders.append(topup)
+            # Subtract the topup cost from farm money before calculating the budget for growth
+            qty = int(topup[2]) if len(topup) > 2 else 0
+            actual_cost = market.cumulative_buy_cost("WHEAT", qty, market_state["inventory"]["WHEAT"] - 1)
+            budget = [max(0.0, farm["money"] - reserve - actual_cost)]
+        else:
+            budget = [max(0.0, farm["money"] - reserve)]
+
+        orders += _land_orders(budget, farm, intent)
+        orders += _animal_orders(metrics, budget, farm, private, intent)
+        orders += _seed_orders(metrics, budget, farm, private, intent, day)
     herd_size = sum(1 for row in farm["tiles"] for tile in row if _is_animal(tile))
     placed_or_held = herd_size + sum(private["shed"].get(a, 0) for a in ("GOOSE", "SHEEP", "COW"))
     wants_more_animals = placed_or_held < intent.geese_target + intent.sheep_target + intent.cow_target

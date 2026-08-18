@@ -29,6 +29,30 @@ CROPS: dict[str, dict[str, int | bool]] = {
     "MELON":      {"seed": 80, "first_yield_day": 10, "max_yield_day": 12, "interval": 0, "max_yield": 6, "ongoing": False},
 }
 
+# Crop watering weights (W2b): ongoing crops need watering every other day (consecutive_unwatered < 2)
+CROP_WATERING_WEIGHTS: dict[str, float] = {
+    "WHEAT": 1.0,
+    "CARROT": 1.0,
+    "TOMATO": 0.5,
+    "STRAWBERRY": 0.5,
+    "MELON": 1.0,
+}
+
+# W2b: same-day water-flow cap -- a unit may be assigned to plant only while the
+# unwatered backlog (existing + planned this turn) stays within this multiple of
+# the crew size. 1.5 was chosen empirically (docs/plans/priority-2-strawberry-
+# portfolio.md W2b) as the tightest cap that still let seed 3's S15-stress arm
+# clear the backlog same-day; not independently swept above/below this value.
+WATER_FLOW_CAP_PER_UNIT = 1.5
+
+# W1 (feed-reserve): shed WHEAT is treated as "critically low" -- and HIRE spend
+# at hour 0 is throttled to leave room for the hour-1 wheat top-up -- once it
+# drops below this many days of the current herd's consumption (1 WHEAT/animal/
+# day). Chosen to match _FEED_DAYS_BUFFER's sibling reserve margin logic rather
+# than independently measured; docs/plans/priority-2-strawberry-portfolio.md's
+# W1 section records the seed-6 starvation this constant fixes.
+FEED_CRITICAL_DAYS_BUFFER = 2
+
 # --- Animals: kaggriculture.py ANIMALS -----------------------------------
 # max_held is a concurrent-holding cap, NOT a lifetime cap -- a fed animal
 # produces indefinitely for the rest of the season (agent-design.md 1.4).
@@ -180,6 +204,48 @@ SELL_PRICE_FLOORS: dict[str, int] = {
 # is capacity to work it. Note the tradeoff: a target of 3 loses the money above
 # but also loses *fewer animals* (0.75/episode against 2.38).
 LAND_TARGET_QUADRANTS = 2
+
+# Day the second quadrant is requested, WHEN this portfolio's own opening seed bill
+# needs the deferral -- `portfolio._land_target` gates on `_opening_seed_bill(...) +
+# LAND_PRICES[0] > STARTING_MONEY`, not on this day number alone. See that
+# function's docstring for why a blanket "defer for every portfolio" rule was
+# tried first, measured, and rejected.
+#
+# Added 2026-08-18 (docs/plans/priority-2-cash-crater-recovery.md W2d) to fix an
+# opening cash crater discovered while re-testing a strawberry portfolio: a
+# 15-tile strawberry position's seed bill ($2,860) plus day-0 land ($1,000)
+# exceeds the $3,000 starting bank by $860, and because every Layer A target is
+# a standing, retried quantity (see LAND_TARGET_QUADRANTS's own comment above --
+# "a standing target reaches it on whatever day funds allow instead"), the
+# shortfall does not resolve: it re-asks every turn and consumes revenue the
+# instant it arrives, pinning cash near $0 for days. Traced on one seed: day 9
+# opens at literal $0 all day, 0 hands get hired, the crew collapses to the
+# farmer alone, and 13 plants die of thirst by day 14.
+#
+# **The blanket version was measured and rejected the same day it shipped.** A
+# first implementation deferred land for *every* portfolio while `day <
+# LAND_DEFER_DAY`, regardless of need. 8-seed, both-arm verification against the
+# shipped 3-crop baseline (which was never cash-constrained -- $1,640 seed bill +
+# $1,000 land = $2,640, $360 of slack against the $3,000 bank) found it introduced
+# NEW losses on a portfolio it had no reason to touch: `animals_lost_unfed`
+# 0 -> 3 (mirror, 8 seeds) / 0 -> 12 (pass, 8 seeds), against a hard,
+# non-negotiable gate. The need-based gate replaced it same-day, correctly
+# reproducing the pre-W2d baseline (0/0, both arms) while still deferring for a
+# genuinely cash-short portfolio.
+#
+# 7 matches the top band's observed first-land day (competitor-strategy-
+# analysis.md). CLAUDE.md rule 7 -- configuration: a 3-seed probe (seeds 3/6/8,
+# the ones that failed the W1/W2 8-seed verification) found deferring to day 7
+# recovers mirror money $25,222 -> $47,319 (+$22,097) on an S15-strawberry
+# portfolio with the health gate going fully clean (plants_lost 13 -> 0,
+# animals_lost 3 -> 0), while costing the `pass` arm -$9,261 -- reported, not
+# hidden, per rule 7's sign-disagreement corollary. Confirmed at 8 seeds under
+# the need-based gate (docs/research/sim_priority2_w2d_land_deferral.py, D2):
+# mirror plost 13->0, alost 5->3 (not yet 0 -- open, see the plan's W2d update),
+# pass alost 8->1. **The `alost` figures above are not yet fully clean and the
+# plan's G-4' gate is not yet closed** -- do not read this constant's presence
+# as proof the strawberry line is safe; see the plan for the current status.
+LAND_DEFER_DAY = 7
 
 # Section 1.6, corrected 2026-08-11: cows replace geese as the core revenue engine.
 # `docs/research/simulation-results-cow-portfolio.md`.
