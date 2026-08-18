@@ -709,6 +709,35 @@ def test_wheat_topup_respects_market_order_cap():
     assert len(orders) <= constants.MAX_MARKET_ORDERS_PER_TURN
 
 
+# --- W2f-0: planting cutoff must account for ongoing crops' full production run ----
+# `docs/plans/priority-2-w2f-strawberry-sweep.md` section 3 -- `first_yield_day` alone
+# undercounts the lead time an `ongoing` crop (TOMATO/STRAWBERRY) needs, since it keeps
+# producing every `interval` days up to `max_yield` times. Before the fix, strawberry
+# could be planted through day 18, which realizes only 1 of its 4 productions.
+
+def test_strawberry_cutoff_accounts_for_all_four_productions():
+    """Strawberry (first_yield_day=10, interval=2, max_yield=4) needs its last
+    production (planted_day + 10 + 2*3 = planted_day + 16) to land inside the season
+    with `_DELIVERY_BUFFER_DAYS` of margin -- day 12 is the last day that still allows
+    it (12 + 16 + 2 = 30 = `_SEASON_DAYS`); day 13 does not."""
+    assert routing.planting_cutoff_passed("STRAWBERRY", day=12) is False
+    assert routing.planting_cutoff_passed("STRAWBERRY", day=13) is True
+
+
+def test_one_shot_crop_cutoffs_are_unchanged_by_the_ongoing_crop_fix():
+    """WHEAT, CARROT and MELON are not `ongoing` -- their cutoffs must be exactly what
+    they were before this fix (byte-identical to the shipped baseline), since the fix
+    is scoped to crops with more than one production. This is the discriminating half:
+    it fails if the fix is accidentally applied to every crop instead of only ongoing
+    ones."""
+    assert routing.planting_cutoff_passed("WHEAT", day=26) is False
+    assert routing.planting_cutoff_passed("WHEAT", day=27) is True
+    assert routing.planting_cutoff_passed("CARROT", day=26) is False
+    assert routing.planting_cutoff_passed("CARROT", day=27) is True
+    assert routing.planting_cutoff_passed("MELON", day=18) is False
+    assert routing.planting_cutoff_passed("MELON", day=19) is True
+
+
 def test_feedable_herd_growth_formula_is_unchanged():
     """Characterization test pinning `feedable_herd_growth`'s exact formula.
 

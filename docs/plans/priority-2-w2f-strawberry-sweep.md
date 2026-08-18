@@ -149,6 +149,14 @@ not, something is wrong with the scoping and the change stops there.
 
 **Done when:** tests pass, D1 byte-identical, no constant added to `constants.py`.
 
+> **W2f-0 RESULT, 2026-08-19 — DONE.** Implemented exactly as specified above, shipping
+> **12** as the last allowed strawberry planting day. `test_strawberry_cutoff_accounts_for_all_four_productions`
+> and `test_one_shot_crop_cutoffs_are_unchanged_by_the_ongoing_crop_fix` added; 330 tests
+> pass. **D1 confirmed byte-identical** to the `be948e1` reference on every seed: `pass`
+> $68,221 (sd $4,874), `mirror` $49,834 (sd $3,311, worst $43,898) — no drift anywhere.
+> No constant added; the formula derives the cutoff from `constants.CROPS` directly. Full
+> account: `docs/project_log.md`'s `[2026-08-19 07:00:00]` entry. **Proceed to W2f-1.**
+
 ---
 
 ### W2f-1 — Screen the small end (seeds 1–3, cheap, decides what gets 8 seeds)

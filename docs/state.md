@@ -84,14 +84,18 @@
 > not occur at S5 ($2,860 total, fits) or S8 (short $160, already covered by W2d)**. Rule 9.
 > W2f's own 3-seed screen tests that for free.
 >
-> **W2f carries one newly-found prerequisite (W2f-0):** `planting_cutoff_passed` is wrong
-> for *ongoing* crops — it uses `first_yield_day` alone and ignores
-> `interval × (max_yield − 1)`, so it currently permits **strawberry planting through day
-> 18** when only day ≤ 13 yields all 4 productions (day 18 yields **1 of 4**, at full $100
-> seed cost plus 11 days of tile and every-other-day watering). **Every prior strawberry
-> measurement in this project ran with this defect, biasing all of them pessimistic.** The
-> fix is provably a no-op on the shipped agent — only TOMATO/STRAWBERRY are `ongoing` and
-> `portfolio._crop_targets` contains neither (verified) — so it carries zero baseline risk.
+> **W2f-0 (the prerequisite) is DONE.** `planting_cutoff_passed` was wrong for *ongoing*
+> crops — it used `first_yield_day` alone and ignored `interval × (max_yield − 1)`, so it
+> permitted **strawberry planting through day 18** when only day ≤ 12 (shipped; the plan's
+> `13` had a one-day gap, resolved in favor of keeping `_DELIVERY_BUFFER_DAYS`' margin)
+> yields all 4 productions (day 18 yielded **1 of 4**, at full $100 seed cost plus 11 days
+> of tile and every-other-day watering). **Every prior strawberry measurement in this
+> project ran with this defect, biasing all of them pessimistic.** Fixed and verified a
+> true no-op on the shipped agent: **D1 baseline is byte-identical to `be948e1`** on every
+> seed (`pass` $68,221 sd $4,874, `mirror` $49,834 sd $3,311, worst $43,898). 330 tests
+> pass. **Next: W2f-1**, the 3-seed small-end screen (S5/S8, additive and
+> carrot-/melon-displacing) using the already-built `sim_strawberry_portfolio.py --round2`
+> harness.
 >
 > W2d and W2g both cleared early; the **2026-08-25** calendar abort applies to W2f.
 > **Recommended alongside: merge `be948e1` to `master` now** rather than holding a proven

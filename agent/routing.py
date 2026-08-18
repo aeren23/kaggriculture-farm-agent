@@ -595,8 +595,30 @@ def refresh_assignments(
 
 def planting_cutoff_passed(crop: str, day: int) -> bool:
     """Section 2.5: stop planting a crop once it cannot mature and sell before
-    the season ends."""
-    return day > _SEASON_DAYS - constants.CROPS[crop]["first_yield_day"] - _DELIVERY_BUFFER_DAYS
+    the season ends.
+
+    W2f-0 (`docs/plans/priority-2-w2f-strawberry-sweep.md` section 3): `first_yield_day`
+    alone is correct for a one-shot crop (WHEAT/CARROT/MELON), which produces once and is
+    done. It undercounts the lead time for an `ongoing` crop (TOMATO/STRAWBERRY), which
+    keeps producing every `interval` days up to `max_yield` times
+    (`_daily_refresh_plants`, `kaggriculture.py`) -- the *last* production, not the
+    first, is what determines whether planting that late is worth it at all. Before this
+    fix, the cutoff let strawberry be planted through day 18, which realizes only 1 of
+    its 4 productions (day 18 -> yields once, at day 28) for the full $100 seed cost and
+    11 days of tile occupancy and every-other-day watering -- a standing 25-75% write-off
+    on the game's most expensive seed, paid in the crew throughput CLAUDE.md names as
+    strawberry's actual binding constraint.
+
+    Provably a no-op on the shipped agent: only TOMATO and STRAWBERRY carry
+    `ongoing: True` in `constants.CROPS`, and `portfolio._crop_targets` never requests
+    either -- verified by the 8-seed D1 baseline staying byte-identical to `be948e1`'s
+    $68,221 (`pass`) / $49,834 (`mirror`) after this change.
+    """
+    crop_info = constants.CROPS[crop]
+    lead_time = crop_info["first_yield_day"]
+    if crop_info["ongoing"]:
+        lead_time += crop_info["interval"] * (crop_info["max_yield"] - 1)
+    return day > _SEASON_DAYS - lead_time - _DELIVERY_BUFFER_DAYS
 
 
 # --------------------------------------------------------------------------
