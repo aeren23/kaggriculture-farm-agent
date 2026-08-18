@@ -5,112 +5,63 @@
 
 **Last updated:** 2026-08-19
 
-> ## ⬤ IN PROGRESS — Priority 2 (strawberry portfolio), branch `priority2-strawberry-portfolio`
+> ## ✔ PRIORITY 2 CLOSED (2026-08-19) -- strawberry line is NO-GO; the safety mechanisms it drove ship on their own merits
 >
-> **Not yet merged to `master`.** Working tree carries: the `_count_plants_lost` telemetry
-> fix, W2a (WATER-tier urgency triage), W2b (crop-weighted + same-day water-flow cap), a
-> need-based hire-reserve/feed-reserve mechanism, **W2d** (need-based land deferral,
-> `agent/portfolio.py::_land_target`), and **W2g**'s corrected `_market_orders` docstring
-> (documentation only — the shipped ordering itself is unchanged), committed as `db8f991`.
-> **328 tests pass. `agent/routing.py`/`tests/test_routing.py` are confirmed byte-identical
-> to `db8f991`** — W2e was attempted and fully reverted (see below), nothing from it shipped.
+> **Branch `priority2-strawberry-portfolio`, HEAD `5619bcc`, not yet merged to `master`.**
+> Working tree: `_count_plants_lost` telemetry fix, W2a (WATER-tier urgency triage), W2b
+> (crop-weighted + same-day water-flow cap), a need-based hire-reserve/feed-reserve
+> mechanism, W2d (need-based land deferral), W2g (corrected `_market_orders` docstring --
+> documentation only, ordering unchanged), and W2f-0 (ongoing-crop planting-cutoff fix).
+> **330 tests pass.**
 >
-> **W2a, W2b, W2d, and W2g are all DONE and closed.** Each was measured to be a genuine
-> no-op or a genuine, verified improvement on the shipped baseline; none costs anything
-> that hasn't been explicitly measured and accepted. **If this branch were submitted
-> today: `pass` scores $68,221 (`master`: $70,915, −$2,694, inside `master`'s own $3,473
-> sd of noise), `mirror` scores $49,834 at sd $3,311, worst seed $43,898 (`master`:
-> $49,212 at sd **$14,132**, worst seed **$30,926**, i.e. `master` itself collapses to
-> ~$31k on 3 of 8 mirror seeds).** The branch is not behind the live submission on the
-> decisive arm — it is meaningfully ahead on consistency, for a small, understood, and
-> accepted cost on `pass`. Full evidence, the two wrong hypotheses ruled out along the way
-> (shared-budget crowd-out, then wheat-market contention), and the confirmed mechanism
-> (a synchronized mirror MILK-market glut under `master`'s ordering) are in
-> `docs/plans/priority-2-w2g-topup-ordering-and-variance.md` and
-> `docs/project_log.md`'s `[2026-08-19 01:30:00]`, `[2026-08-19 03:00:00]`, and
-> `[2026-08-19 04:30:00]` entries.
+> **The strawberry line is closed, NO-GO, decisively measured.** W2f screened
+> `sim_strawberry_portfolio.py`'s existing `ROUND2` candidates at 3 seeds: additive
+> funding (`S5 add`/`S8 add`) never planted a single strawberry tile once land/crew were
+> already saturated by the baseline's own crops (confirms the known finding), and
+> melon-displacement (`S8 <- melon(7)`, `S15 <- melon(0)`) was catastrophic -- large money
+> loss **and** hard-gate violations (`plants_lost_unwatered=12`, `animals_lost_unfed=3`) in
+> both arms. The sole survivor, `S5 no carrot` (carrot-displacing, the smallest and most
+> cash-conservative allocation in the sweep), was promoted to the full 8-seed test:
 >
-> **Commit hygiene resolved.** Working tree matches commit `db8f991` exactly.
+> | | mean | sd | worst seed | health |
+> |---|---|---|---|---|
+> | baseline, mirror | $49,834 | $3,311 | $43,898 | 0/0 |
+> | S5 no carrot, mirror | $44,789 (−$5,045) | $8,847 | $29,829 | 0/0 |
+> | baseline, pass | $68,221 | $4,874 | $61,852 | 0/0 |
+> | S5 no carrot, pass | $64,960 (−$3,261) | $5,472 | $51,432 | 0/0 |
 >
-> **Root cause of the S15-stress-arm failures (strawberry-inclusive portfolios), found and
-> fixed 2026-08-18:** a heavier opening's seed bill can exceed the $3,000 starting bank net
-> of day-0 land, and because every Layer A target is a standing, retried quantity, the
-> shortfall pins cash near $0 for days, collapsing the crew. Fixed via a need-based
-> `_land_target(day, crop_targets)` gate (W2d) that defers the second land quadrant only
-> when `_opening_seed_bill(crop_targets) + LAND_PRICES[0] > STARTING_MONEY` — a genuine
-> no-op on the shipped (strawberry-free) baseline, confirmed byte-identical.
+> **Fully health-clean (0 losses of any kind across all 16 episodes) but loses money in
+> both arms**, mirror's loss exceeding baseline's own sd and mirror variance more than
+> doubling -- fails every clause of the GO bar (beat baseline; sd ≤ $5,000; worst seed
+> ≥ $40,000). Two seeds (2 and 6) account for essentially the entire loss and variance
+> increase; three of eight seeds actually beat baseline outright. **This result used the
+> corrected planting cutoff (W2f-0)** -- every strawberry number before 2026-08-19 in this
+> project's history ran with a defect that under-planted strawberry's true production
+> window, so this is the first strawberry measurement not biased pessimistic, and it still
+> loses. Full account: `docs/plans/priority-2-w2f-strawberry-sweep.md`'s W2f-1/W2f-2 result
+> boxes; `docs/project_log.md`'s `[2026-08-19 08:00:00]` entry.
 >
-> **Under a strawberry-inclusive portfolio (S15 no carrot), the W2d fix works, not fully:**
-> 8 seeds, both arms — mirror money $33,389 → **$44,947** (+$11,558), `plants_lost`
-> 13 → **0**; `pass` money $59,720 → $52,973 (−$6,747, rule-7 sign disagreement,
-> reported not hidden), `animals_lost` 8 → **1**, mirror `animals_lost` 5 → **3** (real
-> progress, not yet 0). **G-4′ is MET** (scoped to the baseline portfolio). The residual
-> animal losses under an actual strawberry load carry forward as **W2e**'s open item.
+> **W2e's redesign is moot** -- its whole justification was conditional on a strawberry
+> portfolio shipping, which will not happen. D2's residual `animals_lost_unfed` (measured
+> at S15, an allocation now known to never ship) is closed as a non-issue rather than left
+> open.
 >
-> **W2e — ATTEMPTED 2026-08-19, REVERTED. G-5′ NOT MET.** Three separate design
-> iterations of a `_seed_orders` tile-capacity clamp were implemented, measured, and
-> each found a genuine, different bug: (1) comparing against a live "empty tiles right
-> now" snapshot punished the shipped agent's *normal* standing seed-purchase backlog
-> (20-28 units sit unplanted almost the entire season by design) as if it were land
-> scarcity, regressing D1 baseline `pass` by ~$10,000 and reintroducing the exact
-> mirror-collapse magnitude (worst seed $30,788) W2g had just eliminated; (2) a
-> speculative addition reserving land for targeted animal structures choked WHEAT seed
-> purchases specifically, breaking `test_raising_the_cow_target_changes_the_realized_herd`
-> (2-3 `animals_lost_unfed` at `cow_target=16`); (3) even the corrected, minimal version
-> exposed the *same* pre-existing day-21 feed-cutoff risk found (and its fix reverted)
-> during W2g, on a *different* seed — reapplying that fix on its own closed the health
-> violation but left D1 still ~$8-10k short, and D2 (`pass`) developed a *new* hard-gate
-> violation (`plants_lost_unwatered=35`, one seed near-total collapse) even with the
-> capacity clamp fully disabled. **`agent/routing.py`/`tests/test_routing.py` confirmed
-> byte-identical to `db8f991`** (`git diff --stat`: no output) — nothing shipped. Full
-> account: `docs/plans/priority-2-cash-crater-recovery.md`'s W2e result box and
-> `docs/project_log.md`'s `[2026-08-19 06:00:00]` entry.
+> **What ships:** W2a, W2b, W2d, W2g, and W2f-0 are all independently verified, closed, and
+> ahead of the live submission on the decisive arm -- `pass` $68,221 (`master`: $70,915,
+> −$2,694, inside `master`'s own $3,473 sd), `mirror` $49,834 at sd $3,311, worst seed
+> $43,898 (`master`: $49,212 at sd **$14,132**, worst seed **$30,926** -- `master` itself
+> collapses to ~$31k on 3 of 8 mirror seeds). **Recommended next step: merge this branch to
+> `master`, then move to gap-analysis Priority 3+.** Nothing further is gated on strawberry.
 >
-> **Carried forward for a future attempt:** the tile-capacity idea is not free to
-> implement — budget for real diagnostic cycles, not a same-day land. It should be
-> **need-based from the start** (gate on `sum(crop_targets) meaningfully exceeding
-> farm_tile_count`, matching `_land_target`'s pattern), since the shipped baseline was
-> never proven to need this protection at all. The day-21 feed-cutoff risk is now known
-> to be triggerable by *any* sufficiently large shift in crop/feed purchase timing, not
-> only the topup ordering that first exposed it — worth fixing on its own merits,
-> independently validated against D2/strawberry (never done so far), before it is
-> needed again as a dependency of something else.
->
-> **Active plan:** `docs/plans/priority-2-w2f-strawberry-sweep.md` (created 2026-08-19).
-> **Next step: W2f, NOT a W2e redesign** — decided on a written profitability analysis:
-> W2e's value is *conditional* on W2f's answer (it only ever helps strawberry portfolios
-> and measurably hurts baseline), and its target — D2's residual `animals_lost_unfed` — was
-> measured at **S15**, whose root cause (opening seed bill $2,860 vs $3,000 bank) **does
-> not occur at S5 ($2,860 total, fits) or S8 (short $160, already covered by W2d)**. Rule 9.
-> W2f's own 3-seed screen tests that for free.
->
-> **W2f-0 (the prerequisite) is DONE.** `planting_cutoff_passed` was wrong for *ongoing*
-> crops — it used `first_yield_day` alone and ignored `interval × (max_yield − 1)`, so it
-> permitted **strawberry planting through day 18** when only day ≤ 12 (shipped; the plan's
-> `13` had a one-day gap, resolved in favor of keeping `_DELIVERY_BUFFER_DAYS`' margin)
-> yields all 4 productions (day 18 yielded **1 of 4**, at full $100 seed cost plus 11 days
-> of tile and every-other-day watering). **Every prior strawberry measurement in this
-> project ran with this defect, biasing all of them pessimistic.** Fixed and verified a
-> true no-op on the shipped agent: **D1 baseline is byte-identical to `be948e1`** on every
-> seed (`pass` $68,221 sd $4,874, `mirror` $49,834 sd $3,311, worst $43,898). 330 tests
-> pass. **Next: W2f-1**, the 3-seed small-end screen (S5/S8, additive and
-> carrot-/melon-displacing) using the already-built `sim_strawberry_portfolio.py --round2`
-> harness.
->
-> W2d and W2g both cleared early; the **2026-08-25** calendar abort applies to W2f.
-> **Recommended alongside: merge `be948e1` to `master` now** rather than holding a proven
-> consistency win behind an uncertain strawberry result (see the W2f plan §5).
->
-> **Do not**: relax `animals_lost_unfed == 0` (attempted three times across this work item
-> now, all reverted); reuse `simulation-results-strawberry-portfolio.md`'s `plants_lost`
-> figures (measured through the now-fixed broken counter); apply a Layer A constant
-> change as a blanket rule without first checking whether the shipped baseline needs it;
-> add another Layer B cash-reallocation mechanism (the seed-6 trace already shows
-> reallocation alone cannot manufacture cash the economy doesn't have); ship a seed- or
-> feed-timing fix validated only against D1 baseline without also checking D2/strawberry
-> (W2e's third iteration is the concrete example of why); or restore `master`'s market-queue
-> ordering to chase its mean (it reintroduces a 3-of-8-seed mirror collapse — see W2g).
-
+> **Do not**: reopen the strawberry line without a materially different funding mechanism
+> than additive or melon-displacement (both eliminated) or a materially different
+> allocation shape than carrot-displacing S5 (the smallest, safest allocation already
+> lost); relax `animals_lost_unfed == 0` (attempted three times across this work item, all
+> reverted); reuse `simulation-results-strawberry-portfolio.md`'s pre-2026-08-19
+> `plants_lost` or money figures (measured through the broken counter and/or the wrong
+> planting cutoff, both now fixed and both biased pessimistic in different ways); or
+> restore `master`'s market-queue ordering to chase its mean (W2g: it reintroduces a
+> 3-of-8-seed mirror collapse).
 ---
 
 > ## ✔ MERGED, REBUILT, AND SUBMITTED — repository, `master`, and the live ladder agree

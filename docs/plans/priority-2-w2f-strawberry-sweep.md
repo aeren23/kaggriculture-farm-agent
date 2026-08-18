@@ -182,6 +182,22 @@ strength alone — four instances in this project's record of a `pass` result fa
 survive contention, plus W2g's finding that `pass` actively rewards the un-throttled
 growth that crashes mirror.
 
+> **W2f-1 RESULT, 2026-08-19 — DONE.** `sim_strawberry_portfolio.py --round2 --quick`
+> (seeds 1–3, both arms). Full table in `docs/project_log.md`'s `[2026-08-19 08:00:00]`
+> entry; summary:
+>
+> | candidate | straw planted | mirror | pass | health |
+> |---|---|---|---|---|
+> | `S5 add` / `S8 add` | **0.0** (never planted — additive funding does not work once land/crew is saturated, confirming the known finding) | n/a | n/a | clean, but not a real strawberry test |
+> | `S5 no carrot` | 4.0 (matches target) | mixed, within noise | positive | **clean, both arms** |
+> | `S8 <- melon(7)` | 6.0 | **−$24,145**, 0/3 | **−$42,048**, 0/3 | **plants_lost=12, both arms** |
+> | `S15 <- melon(0)` | 10–11.7 | **−$3,441**, 0/3 | **−$21,481**, animals_lost=3 | violated |
+>
+> **`S5 no carrot` is the sole survivor.** Melon-displacement is not a viable funding
+> mechanism at either scale tested here — both variants are catastrophic, not merely
+> unprofitable, contradicting the plan's original funding hypothesis (§6.2 of the
+> strawberry doc). **Promoted to W2f-2.**
+
 ---
 
 ### W2f-2 — Promote survivors to 8 seeds, both arms
@@ -203,6 +219,37 @@ Update CLAUDE.md's "Skip tomato and strawberry" line in the same commit (parent 
 **If NO-GO:** record the negative and **close the strawberry line**. W2a/W2b/W2d/W2g ship
 on their own merits — that is the containment this whole plan family was built around — and
 the remaining runway goes to merging and to gap-analysis Priorities 3+.
+
+> **W2f-2 RESULT, 2026-08-19 — DONE. NO-GO.** `sim_strawberry_portfolio.py`, `S5 no
+> carrot` vs. `BASELINE`, 8 seeds, both arms, W2f-0's corrected cutoff active. Per-seed
+> detail: `docs/research/sim_priority2_w2f2_s5_perseed.py`'s output, recorded in
+> `docs/project_log.md`'s `[2026-08-19 08:00:00]` entry.
+>
+> | | mean | sd | worst seed | health |
+> |---|---|---|---|---|
+> | baseline, mirror | $49,834 | $3,311 | $43,898 | 0/0 |
+> | **S5 no carrot, mirror** | **$44,789** (−$5,045) | **$8,847** | $29,829 | **0/0** |
+> | baseline, pass | $68,221 | $4,874 | $61,852 | 0/0 |
+> | **S5 no carrot, pass** | **$64,960** (−$3,261) | $5,472 | $51,432 | **0/0** |
+>
+> **Health is clean in both arms, zero exceptions across all 16 episodes — the cutoff fix
+> (W2f-0) genuinely closed the correctness risk.** But money **loses** on both arms rather
+> than beating baseline, mirror's loss (−$5,045) exceeds baseline's own sd, and mirror
+> variance more than doubles (sd $8,847 vs. $3,311) — failing the GO bar on every count
+> (does not beat baseline; sd $8,847 > $5,000; worst seed $29,829 < $40,000). Per-seed
+> detail shows most seeds close or mixed (three of eight even beat baseline outright:
+> seeds 3, 4, 8) but **seeds 2 and 6 collapse** ($30,404 and $29,829 against baseline's
+> $46,729 and $51,770 on those same seeds) — those two seeds alone explain essentially all
+> of the sd increase and the mean loss. Not investigated further: the plan's own NO-GO
+> branch is to record and close, not diagnose every losing seed, and S5 is already the
+> smallest, most cash-conservative allocation in the sweep — a worse outcome at any larger
+> allocation was already the expectation set by §2's arithmetic.
+>
+> **Verdict: NO-GO. The strawberry line is closed.** W2a/W2b/W2d/W2g ship on their own
+> merits, independently verified throughout this plan family. W2e's redesign is now moot
+> (§1: its value was always conditional on this answer). Remaining runway goes to merging
+> `be948e1`+`5619bcc` and to gap-analysis Priorities 3+, per §5 below and this document's
+> §6/§8.
 
 ---
 
