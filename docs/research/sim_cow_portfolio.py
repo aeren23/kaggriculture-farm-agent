@@ -113,7 +113,7 @@ def _market_orders_with_cows(metrics, farm, private, market_state, intent, day, 
     orders = routing._hire_orders(farm, hour, intent.hire_hands)
     if hour == 1:
         orders += routing._land_orders(farm, intent)
-        orders += routing._animal_orders(metrics, farm, private["shed"], intent)
+        orders += routing._animal_orders(metrics, farm, private, intent)
         orders += routing._seed_orders(metrics, farm, private, intent, day)
     herd_size = sum(1 for row in farm["tiles"] for tile in row if routing._is_animal(tile))
     placed_or_held = herd_size + sum(private["shed"].get(a, 0) for a in ("GOOSE", "SHEEP", "COW"))

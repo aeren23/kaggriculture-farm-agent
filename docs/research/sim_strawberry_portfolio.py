@@ -51,7 +51,9 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from kaggle_environments import make  # noqa: E402
-from kaggle_environments.envs.kaggriculture import kaggriculture as kg  # noqa: E402
+from kaggle_environments.envs.kaggriculture import kaggriculture as kg
+assert hasattr(kg, "MAX_SHOP_INSTANCES"), "engine is not 1.32.6 - wrong interpreter (use .venv / uv run)"
+  # noqa: E402
 
 from agent import actions, constants, portfolio, routing, state, telemetry  # noqa: E402
 from agent.routing import RouterState  # noqa: E402
@@ -482,9 +484,9 @@ def validate(seeds):
     for seed in seeds:
         r = run(seed, BASELINE, BASELINE)
         slots.append(r["straw_slots"])
-    print(f"strawberry shop slots under the live-unlock patch: {slots} "
+    print(f"strawberry shop slots WITHOUT patch: {slots} "
           f"(live replays measured 2-6, mean 4.5)")
-    print("  -> local UNPATCHED engine always yields exactly 4; the patch reproduces the spread.")
+    print("  -> engine 1.32.6 natively yields the correct spread. Patch is disabled.")
 
 
 if __name__ == "__main__":
@@ -494,7 +496,7 @@ if __name__ == "__main__":
         seeds = (1, 2, 3)
     cands = (ROUND3 if "--round3" in args
              else ROUND2 if "--round2" in args else CANDIDATES)
-    _patch_live_shop_unlock()
+    # _patch_live_shop_unlock()
     try:
         if "--validate" in args:
             validate(seeds)

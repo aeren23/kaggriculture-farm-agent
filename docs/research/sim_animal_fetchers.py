@@ -23,6 +23,9 @@ from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from kaggle_environments.envs.kaggriculture import kaggriculture as kg
+assert hasattr(kg, "MAX_SHOP_INSTANCES"), "engine is not 1.32.6 - wrong interpreter (use .venv / uv run)"# noqa: E402
+
 from kaggle_environments import make  # noqa: E402
 
 from agent import constants, telemetry  # noqa: E402

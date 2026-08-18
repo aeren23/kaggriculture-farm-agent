@@ -3,7 +3,64 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-15
+**Last updated:** 2026-08-19
+
+> ## ⬤ IN PROGRESS — Priority 2 (strawberry portfolio), branch `priority2-strawberry-portfolio`
+>
+> **Not yet merged to `master`.** Working tree carries: the `_count_plants_lost` telemetry
+> fix, W2a (WATER-tier urgency triage), W2b (crop-weighted + same-day water-flow cap), a
+> need-based hire-reserve/feed-reserve mechanism, **W2d** (need-based land deferral,
+> `agent/portfolio.py::_land_target`), and **W2g**'s corrected `_market_orders` docstring
+> (documentation only — the shipped ordering itself is unchanged). **328 tests pass.**
+>
+> **W2a, W2b, W2d, and W2g are all DONE and closed.** Each was measured to be a genuine
+> no-op or a genuine, verified improvement on the shipped baseline; none costs anything
+> that hasn't been explicitly measured and accepted. **If this branch were submitted
+> today: `pass` scores $68,221 (`master`: $70,915, −$2,694, inside `master`'s own $3,473
+> sd of noise), `mirror` scores $49,834 at sd $3,311, worst seed $43,898 (`master`:
+> $49,212 at sd **$14,132**, worst seed **$30,926**, i.e. `master` itself collapses to
+> ~$31k on 3 of 8 mirror seeds).** The branch is not behind the live submission on the
+> decisive arm — it is meaningfully ahead on consistency, for a small, understood, and
+> accepted cost on `pass`. Full evidence, the two wrong hypotheses ruled out along the way
+> (shared-budget crowd-out, then wheat-market contention), and the confirmed mechanism
+> (a synchronized mirror MILK-market glut under `master`'s ordering) are in
+> `docs/plans/priority-2-w2g-topup-ordering-and-variance.md` and
+> `docs/project_log.md`'s `[2026-08-19 01:30:00]`, `[2026-08-19 03:00:00]`, and
+> `[2026-08-19 04:30:00]` entries.
+>
+> **Commit hygiene resolved.** Working tree matches commit `2ac7043` exactly plus one
+> docstring-only change to `agent/routing.py::_market_orders` (not yet committed).
+>
+> **Root cause of the S15-stress-arm failures (strawberry-inclusive portfolios), found and
+> fixed 2026-08-18:** a heavier opening's seed bill can exceed the $3,000 starting bank net
+> of day-0 land, and because every Layer A target is a standing, retried quantity, the
+> shortfall pins cash near $0 for days, collapsing the crew. Fixed via a need-based
+> `_land_target(day, crop_targets)` gate (W2d) that defers the second land quadrant only
+> when `_opening_seed_bill(crop_targets) + LAND_PRICES[0] > STARTING_MONEY` — a genuine
+> no-op on the shipped (strawberry-free) baseline, confirmed byte-identical.
+>
+> **Under a strawberry-inclusive portfolio (S15 no carrot), the W2d fix works, not fully:**
+> 8 seeds, both arms — mirror money $33,389 → **$44,947** (+$11,558), `plants_lost`
+> 13 → **0**; `pass` money $59,720 → $52,973 (−$6,747, rule-7 sign disagreement,
+> reported not hidden), `animals_lost` 8 → **1**, mirror `animals_lost` 5 → **3** (real
+> progress, not yet 0). **G-4′ is MET** (scoped to the baseline portfolio). The residual
+> animal losses under an actual strawberry load carry forward as **W2e**'s open item.
+>
+> **Active plan:** `docs/plans/priority-2-cash-crater-recovery.md`. **Next step: W2e**
+> (gate `_seed_orders` on plantable tile capacity, closing D2's residual
+> `animals_lost_unfed`), then **W2f** (the strawberry allocation re-sweep, small end
+> first — S5/S8/S10/S15 — against the now-honest baseline above). W2d and W2g both
+> cleared early; the **2026-08-25** calendar abort applies to W2e/W2f.
+>
+> **Do not**: relax `animals_lost_unfed == 0` (attempted twice this work item, both
+> reverted); reuse `simulation-results-strawberry-portfolio.md`'s `plants_lost` figures
+> (measured through the now-fixed broken counter); apply a Layer A constant change as a
+> blanket rule without first checking whether the shipped baseline needs it; add another
+> Layer B cash-reallocation mechanism (the seed-6 trace already shows reallocation alone
+> cannot manufacture cash the economy doesn't have); or restore `master`'s market-queue
+> ordering to chase its mean (it reintroduces a 3-of-8-seed mirror collapse — see W2g).
+
+---
 
 > ## ✔ MERGED, REBUILT, AND SUBMITTED — repository, `master`, and the live ladder agree
 >

@@ -1123,13 +1123,34 @@ def _market_orders(
 ) -> list[list[str]]:
     """Assemble this turn's market queue, respecting `maxMarketOrdersPerTurn`.
 
-    Order of construction is itself a decision: HIRE first (hour 0 only), then
-    land, then animals, then seeds, then the wheat feed top-up, then sells --
-    land-before-animal is section 6.5's resolved sequencing, and the top-up
-    (section 6.9) goes ahead of the sells so it is not immediately resold by
-    `_sell_orders`' own reserve calculation on the same turn. Enforced here by
-    simply building the list in that order and truncating from the end if it
-    overflows the budget.
+    Order of construction is itself a decision, and it is deliberately NOT `master`'s
+    original land -> animals -> seeds -> topup order. This tree queues HIRE first (hour 0
+    only), then the wheat feed top-up, then land, then animals, then seeds, then sells.
+    Because the engine spends a turn's market queue strictly in order
+    (`kaggriculture.py::_process_market` processes orders index by index, each
+    `_commit_unit` call decrementing `farm["money"]` immediately), queue position is
+    literal same-turn spending priority -- whichever section is queued first gets first
+    claim on the day's cash.
+
+    Putting the top-up first was measured (2026-08-19, `docs/plans/
+    priority-2-w2g-topup-ordering-and-variance.md`) to do far more than protect feed: with
+    growth (land/animals/seeds) queued first instead, herd growth outpaces the shipped
+    baseline's pace enough that, in the mirror arm only, both players' cows start
+    producing milk in the same few-day window and flood the **shared** milk market --
+    price collapses to the $1 floor by day 26 in the traced case, against a stable
+    $239-$249 under this ordering. `master`'s own ordering reproduces that collapse on 3
+    of 8 mirror seeds (sd $14,132 vs this tree's $3,311). Topup-first costs ~$2,694 of
+    `pass`-arm mean relative to `master` -- the price of also functioning, apparently by
+    accident, as a herd-growth-pace throttle that keeps mirror-synchronized production
+    from crashing the game's dominant revenue good. Do not restore `master`'s ordering to
+    "recover" that $2,694 without re-measuring the mirror arm's full per-seed distribution,
+    not just its mean -- see the plan above for the evidence and why a feed-risk-gated
+    compromise was investigated and retired rather than shipped.
+
+    Land-before-animal is section 6.5's original, still-correct reasoning; the top-up
+    ahead of sells (section 6.9) is so it is not immediately resold by `_sell_orders`' own
+    reserve calculation on the same turn. Enforced by simply building the list in this
+    order and truncating from the end if it overflows the budget.
     """
     # Predict feed cost at hour 0 to prioritize it over HIRE ONLY when feed is critically low
     feed_reserve = 0.0

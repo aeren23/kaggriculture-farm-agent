@@ -95,15 +95,16 @@ wheat" or "slightly better sell timing" — they are:
 
 ## 3. Identified Improvement Areas — Prioritized
 
-### Priority 1 (HIGH): Layer B Crew Throughput — `_ANIMAL_FETCHERS`
+### [IMPLEMENTED] Priority 1 (HIGH): Layer B Crew Throughput — `_ANIMAL_FETCHERS`
 
 **The single most measurable, lowest-risk improvement available.**
+*(Update 2026-08-17: Implemented `ANIMAL_FETCHERS=2`, yielding ~$750 lift in simulation. Idle placement backlog dropped from ~212 to ~156 turns. See `simulation-results-animal-fetchers.md` for full details.)*
 
 | aspect | detail |
 |---|---|
 | **Problem** | Only the farmer (unit 0) can fetch animals from the shed. 29.1% of turns carry unplaced animals with empty pastures and 54.6% afternoon idle. |
 | **Change** | Allow first N unassigned units to fetch → sweep `_ANIMAL_FETCHERS` over 1/2/3 |
-| **Expected impact** | +$2,000–4,000 (hypothesis, not measured) |
+| **Expected impact** | +$2,000–4,000 (hypothesis, not measured) → **Actual Impact:** ~$750 |
 | **Risk** | Low — preserve "no other assignment this turn" condition; animal losses are a hard gate |
 | **Why first** | Cheap, measurable, no architectural change. And: it **unblocks** Priority 2 — if the crew ceiling moves, strawberry becomes re-testable |
 
