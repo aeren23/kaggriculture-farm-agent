@@ -1,9 +1,16 @@
 # Plan — Priority 3: Opening Sequence (land deferral & crew ramp)
 
 **Created:** 2026-08-19 · **Author:** Claude Code · **Source:** `docs/research/strategic_gap_analysis.md` §3 Priority 3
-**Status:** READY TO EXECUTE — **but scoped down hard after verification.** Most of this
-priority is already measured and closed; see §1 before planning any work against it.
-**Branch:** new branch off `master` @ `3cfa5a8` · **Tree state:** 330 tests pass
+**Status:** **CLOSED, 2026-08-19 — both halves resolved, P3-0/P3-1/P3-2 all executed same
+day.** Crew ramp dead (P3-0, a record correction — it was already measured 2026-08-15).
+Land target swept in both directions and optimal at the shipped value (P3-1, decisive
+NO-GO on `= 1`). The one remaining Layer B lever, multi-turn HIRE spikes, implemented,
+measured, and reverted (P3-2) — its trigger condition is shown to be effectively
+unreachable on the shipped baseline, so there is nothing live left for it to protect.
+**No code shipped from this plan** — `agent/constants.py`'s `LAND_TARGET_QUADRANTS`
+evidence block is the only durable change (comment only, value unchanged at 2, from P3-1's
+closeout). Full detail in each workstream's result box below.
+**Branch:** `master` @ `d5f27d2` · **Tree state:** 330 tests pass
 
 > **Rules:** CLAUDE.md rules 1–9 apply in full. Binding hardest here: **rule 9** (a figure
 > measured at one scale does not transfer — it applies to this project's *own prior
@@ -232,6 +239,59 @@ moot and the answer is no.
 **NO-GO:** record it; the crew ceiling is then established as structural rather than a
 hiring-policy artifact, which is itself worth knowing for any future Layer B work.
 
+> **P3-2 RESULT, 2026-08-19 — IMPLEMENTED, MEASURED, REVERTED. NO-GO, and it refutes the
+> priority's own working hypothesis, not just this mechanism.**
+>
+> **Implemented exactly as specified above.** `_hire_spike_orders` (a separate, additive
+> HIRE call at hour 1, gated on `_growing_tile_weight(farm) >= n_units * _CROP_TILES_PER_UNIT`
+> — the same condition `_can_plant` uses to refuse further planting — continuing the day's
+> existing fib-cost sequence, spending only the budget left over after land/animal/seed
+> orders, positioned to displace only that turn's `SELL` orders if the queue overflows).
+> `HIRE_SPIKE_CEILING = 14` added to `constants.py`. 4 new tests, 334 total pass.
+>
+> **8-seed, both-arm measurement (`docs/research/sim_priority3_p32_hire_spike.py`):
+> byte-identical to the control in every single figure, both arms** — mean, sd, worst
+> seed, health, and **`peak_used` pinned at 37 in all 32 runs, spike or no spike**.
+> `spikes=[0,0,0,0,0,0,0,0]` for every seed in both arms: the mechanism never fired once.
+>
+> **Traced why, rather than accepting the null result at face value (rule 6's "impossibly
+> unchanged" side)** (`docs/research/sim_priority3_p32_trigger_trace.py`, baseline seed 1,
+> `pass`): the trigger condition came within 1 unit of firing on exactly one day out of
+> 30 (day 2, `plant_weight=37` against a temporarily-lowered `crop_cap=36` because
+> `n_units` had dropped to 9 that morning) — and even then, the extra hand was blocked by
+> the same early-game cash scarcity W2d already diagnosed, not by anything the spike
+> mechanism could fix. **On every other day, the gap between actual plant-tile usage and
+> the crop-tile cap ran 14 to 44 units wide** — nowhere close to binding.
+>
+> **This means the premise behind P3-2 (and arguably behind all of Priority 3's remaining
+> land/crew framing) was wrong: `_CROP_TILES_PER_UNIT` was never the mechanism producing
+> §2.3's 37-tile plateau on the shipped baseline.** Plant-tile count alone never
+> approaches it; the 37 figure (plants **+ structures**) is instead a natural equilibrium
+> of crop *targets* (W16/C14/M15 = 45, with CARROT dropping out after
+> `STEADY_STATE_DAY`), each crop's own planting cutoff, and the replant cycle time after
+> each harvest — not a crew-imposed ceiling that more hands could relieve. P3-1's
+> catastrophic result at `LAND_TARGET_QUADRANTS = 1` is not in tension with this: that
+> failure came from **animal structures losing physical space** to a shrunk land pool
+> (a hard area constraint), not from crew throughput — the two P3 measurements diagnose
+> two different constraints (area vs. targets-and-cycling), and neither one is "not enough
+> hands."
+>
+> **Reverted rather than kept as free insurance**, unlike W2a/W2b's precedent: those
+> mechanisms are inert on the shipped baseline but do something under a real, still-live
+> stress scenario (S15). This mechanism's trigger is now shown to be effectively
+> unreachable under **every** scenario this project currently measures — Priority 2
+> (strawberry) is closed, and P3-1 already closed the land-target axis — so there is no
+> live scenario left for it to protect, and its complexity earns nothing. `git checkout --
+> agent/constants.py agent/routing.py tests/test_constants.py tests/test_routing.py`
+> restored all four files to `d5f27d2` exactly (confirmed via `git diff --stat`, no
+> output); 330 tests pass.
+>
+> **Priority 3 is now CLOSED in full**, both halves: crew ramp dead (P3-0), land target
+> swept and optimal at the shipped value (P3-1), and the one remaining Layer B lever
+> (P3-2) shown to have no live trigger condition to act on. No further Priority 3 work is
+> warranted without a change elsewhere in the codebase that would make crew throughput —
+> rather than targets, cutoffs, or land area — the actual binding constraint.
+
 ---
 
 ## 4. What NOT to do
@@ -261,12 +321,15 @@ hiring-policy artifact, which is itself worth knowing for any future Layer B wor
 
 ## 6. Closeout (rule 8)
 
-- [ ] `docs/research/strategic_gap_analysis.md` — Priority 3 status corrected (P3-0)
-- [ ] `docs/state.md` — overwritten to post-decision status
-- [ ] `docs/project_log.md` — appended per `docs/rules/logging-standards.md`
-- [ ] Results doc under `docs/research/` with per-seed distributions if P3-1 or P3-2 runs
-- [ ] `agent/constants.py` — `LAND_TARGET_QUADRANTS`' evidence block extended with the
-      1-vs-2 result **whichever way it goes** (the block currently records only 2-vs-3)
+- [x] `docs/research/strategic_gap_analysis.md` — Priority 3 status corrected (P3-0)
+- [x] `docs/state.md` — overwritten to post-decision status
+- [x] `docs/project_log.md` — appended per `docs/rules/logging-standards.md` (three
+      entries: P3-0/scoping, P3-1, P3-2)
+- [x] Results docs under `docs/research/`: `sim_priority3_land_utilization.py`,
+      `sim_priority3_p31_land_target_1.py`, `sim_priority3_p32_hire_spike.py`,
+      `sim_priority3_p32_trigger_trace.py`
+- [x] `agent/constants.py` — `LAND_TARGET_QUADRANTS`' evidence block extended with the
+      1-vs-2 result from P3-1 (NO-GO on `= 1`)
 
 `docs/project_plan.md` has no Priority-3 row; this line is tracked through this
 `docs/plans/priority-3/` directory, matching how Priority 2 was tracked.

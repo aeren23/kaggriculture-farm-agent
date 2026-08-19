@@ -70,10 +70,30 @@
 > confirmed optimum) — no further land-target work is warranted.**
 > `agent/constants.py`'s `LAND_TARGET_QUADRANTS` evidence block extended with this result.
 >
-> **Per the plan's own recommendation, stopped here rather than defaulting into P3-2**
-> (multi-turn HIRE spikes — real Layer B risk, explicitly gated on beating Priorities 4/5
-> for the remaining runway, not started). **Next decision: P3-2, or move to gap-analysis
-> Priority 4 (sell timing) / Priority 5 (sheep allocation) instead.**
+> **P3-2 (multi-turn HIRE spikes) also ran 2026-08-19, at the user's request to close
+> Priority 3 fully: implemented, measured, and reverted.** `_hire_spike_orders` fired
+> under the exact condition `_can_plant` uses to refuse further planting
+> (`_growing_tile_weight >= n_units × _CROP_TILES_PER_UNIT`) — 8 seeds, both arms, result
+> **byte-identical to control in every figure**, `peak_used` pinned at 37 with or without
+> the spike, and `spikes=[0]×8` in both arms: the mechanism never fired. Traced why
+> (`sim_priority3_p32_trigger_trace.py`) rather than accepting the null result at face
+> value: the trigger came within 1 unit of firing on exactly 1 of 30 days, and even then
+> was blocked by the same early-game cash scarcity W2d already diagnosed — every other day
+> ran 14–44 units of slack. **This refutes the working hypothesis behind P3-2 itself:
+> `_CROP_TILES_PER_UNIT` was never the mechanism producing the 37-tile plateau.** That
+> figure (plants + structures) is a natural equilibrium of crop targets, per-crop planting
+> cutoffs, and replant-cycle timing — not a crew ceiling more hands could relieve. (P3-1's
+> catastrophic result at `= 1` is not in tension with this: that failure was animal
+> structures losing physical *area*, not crew throughput — two different constraints.)
+> Reverted rather than kept as insurance (unlike W2a/W2b, which protect a still-live S15
+> stress scenario): with Priority 2 closed and P3-1 done, there is no live scenario left
+> for this trigger to ever fire in. `git checkout` restored all four touched files to
+> `d5f27d2` exactly; 330 tests pass.
+>
+> **Priority 3 is CLOSED, in full, both halves.** No further work is warranted here without
+> a change elsewhere that makes crew throughput — rather than targets, cutoffs, or land
+> area — the actual binding constraint. **Next: gap-analysis Priority 4 (sell timing) or
+> Priority 5 (sheep allocation).**
 >
 > **Do not**: reopen the strawberry line without a materially different funding mechanism
 > than additive or melon-displacement (both eliminated) or a materially different
