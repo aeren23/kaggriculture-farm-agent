@@ -133,27 +133,45 @@ health-safe took five separate implement-measure cycles.)*
 | **Expected impact** | +$7k to +$25k (arithmetic projection, bracket-dependent — premium erodes as we climb) → **Actual: −$5,045 (mirror) / −$3,261 (pass) at the smallest allocation tested, both arms, 8 seeds.** |
 | **Risk** | Medium-high — this is not a constant change, it needs code restructuring |
 
-### [PARTIALLY IMPLEMENTED] Priority 3 (HIGH): Opening Sequence — Land Deferral & Crew Ramp
+### [MOSTLY CLOSED] Priority 3 (HIGH): Opening Sequence — Land Deferral & Crew Ramp
 
 **A concrete, measurable inefficiency.**
-*(Update 2026-08-19: the land-deferral half was built as W2d during the Priority 2 line —
-`_land_target(day, crop_targets)`, `agent/portfolio.py` — but it is deliberately **need-based**,
-not a universal day-7 defer: it only defers while the opening seed bill would exceed the
-starting bank, which the shipped 3-crop baseline never does ($2,640 vs. $3,000, $360 to
-spare — verified byte-identical to no-deferral). So **this priority's original universal
-framing ("top agents defer to day 7" as a blanket rule) is still open** — W2d proved a
-blanket version actively *regresses* the baseline (introduced `animals_lost_unfed` where
-none existed) when it was tried and reverted the same day, which is direct evidence against
-the universal framing, not merely an untested alternative. The **crew ramp schedule half is
-untouched**. See `docs/plans/priority-2-cash-crater-recovery.md`'s W2d section for the full
-account and the blanket-vs-need-based finding before attempting a broader version here.)*
+**Plan:** [`docs/plans/priority-3/opening-sequence.md`](../plans/priority-3/opening-sequence.md)
+*(Update 2026-08-19, revised twice the same day — read the second revision, the first was wrong.)*
+
+**Crew ramp half — DEAD, measured and rejected 2026-08-15.** *(An earlier version of this
+note, written during the Priority 2 closeout, said the crew ramp was "untouched." That was
+wrong and is corrected here.* `docs/research/simulation-results-strawberry-portfolio.md` §3
+is titled "Hire ramp — REJECT, and the premise was a peak-vs-mean misreading".) Both the
+mechanism and the premise fail: `hire flat 12` and `hire flat 14` are **byte-identical** to
+flat 10, because `_hire_orders` returns `[]` unless `hour == 0` and issues at most
+`MAX_MARKET_ORDERS_PER_TURN` = 10 there; and the "peak 14" premise is a peak-vs-mean
+misreading — `_end_of_day` clears hands nightly, so on **mean hands hired per day the top
+band is 8.8 and we are 9.9**. Every downward ramp also loses (−$439 to −$2,761). **Do not
+re-sweep `hire_hands`.**
+
+**Land deferral half — mostly closed.** The blanket "defer to day 7" rule this section
+proposes was implemented, measured, and **reverted the same day** (W2d): it introduced
+`animals_lost_unfed` 0→3 mirror / 0→12 `pass` on a baseline that had none. What shipped
+instead is a **need-based** gate (`portfolio._land_target`) that only defers when the
+opening seed bill would exceed the starting bank — a provable no-op on the shipped 3-crop
+baseline. `LAND_TARGET_QUADRANTS = 3` was separately measured and loses in both arms.
+**`= 1` is the one axis never measured** and is the plan's P3-1.
+
+**New finding that redirects this priority** (`docs/research/sim_priority3_land_utilization.py`,
+3 seeds, both arms): the premise is confirmed — ~27 of 50 tiles sit empty at midday every
+day — **but peak tiles used is exactly 37 in all six runs**, identical regardless of seed or
+arm. That is a structural ceiling that is neither the land cap (50) nor the crop-tile cap
+(44 weighted + ~10 structures). **Land is not what binds; crew throughput is** (only
+`_GROWER_SHARE` 0.35 × 11 ≈ 3 units are reserved growers). Deferring or shrinking land
+treats the symptom.
 
 | aspect | detail |
 |---|---|
-| **Problem** | We buy land day 0 ($1k of $3k bank) on a quadrant our crew can't fill (30 tiles empty daily). Top agents defer to day 7. We hire flat 10 from day 0 ($143/day); top agents ramp. |
-| **Change** | Defer `_LAND_TARGET_QUADRANTS` timing; implement crew ramp schedule |
-| **Expected impact** | +$1k–3k (cash flow optimization) + better early-game seed funding |
-| **Risk** | Low — Layer A constant changes |
+| **Problem** | We buy land day 0 ($1k of $3k bank) on a quadrant our crew can't fill (30 tiles empty daily). Top agents defer to day 7. We hire flat 10 from day 0 ($143/day); top agents ramp. **Idle-tile half confirmed (~27/50 empty daily); "top agents ramp" half disproven (they hire 8.8/day, we hire 9.9).** |
+| **Change** | ~~Defer `_LAND_TARGET_QUADRANTS` timing; implement crew ramp schedule~~ → **What remains: sweep `LAND_TARGET_QUADRANTS = 1` (never tested), and optionally multi-turn HIRE *spikes* (distinct from the rejected ramp — see the plan's P3-2 and its rule-9 correction: the prior rejection priced a permanent 14-crew at $29,580/season when a single-day spike is $843 marginal).** |
+| **Expected impact** | ~~+$1k–3k~~ → **materially less.** That figure covered both halves; one is refuted and the other is one cheap sweep from being fully swept. |
+| **Risk** | Low for P3-1 (Layer A constant). Medium for P3-2 (Layer B, competes with Priorities 4/5 for runway rather than automatically preceding them). |
 
 ### Priority 4 (MEDIUM): Sell Timing Optimization
 

@@ -7,8 +7,9 @@
 
 > ## ✔ PRIORITY 2 CLOSED (2026-08-19) -- strawberry line is NO-GO; the safety mechanisms it drove ship on their own merits
 >
-> **Branch `priority2-strawberry-portfolio`, HEAD `5619bcc`, not yet merged to `master`.**
-> Working tree: `_count_plants_lost` telemetry fix, W2a (WATER-tier urgency triage), W2b
+> **MERGED to `master` 2026-08-19** — fast-forward `45056c6` → `3cfa5a8`, 46 files,
+> 330 tests pass on `master`. (Branch `priority2-strawberry-portfolio` retained.)
+> Shipped: `_count_plants_lost` telemetry fix, W2a (WATER-tier urgency triage), W2b
 > (crop-weighted + same-day water-flow cap), a need-based hire-reserve/feed-reserve
 > mechanism, W2d (need-based land deferral), W2g (corrected `_market_orders` docstring --
 > documentation only, ordering unchanged), and W2f-0 (ongoing-crop planting-cutoff fix).
@@ -49,9 +50,24 @@
 > **What ships:** W2a, W2b, W2d, W2g, and W2f-0 are all independently verified, closed, and
 > ahead of the live submission on the decisive arm -- `pass` $68,221 (`master`: $70,915,
 > −$2,694, inside `master`'s own $3,473 sd), `mirror` $49,834 at sd $3,311, worst seed
-> $43,898 (`master`: $49,212 at sd **$14,132**, worst seed **$30,926** -- `master` itself
-> collapses to ~$31k on 3 of 8 mirror seeds). **Recommended next step: merge this branch to
-> `master`, then move to gap-analysis Priority 3+.** Nothing further is gated on strawberry.
+> $43,898 (the pre-merge `master`: $49,212 at sd **$14,132**, worst seed **$30,926** --
+> it collapsed to ~$31k on 3 of 8 mirror seeds). **MERGED to `master` 2026-08-19**
+> (fast-forward `45056c6` → `3cfa5a8`, 46 files, 330 tests pass on `master`). Nothing
+> further is gated on strawberry.
+>
+> **Active line: Priority 3 (opening sequence)** — plan at
+> `docs/plans/priority-3/opening-sequence.md`. **Verified before planning: ~80% of it is
+> already closed.** The crew-ramp half is dead (measured and rejected 2026-08-15 — `hire
+> flat 12/14` are byte-identical to 10 because `_hire_orders` is hour-0-only and caps at 10,
+> and the "top agents ramp to 14" premise is a peak-vs-mean misreading: they hire **8.8**
+> hands/day, we hire **9.9**). The land half is mostly closed too (blanket day-7 deferral
+> measured and reverted as W2d; `LAND_TARGET_QUADRANTS = 3` measured and loses). **What
+> remains: `LAND_TARGET_QUADRANTS = 1`, never measured** (P3-1, hours), and optionally
+> multi-turn HIRE *spikes* (P3-2, medium risk, explicitly competing with Priorities 4/5 for
+> runway rather than preceding them). **New finding:** ~27 of 50 tiles sit empty at midday
+> daily, but peak tiles used is **exactly 37 in all six runs** — a structural ceiling that
+> is neither the land cap (50) nor the crop-tile cap (~54). **Land is not what binds; crew
+> throughput is.**
 >
 > **Do not**: reopen the strawberry line without a materially different funding mechanism
 > than additive or melon-displacement (both eliminated) or a materially different

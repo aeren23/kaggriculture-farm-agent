@@ -1,0 +1,257 @@
+# Plan — Priority 3: Opening Sequence (land deferral & crew ramp)
+
+**Created:** 2026-08-19 · **Author:** Claude Code · **Source:** `docs/research/strategic_gap_analysis.md` §3 Priority 3
+**Status:** READY TO EXECUTE — **but scoped down hard after verification.** Most of this
+priority is already measured and closed; see §1 before planning any work against it.
+**Branch:** new branch off `master` @ `3cfa5a8` · **Tree state:** 330 tests pass
+
+> **Rules:** CLAUDE.md rules 1–9 apply in full. Binding hardest here: **rule 9** (a figure
+> measured at one scale does not transfer — it applies to this project's *own prior
+> rejection* of the crew ramp, see §2.3), **rule 7** (both arms; mirror decisive; a sign
+> disagreement is the finding), and **rule 6** as re-learned in W2g — **every report states
+> mean, sd, and worst seed**, never a mean alone.
+
+---
+
+## 1. Verdict up front — this priority is ~80% already closed
+
+Priority 3 has two halves. **One is dead, and most of the other is too.** Verified against
+the code and the existing measurement record before writing this plan, not assumed:
+
+| half | status |
+|---|---|
+| **Crew ramp** ("top agents ramp to 14, we sit at flat 10") | **DEAD — measured and rejected 2026-08-15.** Both the mechanism and the premise were wrong. §2.1 |
+| **Land deferral** ("defer the day-0 quadrant to day 7") | **Mostly dead.** Blanket day-7 deferral was implemented, measured, and reverted (W2d); `LAND_TARGET_QUADRANTS = 3` was measured and loses. §2.2 |
+| **What genuinely remains** | One untested Layer A axis (`LAND_TARGET_QUADRANTS = 1`) and one untested Layer B mechanism (multi-turn HIRE spikes), the latter carrying a rule-9 correction to our own prior rejection. §3 |
+
+**Recommendation:** run **P3-1** (hours, closes the last cheap axis), then **stop and
+reassess against Priorities 4/5** rather than automatically proceeding to P3-2. The gap
+analysis's "+$1k–3k expected impact" was written when both halves looked open; with the
+ramp half refuted, the realistic remaining upside is a fraction of that.
+
+### 1.1 Correction to the record — my own, from earlier today
+
+`strategic_gap_analysis.md`'s Priority 3 update (written 2026-08-19, during the Priority 2
+closeout) states *"The **crew ramp schedule half is untouched**."* **That is wrong.** The
+crew ramp was measured on 2026-08-15 and rejected —
+`docs/research/simulation-results-strawberry-portfolio.md` §3, whose title is literally
+"Hire ramp — REJECT, and the premise was a peak-vs-mean misreading." P3-0 below corrects
+the gap analysis. Flagged prominently because an uncorrected "untouched" would send the
+next session to re-run a sweep that already has an answer.
+
+---
+
+## 2. What was already measured, and what it actually says
+
+### 2.1 Crew ramp — refuted on both the mechanism and the premise
+
+**`hire_hands > 10` is structurally unreachable.** `_hire_orders` returns `[]` unless
+`hour == 0`, and at hour 0 issues at most `MAX_MARKET_ORDERS_PER_TURN` = 10 orders.
+Measured consequence: `hire flat 12` and `hire flat 14` are **byte-identical** to flat 10
+($53,552 in all three). Two candidates were included specifically so the artifact could not
+hide as a single unexplained null.
+
+**The premise was a peak-vs-mean misreading.** `_end_of_day` clears `farm["hands"] = []`
+every night, so the dataset's "peak_crew = 14" is a **single-day maximum**, not a standing
+crew. On the comparable quantity — mean hands hired per day — **the top band is 8.8 and we
+are 9.9. We already hire more per day than they do.**
+
+**Downward ramps lose too:** ramp A `6→10→14` −$992, ramp B `8→12→14` −$2,761, ramp C
+`6→8→12→16` −$439 (mirror, seeds 1–3). Every schedule hiring fewer than 10 early loses;
+the high ends all clamp to 10, so those were really tests of *reducing* early hiring.
+
+**Flat 10 stands, measured in both directions.** Do not re-sweep `hire_hands`.
+
+### 2.2 Land deferral — the blanket rule was tried and regressed
+
+| variant | status |
+|---|---|
+| **Blanket "defer to day 7 for every portfolio"** — Priority 3's literal proposal | **Implemented, measured, reverted same day (W2d).** Introduced `animals_lost_unfed` where the baseline had none: 0→3 mirror, 0→12 `pass`, across 8 seeds. Direct evidence against the universal framing, not merely an untested alternative. |
+| **Need-based deferral** (`_opening_seed_bill + LAND_PRICES[0] > STARTING_MONEY`) | **Shipped** as `portfolio._land_target`. A provable no-op on the shipped 3-crop baseline ($2,640 opening vs. $3,000 bank, $360 spare) — it exists for portfolios that need it, and the one that did (S15 strawberry) is now closed. |
+| **`LAND_TARGET_QUADRANTS = 3`** | **Measured, loses** under two configurations: −$900 to −$7,520 (`pass`), −$862 to −$10,205 (mirror), and **breaks the health gate outright vs. mirror** at the larger figure. |
+| **`LAND_TARGET_QUADRANTS = 1`** | **NEVER MEASURED.** The one open axis. §3. |
+
+### 2.3 New measurement for this plan — the constraint is crew, not land
+
+`docs/research/sim_priority3_land_utilization.py`, shipped `portfolio.decide`, midday
+sample, 3 seeds, both arms:
+
+| arm | unlocked | **peak tiles used** | mean used | mean empty |
+|---|---|---|---|---|
+| mirror | 50 | **37, 37, 37** | 22.9 | 27.0 |
+| `pass` | 50 | **37, 37, 37** | 23.1 | 26.8 |
+
+**Two things stand out.**
+
+**(a) Priority 3's premise is confirmed — we cannot fill the land we own.** ~27 of 50 tiles
+sit empty at midday, every day, in both arms. That is the "30 tiles empty daily" the gap
+analysis cites, independently reproduced.
+
+**(b) But peak usage is `37` in all six runs, identical.** That is not a stochastic outcome
+— it is a **structural ceiling**, and it is *not* the land cap (50) and *not* the crop-tile
+cap (`_CROP_TILES_PER_UNIT` 4 × 11 units = 44 weighted, plus ~10 structures ≈ 54 > 50).
+Something binds at 37 before either. The candidate is **crew throughput**: only
+`_GROWER_SHARE` 0.35 × 11 = **3 units** are reserved growers, and every planted tile then
+needs watering every day (or every other day for ongoing crops) from the same crew.
+
+**This redirects the priority.** Deferring or shrinking land treats the *symptom* (idle
+tiles); the *constraint* is how many tiles 11 units can plant and keep watered. That is
+Priority 1's territory (crew throughput), which is where any large remaining gain in this
+area lives — and it is worth stating plainly rather than spending the runway re-timing a
+purchase that is not what binds.
+
+---
+
+## 3. The work
+
+### P3-0 — Correct the record (documentation, no code, minutes)
+
+Fix `strategic_gap_analysis.md`'s Priority 3 update: replace *"The crew ramp schedule half
+is untouched"* with the §2.1 finding and a pointer to
+`simulation-results-strawberry-portfolio.md` §3. Add the §2.3 utilization measurement so
+the "30 tiles empty daily" claim has a reproducible source inside this repo rather than
+only an external dataset.
+
+**Done when:** no document still describes the crew ramp as unmeasured.
+
+> **P3-0 DONE, 2026-08-19.** `strategic_gap_analysis.md`'s Priority 3 section rewritten:
+> heading `[PARTIALLY IMPLEMENTED]` → `[MOSTLY CLOSED]`, the false "crew ramp untouched"
+> claim replaced with §2.1's finding (and the correction itself flagged in place, so the
+> error is visible rather than silently overwritten), the land half's real status recorded,
+> §2.3's utilization finding added, and the "+$1k–3k" impact estimate explicitly retired.
+> The section now links to this plan.
+
+---
+
+### P3-1 — `LAND_TARGET_QUADRANTS = 1` vs. the shipped 2 (Layer A, cheap, the last open axis)
+
+**The only genuinely untested cheap axis in this priority.** `constants.py`'s own evidence
+block argues *"more land is more watering obligation with no more hands"* and swept 2 vs 3
+— but never 2 vs 1, so the argument was only ever tested in the direction it already
+disfavoured.
+
+**Change:** none shipped yet — this is a **planning-pass measurement first**, per the
+established pattern (`docs/research/sim_*` scripts wrap `portfolio.decide`'s output via
+`dataclasses.replace`; they do not edit `agent/portfolio.py`). Only if it wins does a
+constant change follow.
+
+**The evidence cuts both ways, and that is why it needs measuring rather than reasoning:**
+- **For 1:** mean utilization is **22.9 / 50** — below a single quadrant's 25 tiles. The
+  second quadrant costs **$1,000 of a $3,000 opening bank** at the moment cash is tightest,
+  and a more compact farm shortens every walk, which directly relieves the crew-throughput
+  constraint §2.3 identifies as binding.
+- **Against 1:** **peak** usage is 37, so a 25-tile cap would clip real, used capacity by
+  ~12 tiles at the peak. Whether that costs more than the $1,000 plus the travel saving is
+  exactly the open question.
+
+**Measurement:** 8 seeds, **both arms**, shipped baseline portfolio. Report **mean, sd,
+worst seed**, `plants_lost_unwatered`, `animals_lost_unfed`, peak herd, and peak tiles used.
+
+**GO if:** mirror is neutral-or-better **and** `animals_lost_unfed == 0` and
+`plants_lost_unwatered == 0` **and** mirror sd does not worsen (W2g's distribution clause —
+sd ≤ $5,000, worst seed ≥ $40,000 against the current $49,834 / $3,311 / $43,898 baseline).
+**NO-GO:** record the negative and close the land axis entirely — with 1 and 3 both
+measured against 2, the axis is then fully swept and needs no further attention.
+
+**If the arms disagree in sign:** report it and decide on mirror + health, per rule 7 and
+the four-instance precedent. Do not average.
+
+---
+
+### P3-2 — Multi-turn HIRE spikes (Layer B, medium risk, **conditional and competing**)
+
+**Do not start this without an explicit decision that it beats Priorities 4/5 for the
+remaining runway.** It is the only mechanism that could raise §2.3's 37-tile ceiling, but
+it is a real Layer B change in a codebase where the last such line needed five
+implement-measure cycles to become merely health-safe.
+
+**The rule-9 correction that reopens it at all.** The 2026-08-15 rejection priced the
+upward direction as *"a full season at 14 would cost $29,580 — 58% of our entire output."*
+**That prices a permanent 14-hand crew. The top band's behaviour is a spike**, and the cost
+resets daily (`_hire_cost` is `fib(hires_today)`, cleared each night). Correctly scaled:
+
+| | cost |
+|---|---|
+| 10 hands (shipped), per day | $143 |
+| 14 hands, per day | $986 |
+| **marginal 10→14 for ONE day** | **$843** |
+| **three such spike days, all season** | **$2,529** |
+
+$2,529 against a ~$50k output is a very different proposition from $29,580. **This is the
+same shape of error rule 9 names, made by this project against its own hypothesis** — a
+figure computed at season scale used to reject a proposal made at single-day scale. It does
+not resurrect the *ramp* (§2.1's byte-identical and downward-ramp results stand), but the
+*spike* was never actually priced correctly, and therefore never actually tested.
+
+**What it requires — all three, and the second is the real risk:**
+1. Lift `_hire_orders`' `hour != 0` guard so HIRE can be issued across more than one turn.
+2. **Find queue room.** At hour 0 the queue is HIRE (up to 10) + sells; at hour 1 it is
+   land/animals/seeds/top-up/sells. Extra HIRE orders compete for the same 10 slots, and
+   W2g established that queue *position is spending priority* — so this cannot be added
+   without deciding what it displaces, and measuring that.
+3. Decide **which days** spike. A spike is only worth $843 if it lands on a day with the
+   work to absorb it (mass planting in the opening, or a harvest peak). An unconditional
+   spike is just the rejected flat-14 with extra steps.
+
+**Measurement:** 8 seeds, both arms, plus the peak-tiles-used metric from §2.3 — the whole
+hypothesis is that the 37 ceiling moves. If tiles-used does not rise, the money question is
+moot and the answer is no.
+
+**GO if:** peak tiles used rises **and** mirror money improves **and** health stays clean
+**and** mirror sd does not worsen.
+**NO-GO:** record it; the crew ceiling is then established as structural rather than a
+hiring-policy artifact, which is itself worth knowing for any future Layer B work.
+
+---
+
+## 4. What NOT to do
+
+| temptation | why not |
+|---|---|
+| Re-sweep `hire_hands` flat values or ramps | §2.1. Measured in both directions 2026-08-15; 12 and 14 are byte-identical to 10 by construction, every downward ramp loses. |
+| Implement "defer land to day 7" as a blanket rule | §2.2. Already implemented, measured, and reverted — it introduced animal deaths the baseline did not have. |
+| Re-test `LAND_TARGET_QUADRANTS = 3` | Measured under two configurations; loses in both, and breaks the health gate vs. mirror in one. |
+| Treat idle tiles as a *land* problem | §2.3: peak usage is pinned at 37 in all six runs regardless of seed or arm. Land (50) is not what binds; crew throughput is. |
+| Cite "+$1k–3k expected impact" as this priority's remaining value | That figure covered both halves. One is refuted; the other is one cheap sweep away from being fully swept. |
+| Ship P3-1 on a mean alone | W2g. Mean, sd, worst seed — every report. |
+
+---
+
+## 5. Risks
+
+| # | risk | mitigation |
+|---|---|---|
+| R1 | P3-1's 3-seed utilization evidence is thin for a shipping decision | P3-1 itself measures at 8 seeds, both arms. §2.3 is scoping evidence for *whether to look*, explicitly not the decision. |
+| R2 | `peak_used = 37` identical across six runs might be a measurement artifact (midday-only sample) | If P3-1 or P3-2 depends on the number, re-measure across all hours before acting on it. It is used here only qualitatively ("something below 50 binds"), which the mean-empty figure independently supports. |
+| R3 | P3-2 displaces market-queue slots and silently costs more than it gains | W2g's finding that queue position *is* spending priority makes this the predictable failure mode; the plan requires measuring what it displaces, not just whether hands increase. |
+| R4 | Runway — entry deadline **2026-09-23**, final **2026-09-30** | P3-0 is minutes, P3-1 is hours. P3-2 is explicitly gated on beating Priorities 4/5 for the remaining time, not assumed to precede them. |
+| R5 | Sunk-cost pull toward P3-2 because the rule-9 correction is satisfying | The correction shows the prior rejection was *mis-priced*, not that the spike works. Those are different claims and the plan states only the first. |
+
+---
+
+## 6. Closeout (rule 8)
+
+- [ ] `docs/research/strategic_gap_analysis.md` — Priority 3 status corrected (P3-0)
+- [ ] `docs/state.md` — overwritten to post-decision status
+- [ ] `docs/project_log.md` — appended per `docs/rules/logging-standards.md`
+- [ ] Results doc under `docs/research/` with per-seed distributions if P3-1 or P3-2 runs
+- [ ] `agent/constants.py` — `LAND_TARGET_QUADRANTS`' evidence block extended with the
+      1-vs-2 result **whichever way it goes** (the block currently records only 2-vs-3)
+
+`docs/project_plan.md` has no Priority-3 row; this line is tracked through this
+`docs/plans/priority-3/` directory, matching how Priority 2 was tracked.
+
+---
+
+## Appendix — anchors
+
+| what | where |
+|---|---|
+| land utilization measurement (§2.3) | `docs/research/sim_priority3_land_utilization.py` |
+| crew ramp rejection (§2.1) | `docs/research/simulation-results-strawberry-portfolio.md` §3 |
+| land target 2-vs-3 sweep | `agent/constants.py`, `LAND_TARGET_QUADRANTS`' evidence block |
+| need-based land deferral (shipped) | `agent/portfolio.py::_land_target`; `docs/plans/priority-2-cash-crater-recovery.md` W2d |
+| blanket-deferral regression | same W2d section — the reverted first implementation |
+| HIRE mechanism and cost curve | `agent/routing.py::_hire_orders`, `_cost_to_hire`, `_fib` |
+| queue-position-is-spending-priority | `docs/plans/priority-2-w2g-topup-ordering-and-variance.md` §1.1 |
+| baseline to beat | `pass` $68,221 (sd $4,874) · `mirror` $49,834 (sd $3,311, worst $43,898), 8 seeds, health 0/0 |
