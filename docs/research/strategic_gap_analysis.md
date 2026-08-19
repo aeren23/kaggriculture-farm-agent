@@ -133,45 +133,64 @@ health-safe took five separate implement-measure cycles.)*
 | **Expected impact** | +$7k to +$25k (arithmetic projection, bracket-dependent — premium erodes as we climb) → **Actual: −$5,045 (mirror) / −$3,261 (pass) at the smallest allocation tested, both arms, 8 seeds.** |
 | **Risk** | Medium-high — this is not a constant change, it needs code restructuring |
 
-### [MOSTLY CLOSED] Priority 3 (HIGH): Opening Sequence — Land Deferral & Crew Ramp
+### [CLOSED — 2026-08-19] Priority 3 (HIGH): Opening Sequence — Land Deferral & Crew Ramp
 
-**A concrete, measurable inefficiency.**
+**A concrete, measurable inefficiency — and, once fully measured, not a real one.**
 **Plan:** [`docs/plans/priority-3/opening-sequence.md`](../plans/priority-3/opening-sequence.md)
-*(Update 2026-08-19, revised twice the same day — read the second revision, the first was wrong.)*
+*(Closed the same day it was opened — P3-0, P3-1, and P3-2 all ran 2026-08-19. This entry
+was revised three times that day as each result landed; this is the final version.)*
 
-**Crew ramp half — DEAD, measured and rejected 2026-08-15.** *(An earlier version of this
-note, written during the Priority 2 closeout, said the crew ramp was "untouched." That was
-wrong and is corrected here.* `docs/research/simulation-results-strawberry-portfolio.md` §3
-is titled "Hire ramp — REJECT, and the premise was a peak-vs-mean misreading".) Both the
-mechanism and the premise fail: `hire flat 12` and `hire flat 14` are **byte-identical** to
-flat 10, because `_hire_orders` returns `[]` unless `hour == 0` and issues at most
-`MAX_MARKET_ORDERS_PER_TURN` = 10 there; and the "peak 14" premise is a peak-vs-mean
-misreading — `_end_of_day` clears hands nightly, so on **mean hands hired per day the top
-band is 8.8 and we are 9.9**. Every downward ramp also loses (−$439 to −$2,761). **Do not
-re-sweep `hire_hands`.**
+**Both halves of this priority are now resolved, and neither survives in its original
+form.**
 
-**Land deferral half — mostly closed.** The blanket "defer to day 7" rule this section
-proposes was implemented, measured, and **reverted the same day** (W2d): it introduced
-`animals_lost_unfed` 0→3 mirror / 0→12 `pass` on a baseline that had none. What shipped
-instead is a **need-based** gate (`portfolio._land_target`) that only defers when the
-opening seed bill would exceed the starting bank — a provable no-op on the shipped 3-crop
-baseline. `LAND_TARGET_QUADRANTS = 3` was separately measured and loses in both arms.
-**`= 1` is the one axis never measured** and is the plan's P3-1.
+**Crew ramp half — DEAD, measured and rejected 2026-08-15** (P3-0 corrected an earlier,
+wrong "untouched" note written during the Priority 2 closeout).
+`docs/research/simulation-results-strawberry-portfolio.md` §3 is titled "Hire ramp —
+REJECT, and the premise was a peak-vs-mean misreading." Both the mechanism and the premise
+fail: `hire flat 12`/`14` are **byte-identical** to flat 10 (`_hire_orders` returns `[]`
+unless `hour == 0` and caps at 10 orders there); and "top agents ramp to 14" is a
+peak-vs-mean misreading — hands reset nightly, and on **mean hands/day the top band is 8.8,
+we are 9.9**. Every downward ramp also loses. **Do not re-sweep `hire_hands`.**
 
-**New finding that redirects this priority** (`docs/research/sim_priority3_land_utilization.py`,
-3 seeds, both arms): the premise is confirmed — ~27 of 50 tiles sit empty at midday every
-day — **but peak tiles used is exactly 37 in all six runs**, identical regardless of seed or
-arm. That is a structural ceiling that is neither the land cap (50) nor the crop-tile cap
-(44 weighted + ~10 structures). **Land is not what binds; crew throughput is** (only
-`_GROWER_SHARE` 0.35 × 11 ≈ 3 units are reserved growers). Deferring or shrinking land
-treats the symptom.
+**Land deferral half — swept in both directions, shipped value confirmed optimal (P3-1).**
+The blanket "defer to day 7" rule this section proposed was implemented and reverted the
+same day (W2d): it introduced `animals_lost_unfed` where the baseline had none.
+`LAND_TARGET_QUADRANTS = 3` loses in both arms (prior evidence). **`= 1`, the one axis never
+tested, was measured 2026-08-19 and loses *decisively*: `animals_lost_unfed = 22` across 8
+seeds in BOTH arms**, mirror money −$2,833 with sd more than tripling and worst seed
+dropping $18,136, `pass` −$6,660. `peak_used` pins at exactly 25 (one quadrant) vs. `= 2`'s
+37 — capping land removes room animal structures need, and animals with nowhere to stand
+starve. **`LAND_TARGET_QUADRANTS = 2` (shipped) is the confirmed optimum of the three
+values ever measured. No further land-target sweeping is warranted.**
+
+**The "crew throughput is what actually binds" hypothesis — tested directly (P3-2), and
+refuted.** A land-utilization measurement (3 seeds) had found peak tiles used pinned at
+exactly 37 (not the full 50), suggesting a crew-imposed ceiling. A crew-spike hiring
+mechanism was built to test this directly — extra `HIRE` orders, priced correctly as a
+single-day marginal spike ($843 for 10→14, not $29,580 for a permanent 14-crew, correcting
+a rule-9 error in the 2026-08-15 rejection's own arithmetic — gated on the exact condition
+`_can_plant` uses to refuse further planting. **Measured 8 seeds, both arms: byte-identical
+to control in every figure. The mechanism never fired once across 16 full seasons.** Traced
+why: the trigger came within 1 unit of firing on 1 of 30 days, and even then was blocked by
+early-game cash scarcity, not crew scarcity. **`_CROP_TILES_PER_UNIT` was never the
+mechanism producing the 37-tile plateau** — that figure (plants + structures) is a natural
+equilibrium of crop targets, planting cutoffs, and replant-cycle timing, not a crew ceiling
+more hands could relieve. Reverted (unlike W2a/W2b, this mechanism protects no live
+scenario — Priority 2 is closed and P3-1 already swept the land axis).
+
+**Net: Priority 3 is closed with no code shipped.** The two changes this priority proposed
+(blanket land deferral, crew ramp) were both tried and are both wrong; the two follow-on
+hypotheses this project generated while investigating it (land = 1 is better; crew
+throughput is the binding constraint) were both tested directly and are both wrong too.
+The shipped agent's opening sequence (`LAND_TARGET_QUADRANTS = 2`, flat 10 hands) was
+already at a locally-optimal point on every axis this priority identified.
 
 | aspect | detail |
 |---|---|
-| **Problem** | We buy land day 0 ($1k of $3k bank) on a quadrant our crew can't fill (30 tiles empty daily). Top agents defer to day 7. We hire flat 10 from day 0 ($143/day); top agents ramp. **Idle-tile half confirmed (~27/50 empty daily); "top agents ramp" half disproven (they hire 8.8/day, we hire 9.9).** |
-| **Change** | ~~Defer `_LAND_TARGET_QUADRANTS` timing; implement crew ramp schedule~~ → **What remains: sweep `LAND_TARGET_QUADRANTS = 1` (never tested), and optionally multi-turn HIRE *spikes* (distinct from the rejected ramp — see the plan's P3-2 and its rule-9 correction: the prior rejection priced a permanent 14-crew at $29,580/season when a single-day spike is $843 marginal).** |
-| **Expected impact** | ~~+$1k–3k~~ → **materially less.** That figure covered both halves; one is refuted and the other is one cheap sweep from being fully swept. |
-| **Risk** | Low for P3-1 (Layer A constant). Medium for P3-2 (Layer B, competes with Priorities 4/5 for runway rather than automatically preceding them). |
+| **Problem** | We buy land day 0 ($1k of $3k bank) on a quadrant our crew can't fill (30 tiles empty daily). Top agents defer to day 7. We hire flat 10 from day 0 ($143/day); top agents ramp. **Idle-tile observation confirmed (~27/50 empty daily) but does not indicate a fixable inefficiency — see below.** "Top agents ramp" is disproven (they hire 8.8/day, we hire 9.9). |
+| **Change** | ~~Defer `_LAND_TARGET_QUADRANTS` timing; implement crew ramp schedule~~ → **None. Every proposed and hypothesized change in this priority — blanket land deferral, crew ramp, `LAND_TARGET_QUADRANTS = 1`, crew-spike hiring — was tested and lost or proved inert.** |
+| **Expected impact** | ~~+$1k–3k~~ → **$0. Fully closed, nothing shipped.** |
+| **Risk** | N/A — no code shipped. |
 
 ### Priority 4 (MEDIUM): Sell Timing Optimization
 
@@ -235,6 +254,16 @@ treats the symptom.
 
 ## 5. Recommended Execution Roadmap
 
+> **Update 2026-08-19 — Priorities 1, 2, and 3 are all now resolved, ahead of this
+> roadmap's own schedule, and the outcome is worse than the arithmetic below assumed.**
+> Priority 1 shipped for a measured ~$750 (not the estimated $2,000–4,000). **Priority 2
+> is NO-GO** (strawberry loses money even on the smallest, safest, health-clean
+> allocation, after every one of its own listed blockers was fixed — §3's entry).
+> **Priority 3 is closed with nothing shipped** (every proposed and hypothesized change
+> tested and lost or proved inert — §3's entry). Of the three priorities this roadmap
+> built its "+14%–50% output, top-quartile plausible" case on (§7), **two contributed
+> $0**. Read §7's update before treating any figure below as current.
+
 ### Timeline: ~6 weeks remaining (deadline 2026-09-30)
 
 ```
@@ -283,6 +312,28 @@ Week 6 (Sep 22-30):
 ---
 
 ## 7. Honest Assessment
+
+> **Update 2026-08-19 — this section's arithmetic has not survived contact with
+> measurement, and the failure is worth stating plainly rather than quietly revising
+> the numbers.** The paragraphs below were written 2026-08-17 as a forecast; they are
+> kept verbatim, followed by what actually happened.
+>
+> | | forecast (below) | measured |
+> |---|---|---|
+> | Priority 1 | +$2,000–4,000 | **+$750** |
+> | Priority 2 (strawberry) | +$7,000–25,000 | **NO-GO — $0**, loses money even at the smallest, safest, health-clean allocation (`docs/plans/priority-2-w2f-strawberry-sweep.md`) |
+> | Priority 3 (opening sequence) | +$1,000–3,000 | **CLOSED — $0**, every proposed and hypothesized change tested and lost or proved inert (`docs/plans/priority-3/opening-sequence.md`) |
+> | "Herd at 12–14 (from 10)" | assumed | **Refuted directly** — `hire flat 12/14` measured byte-identical to flat 10; the engine structurally caps hour-0 hiring at 10 |
+> | "30+ fewer idle tiles per day" | assumed | **Refuted directly** — capping land to relieve idle tiles (`LAND_TARGET_QUADRANTS = 1`) caused 22 animal deaths across 8 seeds in both arms; idle tiles are not surplus, they are load-bearing margin |
+>
+> **Two of the three priorities this section's "+14%–50%, top-quartile plausible" case
+> rests on contributed $0**, and did so via *decisive* measurements, not resource
+> constraints or running out of time — each was tested against a GO/NO-GO bar fixed in
+> writing before the measurement ran, and failed it cleanly. The realistic near-term
+> ceiling from this roadmap's own priority list is closer to Priority 1's actual **$750**
+> plus whatever Priorities 4 and 5 (sell timing, sheep allocation — neither measured yet)
+> turn out to be worth. **Top-quartile via Priorities 1–3 should not be treated as a live
+> plan; it was a hypothesis that was tested and did not hold.**
 
 **Can we reach top-10?** Unlikely through the improvements above alone. The gap is ~5× in
 rating, and even the most optimistic arithmetic on Priorities 1–3 yields +14% to +50% in
