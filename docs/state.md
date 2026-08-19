@@ -55,19 +55,25 @@
 > (fast-forward `45056c6` → `3cfa5a8`, 46 files, 330 tests pass on `master`). Nothing
 > further is gated on strawberry.
 >
-> **Active line: Priority 3 (opening sequence)** — plan at
-> `docs/plans/priority-3/opening-sequence.md`. **Verified before planning: ~80% of it is
-> already closed.** The crew-ramp half is dead (measured and rejected 2026-08-15 — `hire
-> flat 12/14` are byte-identical to 10 because `_hire_orders` is hour-0-only and caps at 10,
-> and the "top agents ramp to 14" premise is a peak-vs-mean misreading: they hire **8.8**
-> hands/day, we hire **9.9**). The land half is mostly closed too (blanket day-7 deferral
-> measured and reverted as W2d; `LAND_TARGET_QUADRANTS = 3` measured and loses). **What
-> remains: `LAND_TARGET_QUADRANTS = 1`, never measured** (P3-1, hours), and optionally
-> multi-turn HIRE *spikes* (P3-2, medium risk, explicitly competing with Priorities 4/5 for
-> runway rather than preceding them). **New finding:** ~27 of 50 tiles sit empty at midday
-> daily, but peak tiles used is **exactly 37 in all six runs** — a structural ceiling that
-> is neither the land cap (50) nor the crop-tile cap (~54). **Land is not what binds; crew
-> throughput is.**
+> **Priority 3 (opening sequence) is now CLOSED — decisively, faster than expected.** Plan:
+> `docs/plans/priority-3/opening-sequence.md`. Verified before planning that ~80% was
+> already settled (crew ramp dead — measured 2026-08-15, `hire flat 12/14` byte-identical
+> to 10, "top agents ramp" was a peak-vs-mean misreading, they hire 8.8/day vs. our 9.9;
+> land deferral mostly closed — blanket day-7 reverted as W2d, `LAND_TARGET_QUADRANTS = 3`
+> measured and loses). **P3-1 (`= 1` vs. shipped `= 2`) ran 2026-08-19: decisive NO-GO.**
+> `animals_lost_unfed = 22` across 8 seeds in **both** arms (every seed lost 2–5 animals),
+> mirror money −$2,833 with sd more than tripling ($3,311 → $11,238) and worst seed
+> dropping $18,136, `pass` money −$6,660. `peak_used` pins at exactly 25 (a single
+> quadrant) vs. `= 2`'s 37 — capping to 25 tiles clips **load-bearing** capacity, not idle
+> margin as the earlier utilization finding might have suggested in isolation. **The land
+> axis is now fully swept in both directions (1 loses decisively, 3 loses, 2 is the
+> confirmed optimum) — no further land-target work is warranted.**
+> `agent/constants.py`'s `LAND_TARGET_QUADRANTS` evidence block extended with this result.
+>
+> **Per the plan's own recommendation, stopped here rather than defaulting into P3-2**
+> (multi-turn HIRE spikes — real Layer B risk, explicitly gated on beating Priorities 4/5
+> for the remaining runway, not started). **Next decision: P3-2, or move to gap-analysis
+> Priority 4 (sell timing) / Priority 5 (sheep allocation) instead.**
 >
 > **Do not**: reopen the strawberry line without a materially different funding mechanism
 > than additive or melon-displacement (both eliminated) or a materially different

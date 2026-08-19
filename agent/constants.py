@@ -203,6 +203,19 @@ SELL_PRICE_FLOORS: dict[str, int] = {
 # Revisit once crew throughput improves -- land pays for itself only when there
 # is capacity to work it. Note the tradeoff: a target of 3 loses the money above
 # but also loses *fewer animals* (0.75/episode against 2.38).
+#
+# `= 1` measured 2026-08-19 (docs/plans/priority-3/opening-sequence.md P3-1) --
+# decisive NO-GO, not merely a smaller loss: `animals_lost_unfed = 22` across
+# 8 seeds in BOTH arms (every seed lost 2-5 animals), mirror money -$2,833 with
+# sd more than tripling (3,311 -> 11,238) and worst seed dropping $18,136, `pass`
+# money -$6,660. `docs/research/sim_priority3_land_utilization.py` had already
+# shown peak tile usage pinned at 37 (not 50) regardless of seed or arm, which
+# reads as "12 of those 37 tiles are load-bearing, not idle margin" once `= 1`
+# caps real capacity to 25 and animals with nowhere to stand start starving --
+# not as "37 < 50 means land can safely shrink". The axis is now swept in both
+# directions: 1 loses decisively, 3 loses, 2 (here) is the confirmed optimum of
+# the three values ever measured. Do not re-sweep without a Layer B change to
+# crew throughput first (the actual binding constraint, per the same doc).
 LAND_TARGET_QUADRANTS = 2
 
 # Day the second quadrant is requested, WHEN this portfolio's own opening seed bill

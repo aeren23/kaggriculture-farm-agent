@@ -156,6 +156,36 @@ measured against 2, the axis is then fully swept and needs no further attention.
 **If the arms disagree in sign:** report it and decide on mirror + health, per rule 7 and
 the four-instance precedent. Do not average.
 
+> **P3-1 RESULT, 2026-08-19 — NO-GO, decisive.** `docs/research/sim_priority3_p31_land_target_1.py`,
+> 8 seeds, both arms, shipped `portfolio.decide` with `land_target` substituted to 1 wherever
+> it would have been `LAND_TARGET_QUADRANTS` (2).
+>
+> | | mean | sd | worst seed | health |
+> |---|---|---|---|---|
+> | mirror, `=2` (shipped) | $49,834 | $3,311 | $43,898 | 0/0 |
+> | **mirror, `=1` (candidate)** | **$47,001** (−$2,833) | **$11,238** | **$25,762** | **0 / 22** |
+> | `pass`, `=2` (shipped) | $68,221 | $4,874 | $61,852 | 0/0 |
+> | **`pass`, `=1` (candidate)** | **$61,561** (−$6,660) | $4,504 | $50,833 | **0 / 22** |
+>
+> **Fails every clause of the GO bar simultaneously.** Money loses in both arms; mirror sd
+> more than triples and its worst seed drops $18,136; `animals_lost_unfed = 22` across 8
+> seeds in **both** arms (every single seed lost at least 2 animals, up to 5). `peak_used`
+> pins at exactly **25** in every run (matching a single quadrant's tile count exactly,
+> confirming the cap genuinely binds) against `=2`'s **37** — capping to 25 tiles clips
+> real, currently-used capacity by 12 tiles at the peak, and the animals that would have
+> stood on those tiles' structures instead have nowhere to go and starve. §2.3's "peak
+> usage is 37, not 50" finding does **not** mean 37 is safe to build *down* to — the 12
+> tiles between 25 and 37 are load-bearing, not idle margin.
+>
+> **The land axis is now fully swept in both directions** — `= 3` loses (constants.py's own
+> evidence block), `= 1` loses decisively (above), `= 2` (shipped) is the confirmed optimum
+> among the three values this project has ever measured. **No further land-target sweeping
+> is warranted.** `agent/constants.py`'s `LAND_TARGET_QUADRANTS` evidence block should be
+> extended with this result (closeout item, §6).
+>
+> **Per this plan's own §1 recommendation: stop and reassess against Priorities 4/5 rather
+> than proceeding to P3-2 by default.** P3-2 remains explicitly conditional, not started.
+
 ---
 
 ### P3-2 — Multi-turn HIRE spikes (Layer B, medium risk, **conditional and competing**)
