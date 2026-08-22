@@ -33,7 +33,7 @@ assert hasattr(kg, "MAX_SHOP_INSTANCES"), "engine is not 1.32.6 -- wrong interpr
 from agent import telemetry  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-BASELINE = os.path.join(REPO_ROOT, "scratch", "ext", "decoded", "main_3094_hardened.py")
+BASELINE = os.path.join(REPO_ROOT, "agent_route", "main.py")
 PREEMPT = os.path.join(REPO_ROOT, "scratch", "ext", "decoded", "main_3094_preempt.py")
 REF = os.path.join(REPO_ROOT, "data", "external", "reference-agents")
 SEEDS = (1, 2, 3, 7000, 4, 5, 6, 8)

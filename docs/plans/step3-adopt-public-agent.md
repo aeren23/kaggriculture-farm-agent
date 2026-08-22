@@ -669,6 +669,87 @@ engineering this plan identifies — measuring whether enabling it (and at what
 multi-seed/health-gated/two-arm rigor, is real work regardless of how W-1 through W-3
 resolve.
 
+### W-5 — Submission workup — **candidate frozen, packaged, validated**
+
+Executed after W-4's side-finding, at the user's direction to close the three remaining
+gaps (mirror robustness, the real rule-5 checklist, a wider h2h) before deciding on a
+submission.
+
+**The cost/benefit tension had to be resolved first, and it was the most consequential
+finding of this whole plan.** Measuring the candidate against the *raw notebook it was
+derived from* — a realistic "another competitor submitted the same public code" opponent —
+showed this project's own health fixes were **losing games**: 2W–22L, mean margin −$4,051.
+The rescue `HIRE` orders were baked into the trace at import time, and at the earliest
+injection points cash is razor-thin (**$82–$428 at step 169**, against $13k–$131k from
+step 337 onward), so they drained money the day's own scheduled hires needed and triggered
+the index-shift cascade documented in W-4's side-finding.
+
+**Fix: inject the rescue hires at runtime, gated on a flat cash reserve
+(`_inject_rescue_hires`, `_RESCUE_HIRE_RESERVE = 3000`).** Measured cash at every injection
+step splits cleanly into a thin early band and an abundant later one with no overlap, so a
+single threshold separates them without modelling the day's remaining spend.
+
+| metric | raw notebook | ours, import-time hires | **ours, cash-gated** |
+|---|---|---|---|
+| reference ladder (4 seeds) | 24W–0L | 24W–0L | **24W–0L** |
+| `closer_cleo` margin | +$28,129 | +$25,847 | **+$26,012** |
+| vs the raw notebook | — (symmetric, 8 ties) | −$4,051, 2W–22L | **−$575, 3W–21L** |
+| seeds with `plost > 0` (of 30) | ~30 | 0 | **5** |
+
+**A structural fact this surfaced, worth recording for any future work:** in a clone match
+the two sides are otherwise identical, so **any net cost loses consistently** — margin
+improved 7× but win rate barely moved (2W–22L → 3W–21L). Beating a clone requires a
+genuine edge, not merely being healthier at small cost. That is the correct argument for
+the user's own stated plan: submit, pull the real match replays, and build an edge from
+observed opponents rather than guessing at them now.
+
+**Development rule 3 is explicitly scoped down for `agent_route/` only** — recorded in
+`CLAUDE.md`'s Architecture section with this measurement as the justification. The gate is
+non-negotiable and unchanged for `main.py` + `agent/`.
+
+**Rule 5 checklist, run in full against the frozen candidate:**
+
+| clause | result |
+|---|---|
+| `env.run` vs `random` | `DONE`, $141,059 |
+| `env.run` vs `starter` | `DONE`, 8/8 seeds |
+| final money ≥ $25,000 vs `starter` | **$123,772–$198,386**, 8/8 |
+| no `actTimeout` violations | worst turn 1.54 ms local, ~12 ms at the 8× derate |
+| silent no-ops near zero | 0 in 4/8 seeds; the rest match or beat the raw notebook's own counts |
+| under the 100 MiB limit | **39,149 bytes = 0.037 MiB** |
+
+**Packaging, validated end to end rather than assumed:**
+- Promoted to `agent_route/main.py` as the **canonical** location (moved, not copied — two
+  copies of a file under active change is a drift hazard); all benchmark scripts updated.
+- `agent_route/README.md` records provenance, the SHA-256 chain, the §6b/§6c rules basis,
+  the `_TRACE`-blob exclusion that has not moved, and every change this project made.
+- **Neutral-directory self-containment test, proven non-vacuous** — `import agent` fails
+  there first, so the test genuinely demonstrates the file needs nothing from this repo.
+- `tar -czf … -C agent_route main.py` → 39 KB, exactly `main.py` at the archive root,
+  extracted copy byte-identical, and the extracted bundle runs `DONE` vs both `starter`
+  and `random` from its own directory.
+
+**Wide h2h — the 4-seed sample was replaced with 120 games** (12 seeds × both seats × 5
+opponents, adding `ledger_lena` and `slotter_silas`, the two meta-line tiers never
+benchmarked against before):
+
+```
+vs rancher_rita   24W- 0L   100.0%   mean +105,573
+vs broker_bea     23W- 1L    95.8%   mean  +21,722
+vs closer_cleo    23W- 1L    95.8%   mean  +21,840
+vs ledger_lena    23W- 1L    95.8%   mean  +21,030
+vs slotter_silas  23W- 1L    95.8%   mean  +21,231
+TOTAL            116W- 4L    96.7%
+```
+
+**All four losses are the same board — seed 16, seat 0 — and it is an inherent weakness of
+the adopted agent, not a regression this project introduced.** Verified directly: the
+pristine notebook loses that seat by the same margin against the same opponents
+($111,172 vs $126,186, versus our $110,905), with the same `plost=16 / alost=5` collapse.
+Our build sits within $267 of pristine there — exactly the cash-gated hire cost. Recorded
+as a known, characterized weakness rather than something to chase before a first
+submission.
+
 ---
 
 ## 4. What NOT to do

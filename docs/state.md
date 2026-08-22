@@ -197,6 +197,43 @@
 > **`agent/` unchanged. This entire investigation lives in `scratch/ext/decoded/`, never
 > the shipped codebase. 330 tests pass.**
 
+> ## ⚑⚑⚑ SUBMISSION CANDIDATE FROZEN AND PACKAGED — `agent_route/main.py`, 116W–4L over 120 games (2026-08-22)
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-5
+>
+> **The finding that reshaped the decision: our own health fixes were losing games.**
+> Measured against the *raw notebook we derived from* — a realistic "another competitor
+> submitted the same public code" opponent — the import-time rescue hires went **2W–22L,
+> −$4,051**. Cash at the earliest injection points is **$82–$428**, versus $13k–$131k
+> later, so they starved the day's own scheduled hires and triggered the index-shift
+> cascade. **Fixed by injecting them at runtime behind a cash gate:** ladder stays 24W–0L,
+> `closer_cleo` margin recovered to +$26,012, clone cost cut 7× to −$575, and 25 of 30
+> seeds stay fully health-clean.
+>
+> **Structural fact worth keeping:** in a clone match nothing else differs, so **any net
+> cost loses consistently** — margin improved 7× while win rate barely moved. Beating a
+> clone needs a real edge, which is exactly why the plan is: submit, pull the real
+> replays, build the edge from observed opponents.
+>
+> **`CLAUDE.md` architecture decision revised explicitly** (the condition
+> `top10-strategy-decision-2026-08-20.md` §6 set), including a measured justification for
+> scoping development rule 3 down **for `agent_route/` only** — it stays fully binding for
+> `main.py` + `agent/`.
+>
+> **Packaged and validated end to end:** canonical at `agent_route/main.py` (moved, not
+> copied); `README.md` carries provenance, SHA-256, §6b/§6c basis and every local change;
+> neutral-directory self-containment **proven non-vacuous**; bundle is **39 KB**, exactly
+> `main.py` at the archive root, extracted copy byte-identical and runs `DONE` vs both
+> `starter` and `random`. Full rule-5 checklist passes.
+>
+> **Wide h2h replaced the old 4-seed sample with 120 games** (12 seeds × 2 seats × 5
+> opponents, incl. two ladder tiers never benchmarked before): **116W–4L = 96.7%**.
+> **All four losses are one board (seed 16, seat 0), and it is the adopted agent's own
+> inherent weakness** — the pristine notebook loses the same seat by the same margin with
+> the same collapse; our build is within $267 of it there.
+>
+> **Not yet submitted. `main.py` + `agent/` untouched; 330 tests pass.**
+
 > ## ⚑⚑ W-4 CLOSED (NO-GO) — BUT ITS MIRROR ARM FOUND A REAL STRUCTURAL DEFECT NEVER TESTED BEFORE (2026-08-22)
 >
 > **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-4

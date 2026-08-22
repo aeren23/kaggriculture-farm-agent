@@ -27,7 +27,7 @@ from kaggle_environments.envs.kaggriculture import kaggriculture as kg  # noqa: 
 assert hasattr(kg, "MAX_SHOP_INSTANCES"), "engine is not 1.32.6 -- wrong interpreter (use .venv)"
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-HARDENED_PATH = os.path.join(REPO_ROOT, "scratch", "ext", "decoded", "main_3094_hardened.py")
+HARDENED_PATH = os.path.join(REPO_ROOT, "agent_route", "main.py")
 SEEDS = [1, 2, 3, 7000, 4, 5, 6, 8, 42, 100, 200, 300]
 ACT_TIMEOUT_MS = 1000.0
 DERATE = 8.0

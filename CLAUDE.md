@@ -24,7 +24,10 @@ so reducing variance beats chasing the leaderboard top.
 ```
 kaggriculture-farm-agent/
 ├── CLAUDE.md                  # this file — read every session (lives at the ROOT)
-├── main.py                    # single entry point submitted to Kaggle
+├── main.py                    # this project's OWN agent — entry point
+├── agent_route/               # ADOPTED public agent, hardened (see its README)
+│   ├── main.py                # self-contained; imports nothing from agent/
+│   └── README.md              # provenance, SHA-256, rules basis, what we changed
 ├── agent/
 │   ├── __init__.py
 │   ├── constants.py           # all magic numbers live here — never inline
@@ -306,6 +309,49 @@ i.e. **~41 full-day rollouts per turn**, or a complete 720-turn rollout in ~0.75
 ---
 
 ## Architecture — Decided
+
+> ## ⚠ REVISED 2026-08-22 — a second, adopted agent now exists alongside the one below
+>
+> **This section's v1→v2→v3 plan describes THIS project's own agent (`main.py` +
+> `agent/`), which is unchanged and still the thing every rule below governs. It is no
+> longer the only submission candidate.** `agent_route/main.py` is a hardened adoption of
+> a public competition agent — different architecture (a recorded route executor with
+> adaptive guards), different provenance, tracked separately.
+>
+> **Why this decision was revised, explicitly rather than quietly worked around** (the
+> condition `docs/analyzes/top10-strategy-decision-2026-08-20.md` §6 set for revising it):
+> the original decision was made in week 1 with **no observation of the top band**, and its
+> stated reasoning was about action-space encoding difficulty for an RL policy — a
+> different technique from route execution. Three facts unavailable then have since been
+> measured:
+> 1. **The top of this leaderboard does not run heuristics** — the public 3094-score
+>    notebook decodes to a route reconstructed from public replay data (§1 of that doc).
+> 2. **Head-to-head ordering INVERTS standalone-bank ordering** — every GO/NO-GO this
+>    project decided on mirror mean bank was scored on a proxy now measured to mislead at
+>    the top (§2). `docs/research/bench_h2h_winrate.py` is the corrected metric.
+> 3. **Our own agent's ceiling is ~2.7× below the field's top**, and it goes 8W–16L against
+>    the reference ladder where the adopted agent goes 24W–0L (§3).
+>
+> **The "do not build" list below still stands as written** — including no minimax, no RL
+> over the raw action space, and no predictive opponent modelling beyond melon-race
+> detection. Route *adoption* was never on that list; imitation learning was, and
+> `docs/project_plan.md`'s own backlog already flagged it as a *"late-season option at
+> best"*. It is late season.
+>
+> **Rules basis, and the boundary that has not moved:** competition rules §6b/§6c cover
+> the adopted notebook (see `agent_route/README.md`). The reference-agents dataset's
+> base85 `_TRACE` blob remains **excluded** — those agents are benchmark opponents only,
+> never a source of shipped behaviour.
+>
+> **Scoping note on development rule 3, for `agent_route/` only.** Rule 3's hard gate was
+> written for defects in *code this project wrote*, where `plants_lost_unwatered > 0`
+> signals a bug that is cheap to fix. In adopted recorded-route data it means something
+> different — a tile the original trace forgot — and driving it to zero was **measured to
+> make the agent worse** in the one scenario that decides close games: the rescue hires
+> cost more in a tight economy than the ~$272 tile they save (2W–22L against the raw
+> notebook, improved to 3W–21L / −$575 by cash-gating them). `agent_route/` therefore
+> takes health where it is cheap and declines it where it is not. **This scoping applies to
+> `agent_route/` alone — rule 3 is unchanged and fully binding for `main.py` + `agent/`.**
 
 > **Implementation document: `docs/architecture/agent-design.md`** — the committed
 > portfolio with target asset counts, the three-layer module design, per-tier "done"
