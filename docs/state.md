@@ -232,7 +232,15 @@
 > inherent weakness** — the pristine notebook loses the same seat by the same margin with
 > the same collapse; our build is within $267 of it there.
 >
-> **Not yet submitted. `main.py` + `agent/` untouched; 330 tests pass.**
+> **Pushed and submitted.** 7 commits pushed to `origin/master` (`2b84664..9392cb7`).
+> `submission.tar.gz` (39,149 bytes, exactly `agent_route/main.py`) submitted as
+> **`55680246`** (2026-08-22), status `PENDING`. The prior live submission (`55632617`,
+> this project's own `main.py`/`agent/`, public score 569.2) is untouched — Kaggle keeps
+> both; this does not replace it. 4 submissions remaining today.
+>
+> **Next:** once `55680246` scores, compare against 569.2 and against the ladder-derived
+> expectation; pull the real match replays (per the user's own stated plan) to find an
+> actual edge rather than guessing at unseen opponents.
 
 > ## ⚑⚑ W-4 CLOSED (NO-GO) — BUT ITS MIRROR ARM FOUND A REAL STRUCTURAL DEFECT NEVER TESTED BEFORE (2026-08-22)
 >
