@@ -1,0 +1,385 @@
+OpenSpiel exception: Unknown game 'universal_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+OpenSpiel exception: Unknown game 'repeated_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+Layer A coordinate-descent search. Screen = 5-seed mirror-only, health-filtered.
+Shipped reference (8 seeds, from prior sessions): mirror $49,834 (sd $3,311, worst $43,898); pass $68,221 (sd $4,874, worst $61,852)
+
+
+=== FULL VERIFICATION (8 seeds, both arms): shipped (control) -- harness validity check ===
+  point: WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=2 HIRE_HANDS=10
+  mirror mean=$  49,834 sd=$  3,311 worst=$  43,898  CLEAN
+  pass   mean=$  68,221 sd=$  4,874 worst=$  61,852  CLEAN
+START  WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=2 HIRE_HANDS=10  mirror(5-seed)=$49,280 health=True
+
+--- pass 1 ---
+  WHEAT_TILES=12   mirror(5-seed)=$  38,776 health=True
+  WHEAT_TILES=20   mirror(5-seed)=$  46,337 health=True
+  MELON_TILES=10   mirror(5-seed)=$  47,642 health=False
+  MELON_TILES=20   mirror(5-seed)=$  47,409 health=True
+  COW_TARGET=12   mirror(5-seed)=$  49,280 health=True
+  COW_TARGET=20   mirror(5-seed)=$  49,280 health=True
+  SHEEP_TARGET=0    mirror(5-seed)=$  46,267 health=True
+  SHEEP_TARGET=4    mirror(5-seed)=$  50,585 health=True  <- ACCEPTED
+  HIRE_HANDS=8    mirror(5-seed)=$  42,713 health=False
+  HIRE_HANDS=6    mirror(5-seed)=$  40,768 health=False
+  end of pass 1: WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=4 HIRE_HANDS=10
+
+--- pass 2 ---
+  WHEAT_TILES=12   mirror(5-seed)=$  37,985 health=False
+  WHEAT_TILES=20   mirror(5-seed)=$  45,922 health=True
+  MELON_TILES=10   mirror(5-seed)=$  46,792 health=False
+  MELON_TILES=20   mirror(5-seed)=$  45,119 health=False
+  COW_TARGET=12   mirror(5-seed)=$  50,585 health=True
+  COW_TARGET=20   mirror(5-seed)=$  50,585 health=True
+  SHEEP_TARGET=2    mirror(5-seed)=$  49,280 health=True
+  SHEEP_TARGET=0    mirror(5-seed)=$  46,267 health=True
+  HIRE_HANDS=8    mirror(5-seed)=$  42,713 health=False
+  HIRE_HANDS=6    mirror(5-seed)=$  40,768 health=False
+  end of pass 2: WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=4 HIRE_HANDS=10
+  no improvement this pass -- converged
+
+=== CONVERGED POINT ===
+  WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=4 HIRE_HANDS=10
+
+=== FULL VERIFICATION (8 seeds, both arms): shipped (control) ===
+  point: WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=2 HIRE_HANDS=10
+  mirror mean=$  49,834 sd=$  3,311 worst=$  43,898  CLEAN
+  pass   mean=$  68,221 sd=$  4,874 worst=$  61,852  CLEAN
+
+=== FULL VERIFICATION (8 seeds, both arms): coordinate-descent winner ===
+  point: WHEAT_TILES=16 MELON_TILES=15 COW_TARGET=16 SHEEP_TARGET=4 HIRE_HANDS=10
+  mirror mean=$  50,281 sd=$  2,928 worst=$  46,326  CLEAN
+  pass   mean=$  66,857 sd=$  3,664 worst=$  62,668  VIOLATION plost=0 alost=3

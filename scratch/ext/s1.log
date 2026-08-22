@@ -1,0 +1,374 @@
+OpenSpiel exception: Unknown game 'universal_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+OpenSpiel exception: Unknown game 'repeated_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+S-1: plumbing x portfolio factorial. Control = plumbing 'none', portfolio 'shipped'.
+Reference (shipped, 8 seeds): mirror $49,834 (sd $3,311, worst $43,898); pass $68,221 (sd $4,874, worst $61,852)
+HARD GATE: plants_lost_unwatered == 0 AND animals_lost_unfed == 0.
+
+
+=== ARM: mirror (DECISIVE) ===
+  -- plumbing: none
+    shipped (SHIPPED)        mean=$  47128 sd=$  2814 worst=$  43898 herd= 9.3 straw= 0.0 idle=37.1% qdrop=    6  CLEAN
+    shifted                  mean=$  38601 sd=$  2153 worst=$  36405 herd= 8.0 straw= 2.0 idle=39.3% qdrop=    7  CLEAN
+  -- plumbing: B
+    shipped                  mean=$  45929 sd=$  2425 worst=$  44125 herd= 9.3 straw= 0.0 idle=36.3% qdrop=   10  CLEAN
+    shifted                  mean=$  37803 sd=$  2054 worst=$  34899 herd= 7.0 straw= 2.0 idle=40.9% qdrop=    3  CLEAN
+  -- plumbing: B+C
+    shipped                  mean=$  48173 sd=$  3798 worst=$  43724 herd=11.7 straw= 0.0 idle=34.3% qdrop=   10  CLEAN
+    shifted                  mean=$  36058 sd=$  2086 worst=$  33110 herd=10.0 straw= 2.0 idle=39.1% qdrop=    4  CLEAN
+  -- plumbing: B+C+Q
+    shipped                  mean=$  48173 sd=$  3798 worst=$  43724 herd=11.7 straw= 0.0 idle=34.3% qdrop=   10  CLEAN
+    shifted                  mean=$  36058 sd=$  2086 worst=$  33110 herd=10.0 straw= 2.0 idle=39.1% qdrop=    4  CLEAN
+
+=== ARM: pass (reported) ===
+  -- plumbing: none
+    shipped (SHIPPED)        mean=$  65558 sd=$  4940 worst=$  61852 herd= 9.3 straw= 0.0 idle=36.4% qdrop=    5  CLEAN
+    shifted                  mean=$  58052 sd=$  2515 worst=$  54765 herd= 8.0 straw= 2.0 idle=39.3% qdrop=    5  CLEAN
+  -- plumbing: B
+    shipped                  mean=$  61941 sd=$  2058 worst=$  59465 herd= 9.3 straw= 0.0 idle=36.4% qdrop=    7  CLEAN
+    shifted                  mean=$  58755 sd=$  1648 worst=$  56858 herd= 8.0 straw= 2.0 idle=38.9% qdrop=    4  CLEAN
+  -- plumbing: B+C
+    shipped                  mean=$  63553 sd=$  3956 worst=$  58160 herd=12.0 straw= 0.0 idle=34.4% qdrop=    7  CLEAN
+    shifted                  mean=$  56224 sd=$   862 worst=$  55518 herd=10.0 straw= 2.0 idle=39.1% qdrop=    1  CLEAN
+  -- plumbing: B+C+Q
+    shipped                  mean=$  63553 sd=$  3956 worst=$  58160 herd=12.0 straw= 0.0 idle=34.4% qdrop=    7  CLEAN
+    shifted                  mean=$  56224 sd=$   862 worst=$  55518 herd=10.0 straw= 2.0 idle=39.1% qdrop=    1  CLEAN
+
+=== INTERACTION: does plumbing pay only when the portfolio moves? (mirror) ===
+  baseline (none/shipped) = $47,128
+  B     : plumbing_alone=   -1199  portfolio_alone=   -8526  additive=   -9725  JOINT=   -9324  interaction=    +401
+  B+C   : plumbing_alone=   +1045  portfolio_alone=   -8526  additive=   -7481  JOINT=  -11070  interaction=   -3589
+  B+C+Q : plumbing_alone=   +1045  portfolio_alone=   -8526  additive=   -7481  JOINT=  -11070  interaction=   -3589

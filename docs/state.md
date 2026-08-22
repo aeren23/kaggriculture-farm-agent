@@ -3,7 +3,647 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-19
+**Last updated:** 2026-08-22
+
+> ## ⚑⚑ READ THIS FIRST (2026-08-20) — THE OBJECTIVE FUNCTION WE HAVE OPTIMIZED FOR EIGHT WEEKS IS THE WRONG ONE
+>
+> **Deliverable:** [`docs/analyzes/top10-strategy-decision-2026-08-20.md`](analyzes/top10-strategy-decision-2026-08-20.md)
+>
+> **1. The top of this leaderboard does not run heuristics.** The public **3094-score**
+> notebook (above the ~3,050 top-10 threshold) decodes to a `main.py` whose own docstring
+> reads: *"public-replay consensus route with generic execution guards… a behavioral
+> reconstruction from twelve public traces."* Three replays, ~99.91% agreement on market
+> decisions, most-frequent action taken at each step, thin adaptive layer on top. Matches
+> the reference-agents `NOTICE` (**104 teams**, one identical 712-turn route) and the
+> "Zero to Top Meta" diary exactly.
+>
+> **2. Head-to-head ordering INVERTS standalone-bank ordering.** Reference tiers 6–9 share
+> one field plan and differ only in the SELL layer:
+>
+> | agent | bank | head-to-head |
+> |---|---:|---|
+> | `ledger_lena` | **$164,540** (highest) | loses 1–5 to cleo |
+> | `broker_bea` | $164,265 | **loses to all three** |
+> | `closer_cleo` | **$148,546 (LOWEST)** | **beats all three, 17–1** |
+>
+> **Mean bank ranks `ledger_lena` first and `closer_cleo` last. The ladder ranks them the
+> other way round.** Every GO/NO-GO in this project was scored on mirror-arm mean bank.
+>
+> **PATH C DONE — the metric is fixed.** `docs/research/bench_h2h_winrate.py` now scores
+> candidates on head-to-head win rate vs the reference ladder. **Baseline: 8W–16L =
+> 33.3%** — 100% vs `rancher_rita`, **0% vs `broker_bea` and 0% vs `closer_cleo`**, no
+> close games anywhere. That "perfect against what we beat, perfect-zero against what
+> matters" shape is exactly why ~20 constant-tweaks and a 5-axis joint search all moved
+> nothing: there is no marginal band to convert.
+>
+> **PATH B — awaiting the user's decision.** Adopt the field's architecture: derive a route
+> from public replay data, execute it with adaptive guards, and **layer our own market
+> controller on top** (finding 2 says that is where head-to-head edge lives, and it is the
+> one part the shared route does not supply). **This is a competition-rules judgement about
+> the user's own submission and must be checked against the rules page first** — the
+> analysis §5 explicitly does not assert it is permitted. Copying the reference-agents
+> base85 `_TRACE` blob remains ruled out separately and unchanged.
+>
+> **If Path B proceeds, `CLAUDE.md`'s architecture decision must be revised explicitly.**
+> It was made in week 1 with no observation of the top band; `project_plan.md`'s own
+> backlog already anticipated this as *"late-season option at best"*, and it is now late
+> season (41 days to the final deadline).
+
+> ## ⚑⚑ RULES RESOLVED + A VALIDATED PATH B ASSET EXISTS (2026-08-21) — 24W–0L against our own reference ladder
+>
+> **The user supplied the actual competition rules (§6).** 6b: publicly-shared Competition
+> Code (Kaggle forum/notebook, competition-associated) is *deemed* OSI-licensed by the act
+> of sharing. 6c: using such OSI-licensed open source code is permitted. **This directly
+> covers the 3094-score notebook** (`competition_sources: ["kaggriculture"]`,
+> `is_private: false`) — a materially different case from the reference-agents `_TRACE`
+> blob, whose own NOTICE disclaims any single attributable author; that caution stands.
+>
+> **Decoded the notebook's full `main.py`** (pure string-extraction, no execution of
+> untrusted code during decode; **SHA-256 verified exactly** against the packaging cell's
+> own hash). 1,003 lines — a mixture-of-two-experts field plan, impact-ranked sell
+> ordering, terminal liquidation, weed/room/feed guards, and a clone-detection/front-run
+> system that **ships disabled**.
+>
+> **Validated against our own tools — decisively strong, with real caveats, not
+> unconditional:**
+>
+> | test | result |
+> |---|---|
+> | vs `rancher_rita`/`broker_bea`/`closer_cleo` (4 seeds×2 seats) | **24W–0L, 100%** (our own agent: 8W–16L, 33.3%) |
+> | vs `starter` | **$140,799–$198,653** (our own: $69,077) |
+> | health (our own telemetry) | **`plants_lost_unwatered=1` every seed**, `animals_lost_unfed=1` in 1/4 — **not clean by our own hard gate as-is** |
+> | timing | 34–104ms locally — **not yet checked against our 8× Kaggle-derate assumption** |
+>
+> **What is genuinely still ours to do:** (1) trace and fix the consistent `plost=1`;
+> (2) verify real-hardware timing the way our own canary already does; (3) port our
+> submission-safety discipline (exception guard, fallback, rule-5 checklist) onto it;
+> (4) **tune the disabled clone-preemption system — `CLAUDE.md`'s own architecture
+> explicitly permits this one form of opponent modelling ("melon-race detection")**, and
+> doing it with our own multi-seed/health-gated rigor is real, differentiated work.
+>
+> **Nothing shipped yet. `agent/` unchanged. 330 tests pass.**
+
+> ## ⚑ W-1 CLOSED (2026-08-21) — `plost=1` traced to one deterministic, one-line-fixable trace defect
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md)
+>
+> **A first trace attempt was wrong and caught before being reported.** A hand-rolled
+> PLANT→WEED diff found **~40** transitions at seed 1 — almost all STRAWBERRY tiles
+> reaching their natural lifetime yield cap (a correct, deliberate abandonment, not a
+> bug). Reconciled against the real function, `telemetry._count_plants_lost` (which
+> explicitly separates thirst deaths from old-age ones) replayed turn-by-turn against
+> real `env.steps` — its count matched telemetry's own report **exactly (1) in all four
+> seeds.**
+>
+> **Root cause: fully deterministic, identical across all 4 seeds** — turn 360 (day 15,
+> hour 0), tile (3, 9), STRAWBERRY, planted day 12, in **every one** of seeds 1/2/3/7000.
+> The recorded trace plants and waters that tile once (turns 307–308), the unit walks
+> away, and **no unit ever visits it again** for 51 turns until it dies. This is baked
+> into the recorded field-plan trace itself, not seed-dependent bad luck.
+>
+> **Two fix options, not yet chosen between:** patch the specific trace (fixes this
+> instance only) or add a generic "abandoned tile" rescue guard layered the same way the
+> decoded agent's own weed/feed guards are (protects against similar undiscovered
+> defects; matches this project's preference for systemic fixes). **Recommended: the
+> generic guard.**
+>
+> **`animals_lost_unfed=1` (seed 2 only) traced separately and does NOT reproduce at the
+> same turn/tile in the other 3 seeds** — seed-dependent, not yet root-caused to the same
+> depth, honestly flagged as needing a wider seed sample rather than swept under the rug.
+>
+> **Next: W-2 (timing verification) and W-3 (safety hardening), not started. `agent/`
+> unchanged. 330 tests pass.**
+
+> ## ⚑ W-1's GENERIC GUARD: THREE ITERATIONS, A REAL CONFLICT, OPEN DECISION (2026-08-21)
+>
+> At the user's approval, built the generic "abandoned tile rescue" guard
+> (`scratch/ext/decoded/main_3094_hardened.py`), layered into the decoded agent's own
+> pipeline right after `_v17_feed_guard`. **Three iterations, each fixing one problem and
+> surfacing another — currently resting at a safe, verified no-op, not shipped.**
+>
+> 1. **Wrong threat condition** (`not watered_today`) → **82% money crash, both plost
+>    AND alost got worse.** Some evenings flagged 15 of ~19 plant tiles as "threats"
+>    because ongoing crops (STRAWBERRY) don't need daily watering — `watered_today=False`
+>    is their normal off-day state. Fixed: use `consecutive_unwatered >= 1` (the engine's
+>    real risk counter, matching `telemetry._count_plants_lost`'s own predicate).
+> 2. **Correct condition, but copied `_v17_feed_guard`'s "wait for the exact last-safe
+>    moment" logic** → the guard never fired at all (reproduced baseline exactly, plost
+>    still 1). That logic has a real gap: a candidate is accepted only at the ONE hour
+>    where its distance exactly matches the deadline; busy at that hour = permanently
+>    missed. Fixed: assign the nearest reachable unit immediately. **Result: plost = 0 in
+>    all 4 seeds — the known defect is fixed.**
+> 3. **But immediate assignment now sometimes wins a race against `_v17_feed_guard`** for
+>    a unit walking to fetch wheat for a not-yet-triggered feed rescue → **3 new cow
+>    deaths (days 19–20) that do not occur in the unpatched agent.** A wheat-carrier
+>    reservation check did not help (the stolen unit doesn't carry wheat yet — it's *en
+>    route* to get some). The only condition that provably cannot preempt anything is
+>    requiring the candidate to be genuinely idle (`orders[actor] == ["PASS"]`) — but
+>    **no unit is ever idle exactly when tile (3,9) needs rescuing**, so this version is a
+>    complete, safe no-op (reproduces the baseline exactly, plost back to 1).
+>
+> **Current file state: the safe no-op (iteration 3B).** Deliberate resting point, not
+> abandoned — verified not to introduce any new regression while the harder problem
+> (reconciling two guards that only see each other's *current* commitments, never their
+> *future intentions*) is decided.
+>
+> **Three paths recorded, none chosen — this is the open decision:**
+> 1. Ship as-is: accept `plost=1`, zero new risk, original goal not achieved.
+> 2. Patch the specific trace directly (one `WATER` visit, tile (3,9), ~day 13–14) —
+>    no cross-guard risk at all, since it's a static data edit, not a runtime guard.
+>    Fixes only this one instance.
+> 3. Keep hardening the generic guard — have it read `_v17_feed_guard`'s own planned
+>    targets directly rather than re-deriving a prediction of them. More general if done
+>    right, more validation cost before trusting it.
+>
+> **`agent/` unchanged. 330 tests pass.**
+
+> ## ⚑⚑ W-1 STATIC PATCH SHIPS (LOW PATH ONLY) — HIGH PATH HAS ITS OWN, BIGGER, UNTRACED DEFECT (2026-08-21)
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-1c
+>
+> **The user's own recommendation request was answered directly, then executed.** Asked to
+> choose among three recorded paths (ship as-is / patch the trace / keep hardening the
+> generic guard), the case made and accepted: the generic guard's whole value is
+> generalizing to undiscovered defects, but three iterations across 4 seeds found exactly
+> **one** instance — not enough evidence to justify further investment (rule 9's shape).
+> The trace patch is structurally immune to the exact cross-guard race that sank all three
+> guard iterations. **Generic guard shelved**, not deleted — its specific technical idea
+> (read `_v17_feed_guard`'s own future-claims state) stays available if a second real
+> defect ever turns up.
+>
+> **The static patch — additive, not competitive.** Confirmed first (before writing any
+> patch) that simply redirecting the farmer's own nearby detour to tile (3,9) would only
+> relocate the bug: `(4,8)`, a sibling STRAWBERRY tile planted the same day, is what that
+> detour actually rescues, and no hand is ever idle in the window either. Instead: appended
+> one new `HIRE` order to the trace's own last hire batch (day 15), giving the resulting
+> 9th hand a fixed walk-to-`(3,9)`-then-`WATER` errand. That hand exists **only** because of
+> the added order, so it can never compete with anything the rest of the pipeline was
+> already counting on — the race is structurally impossible, not just avoided.
+>
+> **Result — the cleanest measurement of the whole investigation:** `plost` 1→**0** in all
+> 4 seeds; `alost` **completely unchanged** (0/1/0/0); money moved by **exactly −$34 in
+> every seed** — precisely `fib(9)`, the 9th hire's marginal cost, and nothing else.
+> Confirmed directly that the new hand reaches and waters the tile in all 4 seeds.
+>
+> **Follow-up surfaced a bigger, untouched problem.** The decoded agent picks between two
+> experts (`_E279_LOW_ACTIONS`/`_E279_HIGH_ACTIONS`) once per game at step 168. Probed 10
+> seeds: **9/10 select LOW, 1/10 (seed 5) selects HIGH** — not negligible. Seed 5's health,
+> pristine and patched, is **byte-identical either way (plost=8, alost=4)** — confirming the
+> patch's scope is exactly LOW-only, and that **HIGH carries its own defect an order of
+> magnitude larger than LOW's single tile, completely untraced.** Recorded as an open
+> problem, not folded into W-1's closure — `CLAUDE.md` rule 3's hard gate has no frequency
+> exemption, and ~1 game in 10 on this sample would currently ship with `alost=4`.
+>
+> **`agent/` unchanged. This entire investigation lives in `scratch/ext/decoded/`, never
+> the shipped codebase. 330 tests pass.**
+
+> ## ⚑⚑ W-4 CLOSED (NO-GO) — BUT ITS MIRROR ARM FOUND A REAL STRUCTURAL DEFECT NEVER TESTED BEFORE (2026-08-22)
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-4
+>
+> **W-4's own question, answered cleanly:** the decoded agent's disabled clone-detection/
+> front-run system never fires against any real opponent (8 seeds × mirror/pass/
+> `rancher_rita`/`broker_bea`/`closer_cleo` — money identical to the dollar in every
+> non-mirror arm) and has a negligible effect even in a literal mirror match (+$557 on
+> ~$90k). **Stays disabled.**
+>
+> **Building the mirror arm was the first time this whole investigation tested ANYTHING
+> against a resource-competitive opponent.** Every prior `plost=0`/`alost=0` claim (W-1,
+> W-1c, W-1d, W-3) was validated only against `starter` or the reference ladder — both
+> economically weak relative to this agent. Mirror self-play immediately found 6 new
+> plant losses in 2 of 8 seeds, present identically in the **pristine** agent's own
+> mirror match — not caused by anything in this plan.
+>
+> **Root cause, confirmed by direct hand-by-hand comparison:** the engine assigns the
+> K-th successful `HIRE` this day to hand-index K-1, unconditionally. The trace addresses
+> hands purely by that index. The first hire that fails for lack of cash on a given day
+> shifts every hand hired afterward one index lower than the trace assumes, for the rest
+> of that day — its per-index watering assignments silently apply to the wrong hand.
+>
+> **Confirmed decisively competition-relevant before investing further, at the user's
+> explicit request:** two independent submitters of the same public notebook lose at
+> least one plant in **16 of 16** mirror games; against genuinely different opponents
+> the defect is rare (1-2/16). This is a real risk against a field this project has
+> already found substantially shares public-replay-derived strategy DNA, not a
+> theoretical corner case.
+>
+> **Fixed with a detect-and-generalize guard, not a per-tile patch — the first fix in
+> this plan aimed at the mechanism, not an instance of it.** Compares the engine's own
+> `farm["hires_today"]` against the trace's own precomputed issued-so-far count; the
+> first divergence latches a "safe index" for the day, and only hands whose FINAL action
+> (after every live-state guard has run) still matches the untouched raw trace verbatim
+> get reassigned — proof nothing legitimate claimed them. Two real bugs were found and
+> fixed by testing before calling it done: an off-by-one that latched on turn 0 of every
+> game (silencing every hand all episode, caught immediately); and a claim-priority bug
+> that let a distant hand "claim" a tile before a hand already standing on it got a turn.
+>
+> **Result, 30-seed mirror sweep: 4 of the original 6 known-defect tiles now clean in
+> every affected seed, zero regressions** (`starter`/reference-ladder still 0/18 LOW,
+> 0/12 HIGH, byte-identical). **2 tiles remain, traced to a separate, secondary knock-on
+> effect** (day 10 itself has zero hire shortfall in either build — this is fallout from
+> day 9's disruption, not the index-shift mechanism itself) that would need its own
+> investigation to close.
+>
+> **Decision: stop here, at the user's explicit direction, rather than pursue a third
+> round.** Recorded as substantially fixed, not fully closed. 330 tests pass; `agent/`
+> unchanged throughout.
+
+> ## ⚑⚑ W-1d CLOSED — HIGH EXPERT PATH FULLY FIXED: `plost=0, alost=0` ACROSS ALL 12 HIGH SEEDS (2026-08-21)
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-1d
+>
+> At the user's direction ("HIGH sorunu kaldı, çalışmaya başla ve çöz"), fixed HIGH's
+> deterministic 8-tile plant defect and the 4-sheep mass death — same additive-hand
+> pattern as every LOW fix, never reassigning an existing unit.
+>
+> **A first attempt (generic board-scan, to handle day 7's seed-dependent (6,0)/(7,1)
+> alternation) failed for two compounding, empirically-found reasons**: with no hour
+> gate, new hands raced toward the nearest tile simply not-yet-watered *that morning*
+> (the exact false-positive shape W-1b's shelved runtime guard hit); adding an `hour>=18`
+> gate to fix that then left too little travel time for distant targets, breaking a
+> rescue that had been working. **Fixed targets — one hand per possible target, camping
+> harmlessly on whichever isn't that seed's real threat — resolved both at once**, the
+> same design already proven for LOW.
+>
+> **Several HIGH tiles turned out to fail MORE THAN ONCE** — watered correctly for many
+> days, then one evening missed, unlike LOW's single-occurrence tiles. Each additional
+> occurrence was found by re-running the 30-seed sweep after every fix (never declared
+> done on the first clean result) — 3 tiles needed a second, independent rescue on a
+> later day. **10 plant-rescue hands total, across 6 days.**
+>
+> **The mass sheep death needed a different mechanism**: `FEED` requires carrying wheat,
+> unlike `WATER`. 4 new hands (day 28) each `PICKUP` wheat from the shed before
+> proceeding — plus one `BUY_PRODUCT WHEAT 8` order, since the day's existing crew
+> already drains the shed to zero by evening.
+>
+> **Final: 30-seed sweep, `plants_lost_unwatered=0` and `animals_lost_unfed=0` in all 12
+> HIGH seeds** (was 12/12 nonzero on both counts). No new no-ops introduced — compared
+> directly against the pristine agent, same seeds; several counts actually dropped.
+> Timing re-verified after the new pipeline stages: worst turn 2.36ms local → 18.9ms at
+> 8× derate, ~50× margin. LOW unaffected (still 0/18). 330 tests pass; `agent/` unchanged.
+>
+> **Both expert paths are now closed on the identical standard** — every one of 30
+> sampled seeds passes the hard gate, except one pre-existing, unrelated LOW anomaly
+> (seed 2, `alost=1`) that predates this whole plan and remains honestly flagged as open.
+
+> ## ⚑⚑ W-3 CLOSED FOR LOW — checking the FULL rule-5 checklist found a SECOND forgotten-tile mechanism, scope-swept, and fixed (2026-08-21)
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-3
+>
+> **Safety logging first, per the user's approval to do W-3.** Both the inner exception
+> guard and a previously-uncaught gap in the outer E279 expert-dispatch (which runs
+> *before* the inner guard exists to catch it) now log unconditionally to stderr,
+> matching `main.py`'s own rationale — a silent fallback is fine, an undebuggable one is
+> not. **Decision: trust the decoded agent's own hardened fallback rather than wrapping
+> it in `main.py`'s shell** — two unrelated codebases with nothing to reconcile.
+>
+> **Running rule 5's FULL checklist (not just plost/alost) found a second LOW-path
+> defect the same session — proof that W-1's "closed" was a 4-seed hypothesis, not a
+> finding (rule 7, again).** Seed 6 showed `plants_lost_unwatered=1` at a tile the (3,9)
+> fix never touched.
+>
+> **Measured scope before patching blind, per explicit user direction.** 30-seed sweep
+> (`bench_3094_scope_sweep.py`): **18 seeds select LOW, 12 select HIGH.** LOW has exactly
+> **3 distinct forgotten tiles total** across all 18 (not a new one every time) —
+> (3,9) [already fixed], (6,0), (0,3). **HIGH's defect, first found as "plost=8, one
+> seed," turns out to be perfectly deterministic: the same 8 tiles die in all 12/12 HIGH
+> seeds**, plus 1-2 seed-dependent extras — enumerable, not open-ended, the same
+> fixable shape as everything closed here, just larger. Still deferred, per the user's
+> explicit decision to handle it last.
+>
+> **Root-caused the two new LOW tiles — a different mechanism than (3,9).** Their raw
+> trace carries no PLANT/WATER at all; `_weed_repair_action` assigns both *dynamically*
+> to two different units in the same turn without controlling resolution order, so the
+> WATER sometimes lands before the PLANT creates the tile and is wasted. A raw-trace edit
+> could not have reached this. **Fixed with the same additive-hand pattern as (3,9)**
+> (one extra `HIRE` per affected day, verified to land at the stated hand index without
+> disturbing anything else) — generalized to a 3-entry table rather than duplicated code.
+>
+> **Caught and fixed a real cost in the fix itself before calling it done.** The first
+> version had the new hands camp on repeated `WATER` while waiting for their target to
+> exist — a genuine no-op every turn it fails, and the 30-seed no-op sweep caught it:
+> mean `silent_no_ops` in LOW seeds jumped 3.7 → 22.7, fully attributable to the three
+> waiting hands. Fixed by checking the tile's `kind` before acting (`WATER` only once it
+> is really a `PLANT`, `PASS` otherwise) — no-ops back down to a mean of 1.5.
+>
+> **Final: `plants_lost_unwatered = 0` in all 18 LOW-expert seeds sampled** (was 4/18
+> nonzero). Cost exactly **−$267/seed, every seed** — `fib(9) + fib(13)`, the two new
+> hires' marginal costs, fully explained. 330 tests pass; `agent/` unchanged throughout.
+>
+> **HIGH remains untouched, by design — its own workstream, now much better scoped.**
+
+> ## ⚑ W-2 CLOSED (2026-08-21) — the near-budget timing number was a GC-pause artifact, fixed with one line
+>
+> **Plan:** [`docs/plans/step3-adopt-public-agent.md`](plans/step3-adopt-public-agent.md) §W-2
+>
+> Widened the existing 4-seed timing sample to 12 (`docs/research/bench_3094_timing.py`,
+> reusing `main.py`'s own canary methodology — wall-clock `agent()` itself, not just
+> `interpreter()`). **First result looked genuinely concerning:** 6 of 12 seeds hit a single
+> isolated turn spiking to 67–104ms — worst case **832.8ms of the 1,000ms budget at the 8×
+> derate, only ~17% headroom.**
+>
+> **Root-caused before accepting it (rule 6).** Replaying the exact slow observation offline
+> in a tight loop showed 0.9ms/call — the slowdown did not reproduce outside the live
+> episode. Profiling pointed at `_copy_action`'s heavy `copy.deepcopy` use (~3,600 short-lived
+> object copies/turn) — exactly the pattern that triggers CPython's periodic
+> generation-2 garbage collection. **Confirmed with a direct A/B:** `gc.disable()` dropped
+> the worst turn from 104.10ms to **1.50ms**, same order-of-magnitude drop in every other
+> seed. This was a Python-runtime artifact, not a cost of the agent's own decision logic
+> (already sub-millisecond throughout).
+>
+> **Shipped:** `gc.disable()` at the top of `main_3094_hardened.py`. Verified timing-only
+> (health byte-identical to W-1c's numbers — plost=0, alost=0/1/0/0, money to the dollar).
+> **Worst turn across all 12 seeds is now 1.54ms local → 12.3ms at 8× derate — ~80× margin**,
+> up from ~17%. 330 tests pass.
+>
+> **What's still open, stated plainly:** the 8× derate itself remains unverified against
+> real Kaggle hardware — the same standing gap this project already carries for `main.py`,
+> unchanged by this work. What changed is the size of the number being derated.
+>
+> **Next: W-3 (safety hardening) or scope the HIGH-expert defect as its own workstream —
+> not yet decided.**
+
+> ## ⚑ PATH B ATTEMPTED (2026-08-21) — two sub-tries, both closed; the real lead is untried
+>
+> Approved by the user ("Yol B kurmaya başla onaylıyorum!"). **Rules check done first**
+> (analysis doc §4's inserted box): could not read the literal rules text (JS-rendered,
+> login-gated), but Kaggle's own CLI docs state the replay-download feature's intended use
+> is *"scouting strategies or understanding the metagame"* — strong evidence, not a
+> login-verified reading. Recommend the user do a final personal Rules-tab check before
+> anything built this way is *submitted*.
+>
+> **Sub-attempt 1 — literal consensus-trace extraction: harder than expected, not
+> completed.** Downloaded the 3094-notebook's own three source episodes and extracted
+> each higher-scorer's action sequence. Whole-payload agreement (87.5% farmer / 67.8%
+> market / 49.4% hands) fell to **7.9%** under a fair per-slot comparison — because the
+> three episodes run on **three different seeds**, so pathfinding genuinely diverges
+> turn to turn even under an identical strategy. Reconciled against the earlier
+> (seemingly contradictory) finding that the reference-agents' frozen `_TRACE` performs
+> well across our own seeds 7000–7003: that trace is engineered to be seed-tolerant at
+> the field-plan level; reconstructing an equivalent one from raw human replays via
+> majority vote is a harder problem, not pursued further.
+>
+> **Sub-attempt 2 — the crew-ramp shape the meta blueprint's own structure motivates,
+> tested properly: decisive NO-GO, both shapes, both arms.**
+> `docs/research/sim_crew_ramp.py`, 8 seeds. `ramp_gentle` (4→6→8→10, settles day 6):
+> mirror −$244 (near-flat) but **`animals_lost_unfed=1`** — a real violation — and
+> `pass` −$9,123. `ramp_fast` (settles day 3): loses both arms outright, mirror sd
+> exploding to $6,745. **`hire_hands=10` flat from day 0 is now confirmed optimal
+> against three independent shapes** — flat increases (`crew-ceiling.md`), flat
+> decreases (`step2-layer-a-search.md`), and a day-indexed ramp (here).
+>
+> **What Path B's own motivating finding (§2's head-to-head inversion) actually points
+> to, and this session has NOT yet tried: the market/SELL layer.** `closer_cleo` beat
+> higher-banking siblings purely by reordering *when* sells happen; our own sell-timing
+> work was measured under `pass`/mirror, which the same logic says cannot detect this —
+> no opponent contests the market there. **Recommended next step, not started.**
+>
+> **Nothing shipped. `agent/` unchanged. 330 tests pass.**
+
+> ## ⚑ CURRENT STATUS (2026-08-20) — a third measurement arm now exists, and it changes how every prior NO-GO should be read
+>
+> **Deliverable:** [`docs/analyzes/external-meta-analysis-2026-08-20.md`](analyzes/external-meta-analysis-2026-08-20.md)
+> — the execution of `strategic_gap_analysis.md` §4.1, the last open item in that document.
+> **No agent code, constant, or test changed. 330 tests pass.**
+>
+> **What is new.** The Kaggle reference-agents dataset turned out to be a **runnable 10-tier
+> opponent ladder**, not a data refresh. Measured with the shipped `main.py` (engine 1.32.6,
+> `townCenterSellInterval=24`, seeds 7000–7003, both seats):
+>
+> | | result |
+> |---|---|
+> | vs reference tiers 0–5 | **8–0 each** (we beat `rancher_rita` $47,205 to $24,942) |
+> | vs reference tiers 6–9 (the shared public meta line) | **0–32**, $40,751 vs $125,435 |
+> | our bank vs a do-nothing opponent | **$70,078** |
+> | our bank vs the meta line | **$40,751** — on *byte-identical* unit production |
+>
+> **The consequence is methodological, not tactical.** 100% of that $20,232 swing is
+> realized price (wool $5,287 → **$40**; melon's late units $212 → $4). Development rule 7
+> names two arms, `pass` and mirror self-play, and **neither can contain an opponent that
+> floods the shared market at top-agent volume.** Every NO-GO this project has recorded —
+> strawberry (W2f), sheep ratios (P5-2), sell timing (P4), the crew ceiling (C-1/C-2) —
+> was decided without observing a contested market, which is the condition that decides
+> our live games (0W–12L vs opponents ≥$65k). **Those verdicts are not overturned; their
+> arm is now known to be incomplete.**
+>
+> **Next step taken and completed, same day:**
+> [`docs/plans/contested-market-benchmark.md`](plans/contested-market-benchmark.md) —
+> **CLOSED in full (W-0, W-1, W-2a, W-2, W-2b).**
+>
+> - **W-0** — the ladder is now a standing third measurement arm, routine pair
+>   `broker_bea` + `rancher_rita`.
+> - **W-1** (`bench_idle_audit.py`) — the 35–39% PASS rate is "task-starved," with
+>   **exactly 0 silent no-ops** across three full episodes. That is CLAUDE.md rule 3's
+>   named highest-value health check, asked for since the project's founding rules and
+>   run for real here for the first time. It is clean.
+> - **W-2a** (`bench_starvation_breakdown.py`) — **corrected one of W-1's own readings**
+>   (`A_NOTHING_TO_DO = 0` was a `scan_tasks` artifact, not a finding) and narrowed the
+>   cause to a single constant: **100% of idle unit-turns are plant-gated, and 76.6% of
+>   those refusals are `hour > _LAST_PLANTING_HOUR (=9)` alone.** The crop-tile and
+>   water-flow caps barely bind (1.2%, 4.2%).
+> - **W-2** (`sim_w2_planting_window.py`) — built and measured the fix. Sweep 9/12/15/18/21,
+>   8 seeds, both arms, control reproducing the baseline **to the dollar**. **Decisive
+>   NO-GO: −11.8% / −44.0% / −60.7% / −67.8% mirror, monotonic, both arms agreeing in
+>   sign** — *while the mechanism worked exactly as designed* (idle 36.5% → 18.6%,
+>   plantings 139 → 244). Even the least-bad cell more than doubles mirror sd and drops
+>   the worst seed to $25,122, failing W2g's distribution clause on its own.
+> - **W-2b** (`sim_w2_planting_window_why.py`) — attribution: the extra watering (+60%)
+>   displaces the whole animal-husbandry tier (FEED, CARE, COLLECT_FERTILIZER all −53%,
+>   peak herd 10 → 8/6), so the crew produces **wheat, the cheapest good in the game**,
+>   instead of milk (−47%) and wool (−88%). A value swap, not a capacity gain.
+>
+> **Settled: the 35–39% idle rate is not a defect — it is a correctly-tuned constraint,
+> now measured in both directions.** `_LAST_PLANTING_HOUR = 9` was a Phase 3 value resting
+> on a premise Phase 4 removed (git-verified) and had never been re-derived; it was right
+> to challenge, and it survives. Its comment in `agent/routing.py` now carries the dated
+> correction, the full evidence table, the mechanism, and an explicit "do not re-sweep"
+> (comment-only change; **no behaviour change, 330 tests pass**).
+>
+> **Recorded but NOT started** (plan §4.6): a *smaller* crew (a cost reduction, untouched
+> by W-2 and distinct from C-1/C-2's rejected increases); afternoon logistics work that
+> does not add next-day watering load; the meta line's crew-ramp shape.
+
+> ## ⚑ THE STRATEGIC FINDING (2026-08-20) — we are at a local optimum, and it is measured
+>
+> **Deliverable:** [`docs/analyzes/local-optimum-analysis-2026-08-20.md`](analyzes/local-optimum-analysis-2026-08-20.md)
+>
+> Prompted by the user asking why ~20 experiments produced one shipped constant. **The
+> answer is that six axes have now been swept, several in both directions, and every
+> result was negative — the definition of a local optimum.** At a local optimum, further
+> one-factor tests have zero prior, not a bad one.
+>
+> **Proved with a number, not asserted.** The first factorial experiment in this project's
+> history (`sim_j1_wheat_strawberry_factorial.py`, wheat tiles × strawberry, 3 seeds, both
+> arms): wheat alone −$5,299, strawberry alone −$2,612, additive prediction −$7,911,
+> **actual joint −$27,132 → interaction −$19,221, i.e. 41% of the whole baseline bank**,
+> and it flips to **+$7,610** at another cell. **When the interaction exceeds both main
+> effects combined, single-factor results cannot predict joint outcomes** — and every prior
+> NO-GO was measured with the other five axes pinned.
+>
+> **One factorial found a structural deadlock twenty sweeps could not.** `wheat=0` gave
+> peak herd of *exactly* 0.0 on every seed. Cause (`sim_j1_feed_supply_trace.py`): one
+> guard, `routing._wheat_topup_order`'s `if herd == 0: return None`. **The farm cannot buy
+> feed until it owns an animal, and cannot buy an animal until feed exists.** Grown wheat
+> is the only bootstrap — so `_WHEAT_TILES` is not a crop allocation, it is the foundation
+> of the entire animal revenue engine, and the strawberry question was blocked behind the
+> **feed pipeline**, not behind crew throughput where two weeks were spent looking.
+>
+> **A recorded figure is materially wrong.** Strawberry is recorded everywhere as costing
+> −$8,158 to −$24,204. Measured now at 16 tiles: **−$2,612** shipped substrate, **+$346**
+> on the bootstrap-corrected substrate. 3 seeds, scoping-grade, still costs 1 animal — but
+> **do not cite the recorded range again without re-derivation.**
+>
+> **The path (analysis §6), in dependency order:** (1) **unpin the plumbing** — the feed
+> bootstrap deadlock, `_FEED_TOPUP_MONEY_FRACTION`/`_FEED_TOPUP_LAST_DAY`, and 10-slot
+> queue contention are not strategy bets but constraints that make a whole region of
+> portfolio space unreachable; (2) **replace one-factor sweeps with an offline joint search
+> over Layer A's ~8 constants** — affordable per `CLAUDE.md`'s own Runtime Constraints, and
+> explicitly *not* the rejected in-game Layer C planner; (3) **validate on the reference
+> ladder**, not `pass`/mirror alone.
+>
+> **Nothing shipped. No agent behaviour changed. 330 tests pass.**
+
+> ## ⚑ STEP 1 EXECUTED AND CLOSED (2026-08-20) — the blocker was none of the three we listed
+>
+> **Plan:** [`docs/plans/step1-unpin-plumbing.md`](plans/step1-unpin-plumbing.md)
+>
+> All three suspected plumbing blockers were built as togglable substrates
+> (`sim_s1_plumbing.py`) and measured **crossed with the portfolio**, per the analysis's own
+> method commitment. 3 seeds, both arms, mirror decisive.
+>
+> | blocker | verdict |
+> |---|---|
+> | **Q** — 10-slot market queue truncation | **INERT.** `B+C+Q` byte-identical to `B+C` everywhere. Truncation fires **6–10 times per episode**, not per turn. Closed for the third and final time. |
+> | **C** — feed-purchase caps (0.25 / day 21) | **Real, biggest mechanical move in weeks — herd 9.3 → 11.7 — but does not pay.** mirror **+$1,045**, `pass` **−$2,005**. **Rule 7's sign-disagreement clause fires**, and the mirror gain is inside the 8-seed baseline sd. Held, not shipped. |
+> | **B** — feed bootstrap deadlock (`if herd == 0`) | **Real but only binds at `wheat = 0`**, which nothing wants. −$1,199 at usable portfolios. Recorded as a latent defect. |
+>
+> **The result that matters: the portfolio did not move by one tile.** Every shifted cell
+> realized `peak_straw = 2.0` against an ask of 8, identically on all four substrates —
+> **so the feed plumbing was never what pinned the portfolio.**
+>
+> **Rule 6 applied to that exact-2.0 produced the real finding (S-1b).** Instrumenting the
+> live `_seed_orders`: **16 strawberry seeds are bought per episode and ~2 are ever planted.
+> BUDGET-limited fires 0 times — money was never the constraint.** The seeds sit unplanted,
+> and `_seed_orders`' own `have` count treats them as satisfying the target, so buying stops.
+>
+> **Mechanism — `agent/routing.py::_plant_crop` awards each scarce planting slot to the
+> largest ABSOLUTE deficit.** With MELON at 15 and STRAWBERRY at 8, melon's deficit exceeds
+> strawberry's from day 0 and stays there, so strawberry is never planted and its deficit
+> never shrinks. **Absolute-deficit-first structurally starves the crop with the smallest
+> target.** Its docstring claims *"largest **proportional** deficit … interleaves crops"* —
+> **the code computes absolute.** Documented and implemented behaviour differ on exactly
+> this question.
+>
+> **This reframes five prior NO-GOs:** strawberry's small allocations were *never planted*
+> (lost the deficit race) while the large ones *displaced melon and wheat* — two different
+> mechanisms, both recorded as "strawberry loses".
+>
+> **S-2 executed, same day — NO-GO, and the 3-seed reading did not survive to 8.**
+> `sim_s2_planting_priority.py` crossed the priority rule (absolute vs the docstring's own
+> claimed proportional) with the portfolio. **At 3 seeds, `proportional`/shipped (straw
+> untouched) looked like a clean win in both arms with lower sd** (mirror $47,128 →
+> $51,579, `pass` $65,558 → $69,119). **At 8 seeds it reverses**: mirror $48,274 (−$1,560),
+> sd **$2,814 → $7,807**, worst seed **$43,898 → $28,598** — below the baseline's own
+> worst, in both arms. W2g's distribution clause exists for exactly this. The control cell
+> still reproduced the recorded baseline to the dollar, so the harness was never in
+> question — the exciting 3-seed reading was small-sample luck.
+>
+> **A second thing 3 seeds missed, unrelated to the priority rule:** the `shifted`
+> portfolio (wheat=8, straw=8) itself — the identical cell S-1's 3-seed run certified
+> CLEAN — shows `animals_lost_unfed=3` at 8 seeds under the shipped rule. **The defect was
+> present in 5 of the 8 seeds the 3-seed scoping never sampled.**
+>
+> **What survives:** `peak_straw` moves 2.0 → 5.0 at both 3 and 8 seeds, confirming S-1b's
+> mechanism is real. The interaction term is still large at 8 seeds (+$10,820, even larger
+> than at 3), so the local-optimum analysis's central claim holds — **the specific fix
+> just does not pay, and is not shipped.**
+>
+> **Recorded, not scheduled:** the `shifted` portfolio needs its own health investigation
+> before any future plan uses it as a baseline.
+
+> ## ⚑ S-3 / S-3b EXECUTED (2026-08-20) — the targeted fix works, and still loses, decisively
+>
+> At the user's direction ("onaylıyorum tasarla"), designed and measured a **narrower** fix
+> than S-2's rejected global rule: leave wheat/carrot/melon's competition completely
+> untouched, and reserve a small, bounded number of daily planting slots for STRAWBERRY
+> specifically.
+>
+> **S-3, on the (already-known-defective) `shifted` test portfolio, 8 seeds:** the fix
+> works exactly as designed. Every reserve level ≥1 reaches the full strawberry ask (8
+> tiles), gains **$4,400–$6,740 mirror**, and **cures an `animals_lost_unfed=3` defect**
+> that S-2 found in the control cell. On its own terms this was the strongest result of
+> the whole investigation.
+>
+> **S-3b — the test that actually decides it: the same reservation, layered on the
+> UNMODIFIED shipped portfolio (wheat=16), vs the real shipped baseline. Decisive NO-GO.**
+> Every cell **loses in the `pass` arm** (−$6,323 to −$15,415) — the arm that normally
+> flatters candidates. **Two cells carry severe hard-gate violations,
+> `animals_lost_unfed = 7 and 17`**, an order of magnitude past anything else measured in
+> this project. The one cell with a nominal mirror gain does it by crashing its worst seed
+> **$12,097 below the baseline's own worst**.
+>
+> **Mechanism: every cell drops peak melon from 12.0 tiles to 5–7.** Reserving any planting
+> throughput for strawberry comes almost entirely out of melon — the second-highest-value
+> line in the shipped portfolio — not out of idle capacity, because none exists (crew is
+> saturated through hour 9, `contested-market-benchmark.md`).
+>
+> **The strawberry-planting line is closed for a third, independently confirmed reason:**
+> (1) silent starvation — S-1b, now fixed; (2) melon/wheat displacement at scale — the
+> original 5/8/15/25/40-tile sweep; (3) **melon cannibalization even at a small, correctly
+> targeted allocation — S-3b.** `CLAUDE.md`'s standing note — *"the prize is real and we
+> cannot currently reach it — it needs Layer B throughput, not a Layer A constant"* — is
+> confirmed by an independent path: real Layer B throughput was supplied, and it still does
+> not reach. The open, unstarted question this investigation leaves behind: **why melon
+> specifically yields, and not wheat or carrot.**
+>
+> **Nothing shipped. `agent/` unchanged. 330 tests pass.**
+
+> ## ⚑ STEP 2 EXECUTED (2026-08-20) — the systematic search found no new winner, and that is itself the answer
+>
+> **Plan:** [`docs/plans/step2-layer-a-search.md`](plans/step2-layer-a-search.md). Live
+> ladder check: both shipped submissions **dropped** since last check (575.0→**569.4**,
+> 600.2→**594.3**) — likely settling noise, but neither has shown a rating gain yet.
+>
+> At a strategic checkpoint ("muhtemelen bir şeyler yanlış gidiyor... birileri bizden çok
+> daha iyi optimizasyonlar yapıyor"), built and ran **the first systematic joint search
+> this project has done** — coordinate descent over 5 Layer A constants together (wheat
+> tiles, melon tiles, cow target, sheep target, hire_hands), replacing the one-factor
+> testing this session's own local-optimum analysis diagnosed as blind here.
+>
+> **Result: no new winner.** The descent converged on exactly one accepted change
+> (`sheep_target` 2→4) and it is **not new** — full 8-seed/both-arm verification reproduces
+> `docs/plans/priority-5/sheep-allocation.md`'s P5-2 result **to the dollar**
+> (mirror +$447, `pass` −$1,364, `alost=3` — already diagnosed there as the shipped feed
+> gate's double-spend wearing a portfolio costume, and closed). Every other axis's
+> alternatives underperformed or failed health at the screen. `cow_target` was **exactly
+> flat** at 12/16/20 — the ask isn't binding, something else caps the realized herd.
+>
+> **A previously-open item is now closed: a smaller crew, decisively NO-GO both
+> directions.** `contested-market-benchmark.md` §4.6 flagged this as untested; measured
+> here at hire_hands 8 and 6, 8 seeds, both arms: **both lose money and both introduce
+> severe hard-gate violations** (`animals_lost_unfed` 8–19 — comparable to
+> `crew-ceiling.md`'s worst *increase*-direction failures, now confirmed in the *decrease*
+> direction too). `hire_hands = 10` is bracketed as correct from both sides.
+>
+> **What this means:** a method built specifically to escape the local-optimum blindness
+> re-derived an already-known dead end and closed one open question, rather than finding
+> something new. That is a real, decision-relevant negative — the shipped point is
+> confirmed near-optimal for these five constants at these tested values. It does not rule
+> out a wider/continuous search, axes not tried here (melon posture thresholds, sell
+> timing), or a structurally different lever (§9's melon-cannibalization mechanism —
+> **why melon specifically absorbs displacement remains the one open, unstarted
+> question** from this whole investigation).
+>
+> **Nothing shipped. `agent/` unchanged. 330 tests pass.**
+>
+> **Boundaries that hold** (analysis §11): we do **not** copy the meta line — its embedded
+> action trace is excluded from the dataset's MIT grant *and* §6 of the gap analysis already
+> rejects copying a static blueprint; `CLAUDE.md`'s ban on predictive opponent modelling
+> stands; the retired numbered priority list stays retired. And per external testimony
+> (analysis §8), a rank-9 competitor plateaued below 3000 while going **83–5 with a
+> +$14,196 mean margin** — **bank gap is not rating gap.**
+>
+> **Also live:** submission `55632617` (2026-08-19), still maturing on the ladder.
 
 > ## ✔ PRIORITY 2 CLOSED (2026-08-19) -- strawberry line is NO-GO; the safety mechanisms it drove ship on their own merits
 >
@@ -92,9 +732,126 @@
 >
 > **Priority 3 is CLOSED, in full, both halves.** No further work is warranted here without
 > a change elsewhere that makes crew throughput — rather than targets, cutoffs, or land
-> area — the actual binding constraint. **Next: gap-analysis Priority 4 (sell timing) or
-> Priority 5 (sheep allocation).**
+> area — the actual binding constraint.
 >
+> **Priority 4 (sell timing) is CLOSED, no code shipped.** Shop-phase alignment (P4-2) is
+> NO-GO on arithmetic (<$500/season mistiming cost, mirror). Floor-activation timing
+> (P4-3) was superseded by the liquidation-day finding below rather than run separately.
+> **Liquidation-day sweep (P4-4) briefly shipped `LIQUIDATION_DAY = 22` on a measurement
+> that did not reproduce — found and reverted the same session.** A `dataclasses.replace`
+> planning-pass harness looked self-consistent but was not equivalent to genuinely
+> changing the constant in mirror self-play; corrected (monkeypatch the module attribute
+> directly, verified to the dollar per seed) result is +$145 (22) / +$111 (27) against an
+> 8-seed mirror sd of ~$3,300–3,500 — noise, not a finding, and 22's own worst seed was
+> *below* the unmodified baseline's. `LIQUIDATION_DAY` reverted to 25. Full account:
+> `docs/plans/priority-4/sell-timing.md`, `docs/research/simulation-results-sell-timing.md`.
+>
+> **Priority 5 (sheep allocation) CLOSED, 2026-08-20, no code shipped — Open Question 9
+> answered.** Unlike Priorities 2–4, the premise survived: cow/sheep split was genuinely
+> unmeasured at the current herd size (~10 vs. the 5–6 the last measurement used). It is
+> now measured, decisively, and the shipped **2 sheep / 16 cow split is confirmed
+> correct.**
+>
+> **P5-1** found and characterized a real mechanism: the feed gate
+> (`feedable_herd_growth`) is spent once per *species* per turn, not once per turn (2
+> over-approval events/season/seed at shipped targets, 0 animal losses from them — benign
+> at this scale). A correction was implemented, measured in both directions (mirror
+> −$2,181, `pass` −$3,310, worst-seed regression), found to lose, and reverted via
+> `git checkout` — `agent/routing.py` is back to shipped, byte-identical.
+>
+> **P5-2's ratio sweep (2/4/6/8 sheep, 8 seeds, both arms) is what closes the question,
+> and it disagrees by substrate for an informative reason.** Under the real **shipped**
+> feed gate, sheep>2 looks like a mirror win (+$447) but produces `animals_lost_unfed = 3`
+> in the `pass` arm on every single cell — a deterministic hard-gate violation,
+> disqualifying regardless of mirror. Under the **corrected** gate (kept only as a
+> controlled research substrate, never shipped), the hard gate holds throughout but the
+> mirror "win" evaporates (flat to −$263) — composition data shows the shipped-gate herd
+> was *growing* at sheep≥4 (exploiting the double-spend) while the corrected-gate herd
+> stays flat and genuinely trades cows for sheep ~1:1, for no net gain. **The apparent win
+> was the feed-gate defect wearing a portfolio costume.** Phase 2b (cow-target axis) and
+> P5-3 (sheep start day) were both conditional on the sheep sweep moving; it did not, so
+> neither ran. Full account: `docs/plans/priority-5/sheep-allocation.md`.
+>
+---
+
+> ## ⬤ SUBMITTED 2026-08-19, AND THE ROADMAP IS RE-SCOPED
+>
+> **`55632617` is live** — the first submission in seven days, and the first carrying the
+> variance-reduction work. Bundle rebuilt from the working tree (66.2 KiB, `__pycache__`
+> excluded — the previous bundle shipped stale bytecode), validated against CLAUDE.md rule
+> 5's full checklist from a neutral directory: self-containment test confirmed
+> non-vacuous, `env.run` vs `random` and `starter` both `DONE`, **$69,077 vs starter's
+> $3,418** against the $25,000 gate, worst turn **2.95 ms** of 1,000 ms, 330 tests pass,
+> and all ten bundled files byte-identical to the working tree.
+>
+> **What it carries that `55469512` did not:** `ANIMAL_FETCHERS = 2`, W2a/W2b (watering
+> safety), W2d (need-based land deferral), the need-based hire/feed reserve, W2f-0
+> (planting-cutoff fix), and the `_count_plants_lost` telemetry fix. Measured effect,
+> 8 seeds:
+>
+> | | `pass` | `mirror` | mirror sd | mirror worst |
+> |---|---|---|---|---|
+> | `55469512` (was live) | $70,915 | $49,212 | **$14,132** | **$30,926** |
+> | **`55632617` (now live)** | $68,221 | $49,834 | **$3,311** | **$43,898** |
+>
+> **Mirror sd cut 4.3×, worst seed up $12,972**, at a slightly higher mirror mean — which
+> is what an Elo-like rating indifferent to coin margin should reward. **Whether that
+> converts into rating is unverified** and only becomes answerable as `55632617`
+> accumulates episodes; do not record it as a rating gain before then.
+>
+> **The gap-analysis priority list is RETIRED — see
+> `docs/plans/roadmap-retrospective-2026-08-20.md`.** Five priorities closed at ~$750
+> shipped, and the retrospective traces why: a coupled bundle was decomposed into
+> independent priorities and each tested alone; a prerequisite (Priority 6) was ranked
+> below what it gates; Priorities 2 and 3 each closed by citing the other's closure; and
+> **`hire_hands > 10` was never actually measured** — "flat 12/14 byte-identical to 10"
+> happened because `_hire_orders` caps at `MAX_MARKET_ORDERS_PER_TURN = 10`, so both
+> candidates were the control. The *evidence base* (`ladder-performance-analysis-55469512.md`,
+> `competitor-strategy-analysis.md`) is retained and still cited; only the numbered list
+> and its ordering are retired.
+>
+> **`docs/plans/priority-3-reopened/crew-ceiling.md` — CLOSED, 2026-08-20. C-0/C-1/C-2 all
+> done. Decisive NO-GO across every tested mechanism; no code shipped.**
+>
+> **C-0** built and validated an ungated multi-turn HIRE substrate (monkeypatching
+> `routing._hire_orders`, following the P4-4/P5 pattern) — all three done-when checks
+> passed, including an assertion that would have failed loudly had two candidates come
+> back identical (they did not).
+>
+> **C-1 (flat crew 10/12/14/16) — NO-GO, with a new safety finding.** 12: −60% mirror
+> money **and** `plants_lost_unwatered = 112`/8 seeds; 14: −79%; 16: total bankruptcy ($0,
+> all 8 seeds). Traced: an ungated *everyday* ask above 10 craters opening cash to $0 for
+> a sustained multi-day stretch, during which the crew cannot hire even one hand, so
+> tiles planted before the crater are abandoned and turn to `WEED`. Zero queue truncation
+> — a pure cash-cost effect.
+>
+> **C-2 (three day-indexed spikes: days 0–2, 2–4, 15–17, all target 14) — NO-GO on every
+> candidate, three distinct mechanisms.** d0–2: same cash crater as C-1 (plost=48, money
+> hits exactly $0 in all 8 seeds). d2–4: delaying past day 0 *attenuates but does not
+> eliminate* the crater (plost=31, mirror sd explodes to $15,002). d15–17: cash is
+> abundant (min $11k–13k in-window) so plost=0, but a **new** mechanism appears —
+> `alost=6`, from colliding with `_STEADY_STATE_DAY`'s portfolio transition (sheep target
+> activates, carrot drops out) at the same moment as the hiring spike. `pass` arm is
+> markedly more forgiving throughout — mirror is decisive per rule 7, and the `pass`
+> numbers do not change the verdict.
+>
+> **The crew-ceiling investigation is closed on real evidence, not a default.**
+> `hire_hands = 10` is now the winner of five independently-designed challenges (a
+> permanent lift at three levels, plus three spike placements spanning early/delayed/
+> mid-season), not a value that survived because nothing better was tried. Both documents
+> that had cited the invalid 2026-08-15 byte-identical result —
+> `docs/plans/priority-3/opening-sequence.md` §2.1 and `CLAUDE.md`'s Action economy
+> section — corrected in place to state the real mechanism. C-3 (strawberry re-test) does
+> not proceed; its precondition was never met. Priority 6 folded into this plan and
+> confirmed moot (zero queue-truncation events across 128 combined C-1/C-2 episodes).
+> Priority 7 (Layer C) stays dead.
+>
+> **Next: check `55632617`'s score**, or move to a different axis of the retired gap
+> analysis's evidence base. The crew line is fully closed and should not be revisited
+> without a materially different mechanism than the five already tested.
+
+---
+
 > **Do not**: reopen the strawberry line without a materially different funding mechanism
 > than additive or melon-displacement (both eliminated) or a materially different
 > allocation shape than carrot-displacing S5 (the smallest, safest allocation already

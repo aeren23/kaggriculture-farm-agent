@@ -1,0 +1,732 @@
+OpenSpiel exception: Unknown game 'universal_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+OpenSpiel exception: Unknown game 'repeated_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+
+======================================================================
+SEED 1
+======================================================================
+
+  *** WEED at (9, 2), step=216 (day 9 hour 0) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=8
+      step=210 day= 8 hour=18 tile_cu=1  units_on_tile=[3] actions_there=[['PASS']]
+      step=211 day= 8 hour=19 tile_cu=1  units_on_tile=[3] actions_there=[['PASS']]
+      step=212 day= 8 hour=20 tile_cu=1  units_on_tile=[3] actions_there=[['PASS']]
+      step=213 day= 8 hour=21 tile_cu=1  units_on_tile=[3] actions_there=[['PASS']]
+      step=214 day= 8 hour=22 tile_cu=1  units_on_tile=[3] actions_there=[['PASS']]
+      step=215 day= 8 hour=23 tile_cu=1  units_on_tile=[3] actions_there=[['PASS']]
+      step=216 day= 9 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 0), step=432 (day 18 hour 0) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=15
+      step=426 day=17 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=427 day=17 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=428 day=17 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=429 day=17 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=430 day=17 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=431 day=17 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=432 day=18 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 1), step=432 (day 18 hour 0) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=15
+      step=426 day=17 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=427 day=17 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=428 day=17 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=429 day=17 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=430 day=17 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=431 day=17 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=432 day=18 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (9, 2), step=432 (day 18 hour 0) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=12
+      step=426 day=17 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=427 day=17 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=428 day=17 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=429 day=17 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=430 day=17 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=431 day=17 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=432 day=18 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (9, 6), step=480 (day 20 hour 0) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=17
+      step=474 day=19 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=475 day=19 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=476 day=19 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=477 day=19 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=478 day=19 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=479 day=19 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=480 day=20 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (3, 2), step=509 (day 21 hour 5) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=16
+      step=503 day=20 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=504 day=21 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=505 day=21 hour= 1 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=506 day=21 hour= 2 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=507 day=21 hour= 3 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=508 day=21 hour= 4 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=509 day=21 hour= 5 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (8, 5), step=509 (day 21 hour 5) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=16
+      step=503 day=20 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=504 day=21 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=505 day=21 hour= 1 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=506 day=21 hour= 2 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=507 day=21 hour= 3 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=508 day=21 hour= 4 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=509 day=21 hour= 5 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 9), step=528 (day 22 hour 0) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=19
+      step=522 day=21 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=523 day=21 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=524 day=21 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=525 day=21 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=526 day=21 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=527 day=21 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=528 day=22 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 0), step=529 (day 22 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=5
+      step=523 day=21 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=524 day=21 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=525 day=21 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=526 day=21 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=527 day=21 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=528 day=22 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=529 day=22 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 1), step=529 (day 22 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=5
+      step=523 day=21 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=524 day=21 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=525 day=21 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=526 day=21 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=527 day=21 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=528 day=22 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=529 day=22 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 3), step=529 (day 22 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=5
+      step=523 day=21 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=524 day=21 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=525 day=21 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=526 day=21 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=527 day=21 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=528 day=22 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=529 day=22 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 4), step=529 (day 22 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=5
+      step=523 day=21 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=524 day=21 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=525 day=21 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=526 day=21 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=527 day=21 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=528 day=22 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=529 day=22 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (7, 6), step=557 (day 23 hour 5) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=18
+      step=551 day=22 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=552 day=23 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=553 day=23 hour= 1 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=554 day=23 hour= 2 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=555 day=23 hour= 3 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=556 day=23 hour= 4 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=557 day=23 hour= 5 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (7, 0), step=577 (day 24 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=7
+      step=571 day=23 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=572 day=23 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=573 day=23 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=574 day=23 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=575 day=23 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=576 day=24 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=577 day=24 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (8, 0), step=577 (day 24 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=7
+      step=571 day=23 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=572 day=23 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=573 day=23 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=574 day=23 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=575 day=23 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=576 day=24 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=577 day=24 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (7, 1), step=577 (day 24 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=7
+      step=571 day=23 hour=19 tile_cu=0  units_on_tile=[4, 5] actions_there=[['HARVEST'], ['SOUTH']]
+      step=572 day=23 hour=20 tile_cu=0  units_on_tile=[4] actions_there=[['SOUTH']]
+      step=573 day=23 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=574 day=23 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=575 day=23 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=576 day=24 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=577 day=24 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (9, 0), step=600 (day 25 hour 0) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=594 day=24 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=595 day=24 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=596 day=24 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=597 day=24 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=598 day=24 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=599 day=24 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=600 day=25 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (9, 1), step=600 (day 25 hour 0) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=594 day=24 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=595 day=24 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=596 day=24 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=597 day=24 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=598 day=24 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=599 day=24 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=600 day=25 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (8, 2), step=601 (day 25 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=8
+      step=595 day=24 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=596 day=24 hour=20 tile_cu=0  units_on_tile=[3] actions_there=[['HARVEST']]
+      step=597 day=24 hour=21 tile_cu=0  units_on_tile=[3] actions_there=[['EAST']]
+      step=598 day=24 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=599 day=24 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=600 day=25 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=601 day=25 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (8, 3), step=601 (day 25 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=8
+      step=595 day=24 hour=19 tile_cu=0  units_on_tile=[3] actions_there=[['NORTH']]
+      step=596 day=24 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=597 day=24 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=598 day=24 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=599 day=24 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=600 day=25 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=601 day=25 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (9, 3), step=603 (day 25 hour 3) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=8
+      step=597 day=24 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=598 day=24 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=599 day=24 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=600 day=25 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=601 day=25 hour= 1 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=602 day=25 hour= 2 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=603 day=25 hour= 3 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (7, 9), step=672 (day 28 hour 0) ***
+      tile before death: crop=WHEAT consecutive_unwatered=1 planted_day=25
+      step=666 day=27 hour=18 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=667 day=27 hour=19 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 5), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 5), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (2, 5), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 6), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 6), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (2, 6), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 7), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[11] actions_there=[['HARVEST']]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[11] actions_there=[['SOUTH']]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 7), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[11] actions_there=[['WEST']]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (2, 7), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (3, 7), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (4, 7), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[6] actions_there=[['SOUTH']]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (0, 8), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[11] actions_there=[['HARVEST']]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[11] actions_there=[['EAST']]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (1, 8), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (2, 8), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[9] actions_there=[['HARVEST']]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (3, 8), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[9] actions_there=[['HARVEST']]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[9] actions_there=[['WEST']]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (4, 8), step=673 (day 28 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=11
+      step=667 day=27 hour=19 tile_cu=0  units_on_tile=[9] actions_there=[['HARVEST']]
+      step=668 day=27 hour=20 tile_cu=0  units_on_tile=[6, 9] actions_there=[['SOUTH'], ['WEST']]
+      step=669 day=27 hour=21 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=670 day=27 hour=22 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=671 day=27 hour=23 tile_cu=0  units_on_tile=[] actions_there=[]
+      step=672 day=28 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=673 day=28 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  *** WEED at (8, 1), step=697 (day 29 hour 1) ***
+      tile before death: crop=STRAWBERRY consecutive_unwatered=1 planted_day=12
+      step=691 day=28 hour=19 tile_cu=0  units_on_tile=[2] actions_there=[['PASS']]
+      step=692 day=28 hour=20 tile_cu=0  units_on_tile=[2] actions_there=[['PASS']]
+      step=693 day=28 hour=21 tile_cu=0  units_on_tile=[2] actions_there=[['PASS']]
+      step=694 day=28 hour=22 tile_cu=0  units_on_tile=[2] actions_there=[['PASS']]
+      step=695 day=28 hour=23 tile_cu=0  units_on_tile=[2] actions_there=[['PASS']]
+      step=696 day=29 hour= 0 tile_cu=1  units_on_tile=[] actions_there=[]
+      step=697 day=29 hour= 1 tile_cu=None  units_on_tile=[] actions_there=[]
+
+  final=$155,436

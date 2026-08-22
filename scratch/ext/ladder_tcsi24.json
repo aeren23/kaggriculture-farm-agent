@@ -1,0 +1,82 @@
+{
+ "fallow_finn": {
+  "ours_mean": 70077.875,
+  "theirs_mean": 3000.0,
+  "wins": 8,
+  "n": 8,
+  "ours_min": 60828.0,
+  "ours_max": 77927.0
+ },
+ "wheat_walter": {
+  "ours_mean": 62617.25,
+  "theirs_mean": 6418.625,
+  "wins": 8,
+  "n": 8,
+  "ours_min": 55172.0,
+  "ours_max": 68979.0
+ },
+ "rotation_rosa": {
+  "ours_mean": 60190.875,
+  "theirs_mean": 10463.75,
+  "wins": 8,
+  "n": 8,
+  "ours_min": 48433.0,
+  "ours_max": 67754.0
+ },
+ "homestead_hana": {
+  "ours_mean": 65558.125,
+  "theirs_mean": 14238.25,
+  "wins": 8,
+  "n": 8,
+  "ours_min": 60996.0,
+  "ours_max": 68436.0
+ },
+ "melon_mateo": {
+  "ours_mean": 58902.875,
+  "theirs_mean": 9286.25,
+  "wins": 8,
+  "n": 8,
+  "ours_min": 40344.0,
+  "ours_max": 69263.0
+ },
+ "rancher_rita": {
+  "ours_mean": 47204.75,
+  "theirs_mean": 24942.25,
+  "wins": 8,
+  "n": 8,
+  "ours_min": 37253.0,
+  "ours_max": 65256.0
+ },
+ "broker_bea": {
+  "ours_mean": 40750.875,
+  "theirs_mean": 125435.375,
+  "wins": 0,
+  "n": 8,
+  "ours_min": 23342.0,
+  "ours_max": 57763.0
+ },
+ "ledger_lena": {
+  "ours_mean": 40803.125,
+  "theirs_mean": 125689.25,
+  "wins": 0,
+  "n": 8,
+  "ours_min": 23372.0,
+  "ours_max": 57787.0
+ },
+ "slotter_silas": {
+  "ours_mean": 40365.75,
+  "theirs_mean": 124696.0,
+  "wins": 0,
+  "n": 8,
+  "ours_min": 22318.0,
+  "ours_max": 57737.0
+ },
+ "closer_cleo": {
+  "ours_mean": 37439.25,
+  "theirs_mean": 115681.375,
+  "wins": 0,
+  "n": 8,
+  "ours_min": 22529.0,
+  "ours_max": 47373.0
+ }
+}
