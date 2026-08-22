@@ -141,6 +141,40 @@ TOWN_CENTER_SELL_INTERVAL = 24
 # liquidation and whoever sells second sells into a crash. From this day the
 # premium floors drop to `LIQUIDATION_PRICE_FLOOR` so sell sizing takes
 # everything it can, ahead of the opponent's dump.
+#
+# P4-4 swept 25 (shipped) vs 22 vs 27 (docs/plans/priority-4/sell-timing.md) and briefly
+# shipped 22 on a measurement that has since been corrected -- kept here, not silently
+# reverted, per this project's own "flag rather than overwrite" precedent (CLAUDE.md
+# rule 9's track record).
+#
+# **First measurement (2026-08-19, reverted the same day): 22 was reported a decisive
+# GO** -- mirror mean $50,620 (+786 vs the $49,834 baseline), health 0/0 -- via a
+# `docs/research/sim_priority4_liquidation_day.py` draft that overrode `intent.sell_floor`
+# with `dataclasses.replace` inside a wrapper. **That number does not reproduce.**
+# `agent/portfolio.py` caches `_LIQUIDATION_DAY = constants.LIQUIDATION_DAY` at *module
+# import time*; a `dataclasses.replace`-based override of the deciding player's own
+# `sell_floor` matches turn-by-turn for that player, but in **mirror** self-play the
+# opponent runs the identical policy and small residual differences compound over the
+# following week -- traced directly (seed 1, opponent's money diverges starting day 23,
+# after both players' own money and sell-floor schedules matched exactly through day 22).
+#
+# **Corrected measurement, verified to reproduce the true 25-baseline to the dollar
+# per seed** (`portfolio._LIQUIDATION_DAY` monkeypatched directly, no override
+# reconstruction -- this makes `_sell_floor` behave exactly as if the constant had
+# shipped that value, because it changes the one thing the function actually reads),
+# 8 seeds, mirror decisive:
+#
+#   25 (baseline): mean $49,834, sd $3,311, worst $43,898, health 0/0
+#   22 (was shipped): mean $49,979 (+145), sd $3,489, worst $43,769, health 0/0
+#   27 (untested alt): mean $49,945 (+111), sd $3,316, worst $43,990, health 0/0
+#   all three, pass: mean $68,221 (identical -- no opponent to race, expected)
+#
+# **None of this clears the noise floor.** +$145 and +$111 against an 8-seed sd of
+# ~$3,300-3,500 (roughly 23-30x the effect size) are not distinguishable from zero at
+# this sample size, and 22's own worst seed ($43,769) is *below* the shipped baseline's
+# ($43,898) -- W2g's distribution clause would not have passed this on a careful read
+# even before the bug was found. **Reverted to 25.** Re-test only with a larger seed
+# count or a materially different mechanism; do not re-ship 22 or 27 on this evidence.
 LIQUIDATION_DAY = 25
 LIQUIDATION_PRICE_FLOOR = 1
 

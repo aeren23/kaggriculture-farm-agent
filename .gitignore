@@ -18,3 +18,6 @@ submission.tar.gz
 
 # Local agent/tool settings, not project source (docs/project_plan.md Phase 3.5)
 .claude/
+
+# External research datasets (docs/analyzes/, re-downloadable via kaggle CLI)
+data/

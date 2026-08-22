@@ -84,6 +84,38 @@ _CROP_TILES_PER_UNIT = 4
 # tradeoff -- section 2.2a explicitly rejected a zone-based router over
 # this), so the margin here has to absorb a worst-case walk across an
 # unlocked region, not just the best case. 9 gives half the day.
+#
+# **The paragraph above is STALE as a justification, and the value is correct anyway.**
+# It describes pre-Phase-4 dispatch. Phase 4's pass-1 (`distance_zero_only` in
+# `refresh_assignments`) moved "plants watered by their own planter" 46.9% -> 100.0%,
+# which is exactly the failure this margin was sized to absorb -- so by 2026-08-20 this
+# was a Phase 3 value (34f9182) resting on a premise Phase 4 (e27783d) had removed, and
+# it had never been re-derived. That is CLAUDE.md rule 9's recurring shape, and it was
+# also the single largest source of idle crew: measured 2026-08-20, **100% of our idle
+# unit-turns are "plant-gated" and 76.6% of those refusals are this constant alone**
+# (`docs/research/bench_starvation_breakdown.py`).
+#
+# **Re-measured, and 9 wins decisively -- for a different reason than the paragraph
+# above gives.** CLAUDE.md rule 7 -- configuration: shipped `agent/portfolio.py` as
+# Layer A, 8 seeds, engine 1.32.6, `townCenterSellInterval: 24`, both arms (mirror
+# decisive). Control cell reproduced the recorded baseline to the dollar.
+#   hour= 9 (SHIPPED)  mirror $49,834  sd $3,311  worst $43,898  idle 36.5%  CLEAN
+#   hour=12            mirror $43,942  sd $8,783  worst $25,122  idle 19.6%  CLEAN
+#   hour=15            mirror $27,912  sd $4,576  worst $23,748  idle 19.9%  CLEAN
+#   hour=18            mirror $19,598  sd $4,415  worst $13,675  idle 19.3%  plants_lost=1
+#   hour=21            mirror $16,038  sd $3,905  worst $ 9,777  idle 18.6%  CLEAN
+# `pass` agrees in sign at every cell (-5.2% to -41.2%), so rule 7's disagreement clause
+# never fires. Even hour=12, the least-bad cell, more than doubles mirror sd and drops the
+# worst seed to $25,122 -- it fails W2g's distribution clause on its own.
+#
+# **The mechanism is a value swap, not a capacity gain, and that is why raising this
+# cannot work** (`docs/research/sim_w2_planting_window_why.py`): a later cutoff does fill
+# the idle crew as designed (idle 36.5% -> 18.6%, plantings 139 -> 244), but the extra
+# watering load (+60%) displaces the whole animal-husbandry tier -- FEED, CARE and
+# COLLECT_FERTILIZER all fall ~53% together, peak herd 10 -> 8/6 -- so the crew produces
+# **wheat, the cheapest good in the game**, instead of milk (-47%) and wool (-88%).
+# **Do not re-sweep this constant.** The idle rate it produces is a correctly-tuned
+# constraint, not a defect. Full account: `docs/plans/contested-market-benchmark.md` section 4.
 _LAST_PLANTING_HOUR = 9
 _DELIVERY_BUFFER_DAYS = 2  # section 2.5's per-crop planting cutoff
 _SEASON_DAYS = 30

@@ -2247,6 +2247,13 @@ addresses **and** time remains after (2) and (3).
   §6.9 and explicitly not answerable from that pass's supply-only data. `cow_target` and
   `sheep_target` are both search axes here, so the planner answers it per-state rather
   than as another fixed constant.
+  > **Resolved 2026-08-20 by direct measurement, not by Layer C** (which remains dormant
+  > by strategic ruling — `docs/state.md`). `docs/plans/priority-5/sheep-allocation.md`:
+  > the shipped 2 sheep / 16 cow split is confirmed correct at the current herd size. A
+  > ratio sweep on a corrected feed-gate substrate (the shipped gate over-approves a
+  > second species per turn, inflating an apparent sheep win into a `pass`-arm health
+  > violation) found no real portfolio benefit to any other split. This item no longer
+  > needs Layer C if that phase is ever revived.
 
 ### Handoff to implementation — what is already decided
 

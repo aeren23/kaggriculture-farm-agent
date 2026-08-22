@@ -77,7 +77,7 @@ is not execution efficiency — it is a **portfolio and throughput design gap**.
 | **land** | **2 quadrants, day 0** | **first land day 7** | **3 quadrants, deferred** |
 | fertilizer | collected, **sold** (never applied) | **applied** (0.96% of actions) | applied to strawberry |
 | idle (PASS) | **36.1%** | — | **7.8%** |
-| sell timing | continuous | **shop-cycle aligned** | **metered + premium liquidation** |
+| sell timing | continuous, floor-metered from day 15 (`SELL_PRICE_FLOORS` + `market.max_units_above_price`); unfloored before day 15; liquidation floor $1 from day 25. | **unsourced** (see [`sell-timing.md` §2.1](../plans/priority-4/sell-timing.md#21-provenance-of-the-premise-where-shop-cycle-aligned-came-from)) | **metered + premium liquidation** |
 
 ### 2.3 The Gap Is Structural, Not Incremental
 
@@ -94,6 +94,45 @@ wheat" or "slightly better sell timing" — they are:
 ---
 
 ## 3. Identified Improvement Areas — Prioritized
+
+> ## ⚑ 2026-08-20 — THIS NUMBERED LIST IS RETIRED. The evidence above and below it is not.
+>
+> **Do not continue walking Priorities 6 → 7 in order.** A retrospective
+> (`docs/plans/roadmap-retrospective-2026-08-20.md`) traced why five closed priorities
+> produced one shipped constant, and the fault is in **this section's decomposition and
+> ordering**, not in the analyses it draws from:
+>
+> - **A coupled bundle was split into independent priorities.**
+>   `competitor-strategy-analysis.md` §7 states that land timing is *"part of this
+>   experiment, not separate"*, that sell discipline is *"load-bearing"* for it, and that
+>   fertilizer is *"only worthwhile **with** Experiment A"*. This list turned those into
+>   Priorities 2, 3 and 4 and tested each **alone against a baseline that has none of the
+>   others**. Each lost alone.
+> - **A prerequisite was ranked below what it gates.** Priority 6 (market-order budget) is
+>   item **2** on `simulation-results-strawberry-portfolio.md` §4's own prerequisite list,
+>   whose item 3 begins *"Only then an allocation sweep"*. It is ranked `LOW` here.
+> - **Priorities 2 and 3 each closed by citing the other's closure** — strawberry closed for
+>   want of crew throughput; the crew mechanism (P3-2) was reverted because *"Priority 2 …
+>   is closed NO-GO"*.
+> - **`hire_hands > 10` was never actually measured.** "Flat 12/14 byte-identical to 10" is
+>   not evidence 10 is optimal — `_hire_orders` caps at `MAX_MARKET_ORDERS_PER_TURN = 10`,
+>   so both candidates *were* the control. Reopened as
+>   `docs/plans/priority-3-reopened/crew-ceiling.md`.
+>
+> **What is retired:** the numbering, the ranking, and the instruction to work through it
+> sequentially. **What is retained and still cited:** §1 (ladder position), §2 (the
+> us-vs-top-band feature table and its correlations), and everything sourced from
+> `ladder-performance-analysis-55469512.md` and `competitor-strategy-analysis.md`. Those
+> measurements were never the problem and remain the best description of where this project
+> stands.
+>
+> **Specifically for the two unrun items:** Priority 6's stated problem ("a 4th seed type
+> truncates the wheat top-up") is **stale** — W2g moved the top-up ahead of seeds in the
+> market queue. Its live content is the hour-0 `HIRE` monopoly on the 10-slot queue, folded
+> into the reopened crew plan. Priority 7 (Layer C) remains dead on its own merits (6W–44L).
+>
+> Individual priority entries below keep their own closing verdicts, which are accurate for
+> what each one tested.
 
 ### [IMPLEMENTED] Priority 1 (HIGH): Layer B Crew Throughput — `_ANIMAL_FETCHERS`
 
@@ -192,31 +231,31 @@ already at a locally-optimal point on every axis this priority identified.
 | **Expected impact** | ~~+$1k–3k~~ → **$0. Fully closed, nothing shipped.** |
 | **Risk** | N/A — no code shipped. |
 
-### Priority 4 (MEDIUM): Sell Timing Optimization
+### Priority 4 [CLOSED — 2026-08-19, no code shipped]: Sell Timing Optimization (see [`sell-timing.md`](../plans/priority-4/sell-timing.md))
 
 | aspect | detail |
 |---|---|
-| **Problem** | We sell continuously. Top agents align sales with shop consumption cycles (every 4 turns for shop, every 24 turns for town center). Community calls this "premium liquidation scheduling." |
-| **Change** | Add sell-timing logic to `_sell_orders` in `routing.py` — meter premium goods to avoid self-inflicted price crashes |
-| **Expected impact** | Moderate — reduces price decay on our own sales |
-| **Risk** | Low |
+| **Problem** | ~~We sell continuously. Top agents align sales with shop consumption cycles~~ — **unsourced** (traces to a one-clause aside about strawberry in the TOP band, not a measured property of sell timing; see `sell-timing.md` §2.1). The mechanism it asked for (metered premium sells against a price floor) **was already shipped and live** — `SELL_PRICE_FLOORS` + `market.max_units_above_price`, measured binding on 201 turns across four mirror seasons (Phase 4 review). |
+| **Change** | ~~Add sell-timing logic to `_sell_orders`~~ → **None shipped.** P4-2 (shop-phase alignment) is NO-GO on arithmetic (<$500/season mistiming cost, mirror; engine prices every unit separately so batching is not a lever). **P4-4 (liquidation-day timing) briefly shipped `LIQUIDATION_DAY = 22`, then reverted the same session** — the measurement that justified it did not reproduce (a planning-pass harness that looked self-consistent was not equivalent to genuinely changing the constant in mirror self-play). Corrected: +$145/+$111 against an 8-seed mirror sd of ~$3,300–3,500 — noise, not a finding. Full account in `sell-timing.md` and `simulation-results-sell-timing.md`. |
+| **Expected impact** | **$0. Fully closed, nothing shipped** — same shape of outcome as Priorities 2 and 3. |
+| **Risk** | N/A — no code shipped. |
 
-### Priority 5 (MEDIUM): Sheep Allocation Rebalancing
-
-| aspect | detail |
-|---|---|
-| **Problem** | We run 8.1 cow + 2.0 sheep. Top opponents run 7+7. Wool holds at $200 (base), while milk eroded $310→$203. |
-| **Status** | Noted as "opponent imitation, not measurement" in the ladder analysis. Must be measured, not assumed. |
-| **Change** | Sweep cow/sheep ratio: current (16 cow / 2 sheep) vs 12/6, 10/8, 8/8, 7/7 |
-| **Risk** | Low — Layer A constant change with established test methodology |
-
-### Priority 6 (LOW): Market Queue Expansion
+### Priority 5 [CLOSED — 2026-08-20, no code shipped]: Sheep Allocation Rebalancing (see [`sheep-allocation.md`](../plans/priority-5/sheep-allocation.md))
 
 | aspect | detail |
 |---|---|
-| **Problem** | The 10-order market queue is a hard architectural constraint. Adding a 4th seed type truncates wheat top-up. |
-| **Change** | Restructure `_market_orders` priority system — possibly separate buy-phase from sell-phase across turns |
-| **Risk** | Medium — touches critical code path |
+| **Problem** | ~~Wool holds at $200 (base), while milk eroded $310→$203~~ — was never the binding constraint; wool realizes $218–246 and finishes 30–570 units *below* `I0` all season, even at 6 sheep. **The real mechanism, found and confirmed:** `feedable_herd_growth`'s headroom is spent once per *species* per turn, not once per turn, inside `_animal_orders`' GOOSE/SHEEP/COW loop — a larger sheep target grows the herd by exploiting a second species' draw on the same turn's allowance rather than winning a genuine cow-vs-sheep trade. |
+| **Status** | **Open Question 9 (cow/sheep split at herd ~10, raised 2026-08-12) is answered.** The shipped 2 sheep / 16 cow split is confirmed correct — not merely un-revisited. A ratio sweep (2/4/6/8 sheep, 8 seeds, both arms) run under **both** the real shipped feed gate and a corrected (never-shipped) version disagreed in exactly the way the mechanism above predicts: the shipped gate shows sheep>2 winning in mirror (+$447) but killing 3 animals/season in `pass`, every time — disqualified by the hard gate regardless of the mirror number. The corrected gate shows the hard gate holds throughout but the mirror win evaporates (flat to −$263) — there is no real portfolio benefit once the mechanism producing the apparent one is fixed. |
+| **Change** | **None shipped.** P5-1 implemented the gate correction, measured it in both directions (mirror −$2,181, `pass` −$3,310 at shipped targets — the baseline's own herd size leans on the double-spend), found it loses, and reverted it (`git checkout`). P5-2's ratio sweep confirmed the shipped 2/16 split as the winner on both substrates, for different reasons. Phase 2b (cow-target axis) and P5-3 (sheep start day) were both explicitly conditional on the sheep sweep moving, and it did not, so neither ran. |
+| **Risk** | N/A — no code shipped. Same outcome shape as Priorities 2, 3 and 4. |
+
+### Priority 6 [FOLDED INTO `docs/plans/priority-3-reopened/crew-ceiling.md`, 2026-08-20]: Market Queue Expansion
+
+| aspect | detail |
+|---|---|
+| **Problem** | ~~The 10-order market queue is a hard architectural constraint. Adding a 4th seed type truncates wheat top-up.~~ — **stale.** W2g (`docs/plans/priority-2-w2g-topup-ordering-and-variance.md`) already moved the wheat top-up ahead of seeds in the queue (`HIRE → topup → land → animals → seeds → sells`), so that specific truncation no longer occurs. The queue's live pressure point is the **hour-0 `HIRE` monopoly** — up to 10 HIRE orders fill the 10-slot queue by themselves, which is also *why* `hire_hands > 10` was unreachable through the shipped intent path (see the reopened Priority 3). |
+| **Change** | **None run as a separate line.** `crew-ceiling.md`'s C-0 built and validated an ungated multi-turn HIRE substrate with mandatory queue-truncation accounting (`sim_priority3r_hire_lift.py`), and C-1's full sweep found **zero** wheat-topup truncation events across all 64 measured episodes — the queue-competition risk this priority worried about did not materialize; the loss it measured instead was cash-cost, not queue displacement. |
+| **Risk** | N/A — folded, not run standalone. |
 
 ### Priority 7 (LOW): Layer C (Planner) Revival
 
@@ -230,24 +269,89 @@ already at a locally-optimal point on every axis this priority identified.
 
 ## 4. Community Insights We Should Act On
 
+> ## ⚑ 2026-08-20 — §4.2 checked with the same premise-first discipline applied to
+> ## Priorities 3–5. Nothing in it is an open, evidence-backed opportunity right now.
+>
+> Full account: `docs/plans/roadmap-retrospective-2026-08-20.md`. Verdict per row, not
+> asserted but checked against code and existing rulings:
+>
+> - **Fixed asset development plan** — already correctly rejected elsewhere in this same
+>   document (§6: *"Copy the fixed meta verbatim — our architecture has advantages in
+>   adaptation; copying a static blueprint loses that edge"*). The §4.2 row below
+>   contradicted §6 by leaving it looking like an open question. It is not one.
+> - **Cash-buffer liquidity guard ($2k+)** — no such mechanism exists, **and no
+>   demonstrated defect motivates one on the shipped policy**: health is 0/0 across
+>   several hundred episodes measured this session on the shipped `hire_hands=10`. The
+>   one place a cash crater caused real harm (`plants_lost_unwatered=112`/8 seeds) was the
+>   *rejected* aggressive-hiring candidates in `docs/plans/priority-3-reopened/
+>   crew-ceiling.md` (C-1/C-2) — a problem this project already decided not to create,
+>   not one the shipped agent has. Building a guard against a self-inflicted risk that was
+>   never shipped is the same premise-skipping error this project keeps correcting.
+> - **Clone preemption** (detect mirror strategy, shift sales earlier) — **explicitly
+>   out of scope by this project's own architecture decision**: *"Do not build: Predictive
+>   opponent modelling, with one exception: melon-race detection"* (`CLAUDE.md`). This is
+>   not the exception. It also duplicates ground Priority 4 already measured and closed —
+>   sell-timing effects in this bracket are worth <$500/season, mirror (`sell-timing.md`).
+> - **Weed-as-transaction** — already "partially implemented" per this row's own text;
+>   the engine's one-action-per-unit-per-turn model bounds what more a "transaction" can
+>   mean here, and no measurement suggests a live gap. Not pursued without one.
+> - **Shop-cycle sell timing / Premium liquidation schedule** — already correctly
+>   annotated below (tested-NO-GO and shipped-and-live respectively). No change.
+>
+> **§4.1 is the one item not closed by an existing ruling** — but it is a large,
+> open-ended research task (re-mining the same external datasets
+> `competitor-strategy-analysis.md` and the ladder analysis already drew from, now ~6
+> days stale), not a quick continuation of the numbered list. Worth doing if the project
+> wants a fresh strategic pass; not folded into "priority 6/7 continuation."
+>
+> > **Update, same day — §4.1 was run, and the "re-mining stale data" framing above was
+> > wrong.** The reference-agents dataset is not a data refresh; it is a **runnable
+> > opponent ladder**, and playing it overturned a structural assumption behind every
+> > measurement this project has taken (rule 7's two named arms, `pass` and mirror,
+> > structurally cannot contest the market). Full result:
+> > [`docs/analyzes/external-meta-analysis-2026-08-20.md`](../analyzes/external-meta-analysis-2026-08-20.md).
+> > The §4.1 block below carries the per-resource outcome. **§4 is now closed in full.**
+
 ### 4.1 Resources to Download and Study
 
-| resource | what it provides | action |
+> ## ⚑ 2026-08-20 — §4.1 IS DONE. All four resources downloaded, run, and analysed.
+> ## Full result: [`docs/analyzes/external-meta-analysis-2026-08-20.md`](../analyzes/external-meta-analysis-2026-08-20.md)
+>
+> §4.1 was written as a *refinement* task ("update our feature comparison periodically").
+> It is not one. The reference-agents dataset turned out to contain a **runnable 10-tier
+> opponent ladder**, and playing it produced the single largest structural correction this
+> project has made since the geese→cows error:
+>
+> - We **beat tiers 0–5 8–0 each** and **lose 0–32 to tiers 6–9** ($40,751 vs $125,435,
+>   4 seeds × 2 seats, tcsi=24, engine 1.32.6).
+> - Against a do-nothing opponent we bank **$70,078**; against the meta line **$40,751**.
+>   Our unit production is **identical** in both games — **100% of the $20,232 gap is
+>   realized price**. Wool: $5,287 → **$40**. Melon's late units: $212 → $4.
+> - **Development rule 7's two named arms (`pass`, mirror) both structurally lack an
+>   opponent that can flood the market.** Every NO-GO this project has recorded was decided
+>   without ever observing a contested one. The ladder is now available as a third arm —
+>   `docs/research/bench_reference_ladder.py`.
+>
+> The analysis doc's §10 carries the candidate list (ladder-as-third-arm first), §11 the
+> hard boundaries (we do **not** copy the meta line — licensing *and* strategy), and §13
+> the honest scope limits. Nothing was shipped; no constant changed.
+
+| resource | what it provides | status |
 |---|---|---|
-| **`raykkretzschmar/kaggriculture-reference-agents`** | Fixed-ladder reference agents for local benchmarking | Download and integrate into test harness |
-| **"Findings from Zero to Top Meta" notebook** | Strategy iteration log from a top competitor | Study the production blueprint and sell-timing logic |
-| **`market_elasticity.csv`** (from Advanced Simulation Toolkit) | Pre-computed 720-turn price curves | Compare against our `market.py` price model |
-| **`georgymamarin/kaggriculture-episodes`** daily updates | Fresh competitive data | Update our feature comparison periodically |
+| **`raykkretzschmar/kaggriculture-reference-agents`** | Fixed-ladder reference agents for local benchmarking | **Done.** 10 runnable tiers, $3k→$164k. Now a third measurement arm; see analysis §2, §10.1 |
+| **"Findings from Zero to Top Meta" notebook** | Strategy iteration log from a top competitor | **Done, and the useful content is the opposite of the blueprint.** Its author reached rank 9 then plateaued at **83–5 with a +$14,196 mean margin** — external confirmation that bank gap ≠ rating gap. Analysis §8 |
+| **`market_elasticity.csv`** (from Advanced Simulation Toolkit) | Pre-computed 720-turn price curves | **Does not exist under that name.** Equivalent is `price_curves.csv`; cross-checked — **our `market.py` model is exactly correct**. But the sibling `crop_economics.csv` makes *our own rule-9 error* (strawberry "ceiling" $3,809 vs $71,509 measured). Analysis §9 |
+| **`georgymamarin/kaggriculture-episodes`** daily updates | Fresh competitive data | **Done, 79,264 seat-rows** (was 66,000). Sharpest new fact: `price_melon_min` is **$12.0** above rating 1500 and **$2.4** in the top band — melon is floored in every competent game. Analysis §7 |
 
 ### 4.2 Key Community Strategies We Don't Implement
 
 | strategy | community adoption | our status |
 |---|---|---|
-| **Fixed asset development plan** (static sequence) | Dominant meta | We use a dynamic heuristic — good, but vulnerable to execution bugs |
-| **Shop-cycle sell timing** (every 4 turns) | Universal at top | Not implemented — we sell continuously |
-| **Cash-buffer liquidity guard** ($2k+) | Common best practice | Not explicitly implemented |
-| **Premium liquidation schedule** | Top-tier | Not implemented |
-| **Clone preemption** (detect mirror strategy, shift sales earlier) | Advanced | Not implemented |
+| **Fixed asset development plan** (static sequence) | Dominant meta | **Deliberately not adopted** — see §6's own "why not" entry; adopting it trades away the dynamic heuristic's adaptation advantage for an unproven efficiency gain |
+| **Shop-cycle sell timing** (every 4 turns) | Universal at top | **Tested (P4-2), NO-GO** — <$500/season mistiming cost at mirror; engine prices every unit separately so batching is not a lever (`sell-timing.md` §2.3(b), §2.5) |
+| **Cash-buffer liquidity guard** ($2k+) | Common best practice | **Checked, not pursued** — no demonstrated defect on the shipped policy (health 0/0 throughout); the only cash-crater harm found was in rejected aggressive-hiring candidates, not the shipped agent |
+| **Premium liquidation schedule** | Top-tier | continuous, floor-metered from day 15 (`SELL_PRICE_FLOORS` + `market.max_units_above_price`); unfloored before day 15; liquidation floor $1 from day 25. |
+| **Clone preemption** (detect mirror strategy, shift sales earlier) | Advanced | **Out of scope** — `CLAUDE.md`'s architecture decision explicitly excludes predictive opponent modelling except melon-race detection; also duplicates Priority 4's already-measured sell-timing ground (<$500/season) |
 | **Weed-as-transaction** (DIG → retry → rejoin route) | Basic hygiene | Partially implemented |
 
 ---
@@ -329,11 +433,15 @@ Week 6 (Sep 22-30):
 > **Two of the three priorities this section's "+14%–50%, top-quartile plausible" case
 > rests on contributed $0**, and did so via *decisive* measurements, not resource
 > constraints or running out of time — each was tested against a GO/NO-GO bar fixed in
-> writing before the measurement ran, and failed it cleanly. The realistic near-term
-> ceiling from this roadmap's own priority list is closer to Priority 1's actual **$750**
-> plus whatever Priorities 4 and 5 (sell timing, sheep allocation — neither measured yet)
-> turn out to be worth. **Top-quartile via Priorities 1–3 should not be treated as a live
-> plan; it was a hypothesis that was tested and did not hold.**
+> writing before the measurement ran, and failed it cleanly. **Priority 4 (sell timing)
+> closed the same way** — its one candidate that briefly looked like a win
+> (`LIQUIDATION_DAY = 22`) did not survive re-verification and was reverted; see its own
+> entry above. **Priority 5 (sheep allocation) makes it four for four** — its own
+> apparent win turned out to be a feed-gate defect wearing a portfolio costume, and
+> evaporated once measured against a corrected substrate. The realistic near-term
+> ceiling from this roadmap's own priority list is Priority 1's actual **$750**, full
+> stop. **Top-quartile via Priorities 1–5 should not be treated as a live plan; it was a
+> hypothesis that was tested and did not hold.**
 
 **Can we reach top-10?** Unlikely through the improvements above alone. The gap is ~5× in
 rating, and even the most optimistic arithmetic on Priorities 1–3 yields +14% to +50% in

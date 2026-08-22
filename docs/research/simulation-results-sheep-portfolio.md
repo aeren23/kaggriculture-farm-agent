@@ -5,6 +5,37 @@
 **Status:** **Open Question 8 is CLOSED. The shipped 1–2 sheep allocation stands.**
 **Production code changed:** none — planning pass, per the task boundary.
 
+> ## ⚠ 2026-08-19 — the "inert ask" finding below (§"The byte-identical-candidates
+> ## pitfall") has expired; everything else on this page still stands
+>
+> **This page's headline conclusion ("1–2 sheep stands") was measured at a herd of 5–6,
+> and its own reopening box (bottom of this file) already said not to trust the per-slot
+> numbers past that herd.** `docs/plans/priority-5/sheep-allocation.md` re-derives them at
+> the current herd (~10) rather than reusing this page's figures, per CLAUDE.md rule 9.
+>
+> **Specifically dead:** the finding that asks of 2, 4, 6 and 8 sheep produced
+> **byte-identical** episodes (one sheep bought on day 27 regardless of the ask). At the
+> current herd size the ask is fully responsive — 0/2/6 sheep produce genuinely different
+> herds, compositions and money (`docs/research/sim_priority5_herd_composition.py`, 2026-08-19
+> scoping run). Do not cite the byte-identical result as still true.
+>
+> **Still standing, verified again at the new herd size:** the wool-market correction
+> below (season absorption 142–394 units, not the 59-unit standing-oversupply threshold)
+> and the general per-slot method ("is a sheep worth more than the cow it displaces").
+> Wool finishes 30–570 units below `I0` even at 6 sheep in the 2026-08-19 rerun — the
+> market is not, and was never, the binding constraint.
+>
+> **New mechanism found in the rerun that this page did not have visibility into:** the
+> feed gate (`feedable_herd_growth`) is spent once **per species per turn**, not once per
+> turn — `_animal_orders` calls it separately for GOOSE/SHEEP/COW against the same
+> unmutated `farm`/`shed`. A larger sheep target can therefore buy extra animals by
+> exploiting a second species' draw on the same turn's headroom, growing the herd rather
+> than trading cows for sheep one-for-one. This may be a large part of why the 2026-08-19
+> scoping run shows sheep=6 looking like a win in mirror — see the new plan's §2.4 before
+> reusing any number from that scoping run as a decision.
+>
+> Original page follows, unedited.
+
 ---
 
 ## Verdict

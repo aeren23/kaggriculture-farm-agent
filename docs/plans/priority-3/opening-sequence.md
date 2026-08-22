@@ -52,22 +52,58 @@ next session to re-run a sweep that already has an answer.
 
 ### 2.1 Crew ramp — refuted on both the mechanism and the premise
 
-**`hire_hands > 10` is structurally unreachable.** `_hire_orders` returns `[]` unless
+**`hire_hands > 10` is unreachable *through `portfolio.decide`'s intent alone*, which is
+why the check below produced no information.** `_hire_orders` returns `[]` unless
 `hour == 0`, and at hour 0 issues at most `MAX_MARKET_ORDERS_PER_TURN` = 10 orders.
 Measured consequence: `hire flat 12` and `hire flat 14` are **byte-identical** to flat 10
-($53,552 in all three). Two candidates were included specifically so the artifact could not
-hide as a single unexplained null.
+($53,552 in all three).
+
+> ## ⚠ 2026-08-20 — the paragraph below drew the wrong conclusion from a correct measurement
+>
+> **"Flat 10 stands, measured in both directions" was never true.** Byte-identical results
+> are not two measurements of the same quantity — they are proof the mechanism *could not
+> vary*, because `_hire_orders` structurally caps at 10 regardless of what
+> `hire_hands` asks for. This paragraph read a null instrument as a null result. Two
+> candidates being included "so the artifact could not hide as a single unexplained null"
+> (below) did not catch this, because both candidates hit the identical structural cap —
+> more candidates at the same cap only reproduces the artifact, it does not test past it.
+>
+> **`docs/plans/priority-3-reopened/crew-ceiling.md` (C-0/C-1) built an ungated multi-turn
+> HIRE path that genuinely lifts the ceiling, verified against three explicit checks
+> (including an assertion that fails loudly if two candidates ever again come back
+> identical), and properly measured 12/14/16 for the first time.** The measurement was
+> worth redoing, and **the conclusion this paragraph reached — do not raise flat
+> `hire_hands` above 10 — turns out to be correct, but for a real, now-traced reason**: an
+> ungated *everyday* ask above 10 pays its full marginal `_fib` cost every single day
+> regardless of whether the work exists to justify it, which can crater the opening cash
+> reserve to $0 for a sustained multi-day stretch. At `hands_wanted=12` this produced a
+> genuine, previously-unmeasured safety failure — `plants_lost_unwatered = 112` across 8
+> seeds, because a crew starved to zero cannot water anything it already planted. At 14 the
+> loss is severe (−79% mirror money); at 16 the farm goes fully bankrupt (−100%, $0 in
+> every one of 8 seeds). **Do not re-cite the byte-identical figures above as evidence
+> flat 10 was tested and confirmed — it was not tested. The reopened plan's C-1 result box
+> is the actual measurement.**
+>
+> This does **not** reopen the crew-ramp/spike question in general —
+> `crew-ceiling.md`'s C-2 (day-indexed spikes, not a permanent daily ask) is the
+> still-open, still-untested axis, precisely because a spike's cost resets nightly and was
+> never priced the way this section's flat candidates were.
 
 **The premise was a peak-vs-mean misreading.** `_end_of_day` clears `farm["hands"] = []`
 every night, so the dataset's "peak_crew = 14" is a **single-day maximum**, not a standing
 crew. On the comparable quantity — mean hands hired per day — **the top band is 8.8 and we
-are 9.9. We already hire more per day than they do.**
+are 9.9. We already hire more per day than they do.** *(This finding is independent of the
+byte-identical artifact above and stands unchanged — it is a correction to the dataset's
+framing, not a measurement of our own `hire_hands` policy.)*
 
 **Downward ramps lose too:** ramp A `6→10→14` −$992, ramp B `8→12→14` −$2,761, ramp C
 `6→8→12→16` −$439 (mirror, seeds 1–3). Every schedule hiring fewer than 10 early loses;
-the high ends all clamp to 10, so those were really tests of *reducing* early hiring.
+the high ends all clamp to 10, so those were really tests of *reducing* early hiring — this
+part of the finding is genuine, since the *downward* legs of these ramps (values ≤10) were
+never subject to the `MAX_MARKET_ORDERS_PER_TURN` cap and did vary correctly.
 
-**Flat 10 stands, measured in both directions.** Do not re-sweep `hire_hands`.
+**Do not re-sweep `hire_hands` using this document's own methodology** — it cannot produce
+a valid result above 10. Use `crew-ceiling.md`'s substrate instead.
 
 ### 2.2 Land deferral — the blanket rule was tried and regressed
 

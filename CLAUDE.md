@@ -236,10 +236,23 @@ writing any action logic:**
   crops and we grow none, so adding the tier measured byte-identical. If strawberry ever
   becomes viable, fertilizer is worth **8–11× its marginal sale value** (one application
   covers two productions; fertilizer has no market sink so its last units sell near $1).
-- **`hire_hands > 10` is unreachable**, not merely untuned: `_hire_orders` fires only at
-  hour 0 and caps at `maxMarketOrdersPerTurn` = 10. The field's "peak 14" is a single-day
-  spike (hands reset nightly); on **mean hands/day the top band is 8.8 and we are 9.9**.
-  Flat 10 is measured-correct in both directions.
+- **`hire_hands > 10` is unreachable through the shipped intent path alone** — not merely
+  untuned: `_hire_orders` fires only at hour 0 and caps at `maxMarketOrdersPerTurn` = 10.
+  The field's "peak 14" is a single-day spike (hands reset nightly); on **mean hands/day
+  the top band is 8.8 and we are 9.9**.
+  > **A flat ask above 10 was properly measured for the first time 2026-08-20**
+  > (`docs/plans/priority-3-reopened/crew-ceiling.md`, C-0/C-1 — an ungated multi-turn HIRE
+  > substrate, not the shipped path), after the earlier "flat 12/14 byte-identical to 10"
+  > result was traced to the structural cap above, not to 10 being optimal. **The
+  > conclusion survives, now for a real reason**: flat 12 loses 60% and — the new
+  > finding — **can crater opening cash to $0 for a sustained multi-day stretch, starving
+  > the crew to zero and killing standing plants** (`plants_lost_unwatered = 112`/8 seeds,
+  > a genuine hard-gate violation, not just a money loss); flat 14 loses 79%; flat 16 goes
+  > fully bankrupt (−100%, $0 every seed). **Do not cite "byte-identical … measured-correct
+  > in both directions" as evidence — that measurement could not vary and was not a
+  > measurement of this question.** The still-open axis is day-indexed *spikes* (cost
+  > resets nightly, so a brief spike is cheap even though a permanent lift is not) —
+  > tracked as C-2, not yet run.
 
 **Action economy — hands are extremely cheap, hire aggressively.** `_hire_cost` is
 `fib(n)` resetting daily: the n-th hand costs 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144…
@@ -252,7 +265,8 @@ writing any action logic:**
 | 15 | $1,596 | 360 |
 
 A fully-planted 100-tile board needs ~200+ actions/day (watering + movement) against 24
-per unit. **~10 hands/day is overwhelmingly correct**; the curve turns sharply past ~12.
+per unit. **~10 hands/day is overwhelmingly correct**; the curve turns sharply past ~12 —
+confirmed by the 2026-08-20 measurement above, not merely predicted from this table.
 Note `HIRE` is a *market* order (max 10/turn), and hands spawn on the four shed-access
 tiles at board centre — including tiles in **locked quadrants** they must walk out of.
 

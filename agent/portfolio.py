@@ -71,7 +71,45 @@ _FIRST_ANIMAL_DAY = 4
 # nonzero cow target, not read as an independent choice.
 _GEESE_TARGET = 0             # section 1.6, corrected 2026-08-11 -- cows replace geese
 _COW_TARGET = constants.COW_TARGET
-_SHEEP_TARGET = 2             # section 1.6: 1-2; a third sells wool into the floor
+_SHEEP_TARGET = 2             # Confirmed correct at the current herd size (~10), NOT by
+                               # the wool-market reasoning section 1.6 originally gave.
+                               # That reasoning ("a third sells wool into the floor") is
+                               # the standing-oversupply-vs-season-absorption conflation
+                               # this project has now named five times, refuted in
+                               # `docs/research/simulation-results-sheep-portfolio.md`
+                               # 2026-08-12: wool's season absorption is 142-394 units
+                               # (mean 254), and end-of-season inventory finishes
+                               # 30-570 units BELOW I0 even at 6 sheep -- the market is
+                               # scarce, never glutted, at any tested allocation.
+                               #
+                               # Measured configuration (CLAUDE.md rule 7,
+                               # docs/plans/priority-5/sheep-allocation.md P5-2), 8
+                               # seeds, sheep_target 2/4/6/8, cow_target held at 16:
+                               #
+                               #   shipped feed gate, mirror: 2->$49,834; 4/6/8->$50,281
+                               #     (+$447) but `pass` arm hits animals_lost_unfed=3 on
+                               #     every non-2 cell -- disqualified by the hard gate.
+                               #   corrected feed gate (see `_animal_orders`'s docstring
+                               #     for the gate this refers to -- NOT shipped, measured
+                               #     as a controlled substrate only), mirror:
+                               #     2->$47,653; 4/6/8-> flat-to-down ($47,414/$47,390/
+                               #     $47,390), health clean throughout, no health issue
+                               #     but no win either.
+                               #
+                               # The shipped-gate "win" is the feed gate over-approving a
+                               # second species (see `_animal_orders`) wearing a portfolio
+                               # costume: composition data shows the herd GROWS at
+                               # sheep>=4 under the shipped gate (peak 9->10, cows
+                               # unchanged) but stays flat under the corrected one (peak
+                               # 8, cows and sheep trading ~1:1). Once the mechanism
+                               # producing the apparent win is corrected, there is no win
+                               # -- consistent with the 2026-08-12 per-slot economics
+                               # (wool-season ~$8.2k vs milk-season ~$9.7k, close enough
+                               # that ordering decides it). Open Question 9 is closed.
+                               # Do not re-open without a change to feed-gate throughput
+                               # or crew placement capacity -- the same caveat P3's land
+                               # axis carries, for the same reason (herd/crew throughput,
+                               # not the target itself, is what would move this).
 _WHEAT_TILES = 16             # section 1.6's ~15-17, sized to feed the herd
 _CARROT_TILES_OPENING = 14    # section 6.5's opening; drops to 0 at steady state
 _MELON_TILES = 15             # section 1.7's resolved first-cycle size
