@@ -3,7 +3,385 @@
 > Overwritten on each update — reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-22
+**Last updated:** 2026-08-24
+
+> ## ⚑⚑⚑ W-3's REAL WHEAT SURGERY RUN (2026-08-24) — ALSO **NO-GO**, DIFFERENT REASON: CREW SCHEDULING, NOT CROP ECONOMICS
+>
+> **Deliverable:** [`docs/plans/step5-w3-melon-block-analysis.md`](plans/step5-w3-melon-block-analysis.md) §9-10
+> · Scripts: `docs/research/bench_w3_wheat_swap.py`
+> · **Nothing shipped. `agent_route/main.py` on disk is unchanged.**
+>
+> **Built the real trace surgery (retimed harvest, not a deletion) and it works exactly
+> as designed — and still loses.** For the 8 marginal melon tiles, converted `BUY_SEED`/
+> `PLANT` MELON→WHEAT and retimed each tile's harvest to fire at its last already-scripted
+> `WATER` visit before WHEAT's `max_lifespan_step` (a previously-undocumented engine
+> mechanic found while building this: an unharvested one-time crop decays 1 `yield_units`
+> every 2 steps once `step ≥ (planted_day + max_yield_day + 1) × 24`, independent of
+> watering — WHEAT's short `max_yield_day=4` means a naive crop-only swap, first tried and
+> discarded, let all 8 tiles decay to WEED unharvested before the melon-tuned harvest turn
+> ever fired). The corrected version verified tile-by-tile: **8/8 tiles harvest cleanly,
+> 22 real WHEAT units, zero decay.**
+>
+> **But it still loses badly — because the retimed harvests land in days 9-11, exactly
+> where the first melon batch's own day-10 harvest (12 tiles) already saturates the
+> crew.** 8 seeds × 2 seats × 2 arms, engine 1.32.7:
+>
+> | arm | Δ mean bank | Δ worst-seed bank | Δ plost | Δ alost |
+> |---|---:|---:|---:|---:|
+> | uncontested | **−$21,663** | **−$34,245** | +141 | +24 |
+> | contested | **−$5,927** | **−$12,419** | +145 | +30 |
+>
+> `plants_lost_unwatered` roughly quadrupled in both arms — traced to unrelated tiles
+> across the whole board dying at the exact turns the retimed harvests fire, absent from
+> baseline's own WEED-event trace at the same seed. **The wheat itself is not the
+> problem; day-9-11 crew capacity is.**
+>
+> **Also checked (not built): planting the batch earlier instead of replacing it (§8's
+> idea).** Crew slack in days 0-8 is real (15-31% idle turns, not the ~96% CLAUDE.md's
+> strawberry finding reports for a different window) — but the specific hands that plant
+> these 8 tiles today aren't hired until roughly turn 172, mid-game, so they structurally
+> cannot plant earlier. This needs new hand assignments, not a retiming edit — a larger
+> lift than the wheat surgery just completed. Not attempted this pass.
+>
+> **Also found and worth flagging on its own: the engine's `seed` config is not
+> reproducible** — the same seed, three fresh processes, produced three different games
+> (different expert selection, different money). Does not appear to invalidate this
+> project's large-sample benchmarks (aggregate win rates/means stay meaningful under
+> per-episode noise), but no future procedure should assume a specific seed reproduces a
+> specific game exactly.
+>
+> **All four avenues tried for this block (tomato swap, deletion, wheat surgery, earlier-
+> sale feasibility) are now closed or NO-GO, each for a different, specific reason. The
+> common thread: this block's tiles collide with the game's single most crew-constrained
+> window. Any future attempt should treat crew-scheduling contention as the primary
+> constraint, not crop economics.**
+
+> ## ⚑⚑⚑ W-3's CHEAP EXPERIMENT RUN (2026-08-24) — BARE DELETION IS ALSO A **NO-GO**
+>
+> **Deliverable:** [`docs/plans/step5-w3-melon-block-analysis.md`](plans/step5-w3-melon-block-analysis.md) §5
+> · Script: `docs/research/bench_w3_marginal_melon_deletion.py`
+> · **Nothing shipped. `agent_route/main.py` on disk is unchanged** — the experiment ran
+> on an in-memory `importlib` copy only (`git status` confirms zero diff from this run).
+>
+> **The cheap first step the prior analysis recommended (§5) — delete the second melon
+> batch's 6 `BUY_SEED` orders + 8 `PLANT` actions and see if `_weed_repair_action`
+> backfills them with wheat — was run: 8 seeds × 2 seats × 2 arms (uncontested/contested)
+> = 32 episodes per variant, engine 1.32.7.**
+>
+> **No backfill occurred** (predictable from reading the guard itself: it only fires on a
+> `PLANT`/`BUILD_PASTURE` aimed at a tile that is currently `WEED`, and a never-planted
+> tile is never `WEED`) — confirmed empirically, `melon@d20`/`wheat@d20` unchanged from
+> baseline in both arms. **The tiles are simply left idle**, exactly the second of §5's
+> three predicted outcomes.
+>
+> **But idle was not free, and the damage was not confined to the eight tiles:**
+>
+> | arm | Δ mean bank | Δ worst-seed bank | Δ plost | Δ alost |
+> |---|---:|---:|---:|---:|
+> | uncontested | **−$5,421** | **−$19,759** | +14 | +8 |
+> | contested | +$387 | +$1,649 | +2 | +3 |
+>
+> Arms disagree in sign on mean bank (rule 7), but unlike the earlier tomato comparison
+> this isn't ambiguous: **`plants_lost_unwatered`/`animals_lost_unfed` — the hard-gate
+> health metrics — got WORSE in both arms**, and uncontested worst-seed bank fell nearly
+> $20k, an order of magnitude past the ~$9,020 the marginal melon block is worth on its
+> own. `agent_route/main.py` is a *recorded* route with no reassignment logic for a hand
+> whose scheduled work was deleted — it idles and, via some not-yet-isolated interaction
+> with the guard layer, destabilizes scheduling elsewhere rather than sitting inert.
+>
+> **Conclusion: a bare deletion is worse than doing nothing, not merely neutral. Any real
+> change to this block now requires the trace surgery §4 already scoped** (retimed
+> PLANT/HARVEST actions at specific turns) — the deletion-only shortcut is closed.
+
+> ## ⚑⚑⚑ W-3 ANALYSED (2026-08-24) — TOMATO IS A **NO-GO**; TWO MEASUREMENT ERRORS FOUND AND CORRECTED
+>
+> **Deliverable:** [`docs/plans/step5-w3-melon-block-analysis.md`](plans/step5-w3-melon-block-analysis.md)
+> · **Nothing implemented. No code changed.**
+>
+> **W-3 as scoped (melon → tomato) does not survive measurement, and the analysis that
+> scoped it contained two errors that both flattered tomato:**
+> 1. **`env.steps[t]`'s observation is POST-action**, verified directly (index 249 shows
+>    `watered_today: True` on the same index whose action is `WATER`; the harvested tile
+>    reads `None` at the index whose action is `HARVEST`). `melon_marginal.py` therefore
+>    read each melon sale's price *after* that sale pushed it down — biased low by
+>    **4.5% overall, up to 7.7%** in the very bands the argument used.
+> 2. **Melon was measured in contested live games; tomato was modelled uncontested.**
+>
+> **Corrected, normalised to value per TILE-DAY** (the tile, not the crop, is the scarce
+> resource — and every melon tile is replanted with wheat within a day of harvest, running
+> 2–5 further cycles, which the earlier analysis never checked):
+>
+> | land use | uncontested | contested |
+> |---|---:|---:|
+> | **WHEAT** | **$119.8** | **$115.4** |
+> | MELON, whole block | $132.3 | $78.8 |
+> | MELON, marginal 8 tiles | $112.8 | **$11.8** |
+> | **TOMATO** | **$31.9** | **$31.9** |
+>
+> **Tomato is the weakest of the three in both arms.** The melon→tomato swap gains
+> +$2,122 contested but loses −$5,958 uncontested — arms disagreeing in sign, rule 7's
+> stop condition. **If the melon tail is trimmed, WHEAT should replace it** (~+$8,300
+> contested, ~$0 uncontested — explicitly flagged as *modelled, not measured*, rule 9's
+> exact shape).
+>
+> **Melon revenue falls $26,458 → $15,765 (−40%) purely from opponent contest**, with our
+> behaviour byte-identical. Almost all of it lands on the second batch (8 tiles, sold days
+> 16–18, $9,020 → $940) — because it sells a week after the opponent floods the market,
+> while the first batch sells day 10 and keeps its value. **Trimming treats the symptom;
+> the mechanism is selling 40% of our melon a week too late.**
+>
+> **Recommended next step is deliberately the cheapest one:** delete the second melon
+> batch (6 `BUY_SEED` orders + 8 `PLANT` actions) and measure whether the existing
+> `_weed_repair_action` backfills the tiles — this tests most of the thesis with **no new
+> action authoring at all**. Full test design, GO bar, per-option trace-surgery cost, and
+> a "what NOT to do" table are in the deliverable.
+>
+> `step4-beat-the-field.md` §4/§W-3, `melon_marginal.py` and `findings.md`'s melon section
+> all annotated as superseded at their own locations, so a later session cannot pick up
+> the withdrawn numbers by accident.
+
+> ## ⚑⚑⚑ W-1's GO DECISION IMPLEMENTED (2026-08-23/24) — `agent_route/main.py` NOW SHIPS PREEMPTION, NO RESCUE HIRES
+>
+> **Plan:** [`docs/plans/step4-beat-the-field.md`](plans/step4-beat-the-field.md) §3, §W-1
+>
+> `_PREEMPT_ENABLED: False → True`. All six rescue-hire trigger tables
+> (`_LOW_RESCUE_HIRES`, `_W1_RESCUES`, `_HIGH_RESCUE_HIRES`, `_HIGH_RESCUES`,
+> `_HIGH_RESCUE_EXTRA_ORDERS`, `_HIGH_FEED_RESCUES`) emptied — left as comments, not
+> deleted, so `_inject_rescue_hires`/`_w1_static_rescue`/`_high_rescue`/
+> `_high_feed_rescue` stay in the pipeline as structural no-ops rather than dead code.
+> Tuning knobs (`_PREEMPT_FRACTION` etc.) left at shipped defaults, matching the exact
+> measured configuration — not the tuned variant, which added only $81 of margin over
+> it.
+>
+> **Post-edit verification: the shipped file, run unmodified through the same
+> benchmark, reproduces the recorded `preempt_no_rescue` numbers to the dollar.** 8
+> seeds × both seats × all 6 opponents: clone **14–2, margin +$799**, worst bank
+> $56,819; every ladder opponent **16–0** with margins and worst-seed banks matching
+> exactly; pooled **94–2 (97.9%), mean margin +$34,961** — identical to every figure
+> already recorded in W-2's closure table. Smoke test `DONE` vs `random`.
+>
+> `agent_route/README.md` updated: the rescue-hire and preemption rows in "What this
+> project changed" rewritten to record the removal/flip, old "Current status vs.
+> shipped" banner replaced with a "Current status" section stating the decision is now
+> implemented.
+>
+> **Next: W-3** — melon-tail → tomato reallocation. Flagged by the user as the largest
+> item in this plan; explicit instruction to prepare it with a detailed analysis (a
+> different model) before starting, not to begin executing on this session's momentum.
+
+> ## ⚑⚑⚑ W-2 CLOSED (2026-08-23) — MARKET MODEL SHIPPED, W-1's GO DECISION RE-CONFIRMED AND IMPROVED
+>
+> **Plan:** [`docs/plans/step4-beat-the-field.md`](plans/step4-beat-the-field.md) §W-2
+>
+> `agent_route/main.py`'s own `_MARKET_PARAMS`/`_shape`/`_market_price` — previously
+> still shaped for the pre-migration 1.32.6 curves — synced to the corrected `hinge`
+> model (identical edit to `agent/market.py`'s W-0 fix). **Verified byte-identical to
+> the installed engine's `market_price()` across 648 sampled inventory points, all nine
+> products** — not spot-checked. Smoke test: `DONE` vs `random`. `agent_route/README.md`
+> updated with the change, a "current status vs. shipped" banner, and the old
+> "Measured status" section marked explicitly historical (1.32.6).
+>
+> **Re-verified W-1's GO decision with the sync baked into the shipped file, 8 seeds ×
+> both seats × all 6 opponents (192 games) — holds, and improves.** `baseline` (now
+> synced) actually gained on the ladder arms (16W–0L at 8 seeds on every one of the 5
+> ladder opponents, up from 1 loss each pre-sync at 12 seeds) — consistent with W-2's own
+> "measured neutral" expectation, not a contradiction. `preempt_no_rescue` (also synced):
+> clone **14–2 (87.5%)** vs `baseline`'s 3–13 (18.8%); ladder arms **identical**
+> (80W–0L both); worst-seed bank higher in **every one of the 6 arms**. Pooled:
+> **83–13 (86.5%) → 94–2 (97.9%)**.
+>
+> **W-1's GO decision (enable `_PREEMPT_ENABLED`, remove both LOW/HIGH rescue-hire
+> injections) is now doubly measured, at two different sample sizes, both confirming the
+> same shape. Not yet implemented** — the code change itself is the next step, pending
+> explicit authorization.
+
+> ## ⚑⚑⚑ W-1 CLOSED (2026-08-23) — ALL 6 OPPONENTS, 12 SEEDS, GO DECISION: SHIP `preempt_no_rescue`
+>
+> **Plan:** [`docs/plans/step4-beat-the-field.md`](plans/step4-beat-the-field.md) §W-1
+>
+> Ran natively on the migrated engine (no `PYTHONPATH` override — a same-config re-check
+> of clone/`closer_cleo` reproduced the override-based numbers byte-for-byte, confirming
+> the override was faithful). All six opponents, 12 seeds × both seats = 144 games/variant.
+>
+> **Pooled: `baseline` 120W–24L (83.3%) → `preempt_no_rescue` 137W–7L (95.1%).** Per
+> opponent: clone 4–20 → **21–3**; the five ladder opponents (`closer_cleo`,
+> `broker_bea`, `ledger_lena`, `rancher_rita`, `slotter_silas`) show **identical
+> win/loss** between the two variants — same 5 pre-existing losses, same seeds — with
+> `preempt_no_rescue` winning strictly more money and a higher worst-seed bank in
+> **every one of the 6 arms**.
+>
+> **All four GO clauses met.** Worst single-game health does not get worse (max `plost`
+> 15→16 everywhere, not a new collapse); routine health cost is unchanged from the
+> 8-seed characterization (pooled `plost` 91→299, `alost` 32→96 across 144 games — the
+> accepted `agent_route/`-scoped trade, not new).
+>
+> **A finding worth keeping alongside the GO decision:** the wider sample revises
+> `step3-adopt-public-agent.md`'s "24W–0L at 8 seeds" — at 12 seeds `baseline` itself
+> already loses 1 game each to 4 of the 5 ladder opponents (5 pre-existing losses total).
+> Not a regression from this plan; rule 7's warning confirmed once more.
+>
+> **Decision: GO — `preempt_no_rescue` recommended for `agent_route/main.py`.** Not yet
+> implemented. **Next: W-2** (sync the agent's own stale 1.32.6-shaped market model to
+> `hinge`, independent and low-risk) before any code change ships.
+
+> ## ⚑⚑⚑ W-0 CLOSED (2026-08-22) — PROJECT MIGRATED TO ENGINE 1.32.7; TWO REAL DEFECTS FOUND AND FIXED
+>
+> **Plan:** [`docs/plans/step4-beat-the-field.md`](plans/step4-beat-the-field.md) §W-0
+> · **Migration doc:** [`docs/architecture/engine-version-migration-1.32.6-to-1.32.7.md`](architecture/engine-version-migration-1.32.6-to-1.32.7.md)
+>
+> `pyproject.toml` re-pinned to `kaggle-environments==1.32.7`, `uv sync` run. The diff
+> is **40 lines, market-pricing model only** — a new `hinge` scarcity curve for
+> CARROT/TOMATO/EGG, no game-mechanic change. `agent/constants.py`/`agent/market.py`
+> updated to match exactly (pulled from the installed engine, not hand-transcribed).
+>
+> **Fixing the test suite surfaced two real, previously-undetected defects in
+> `agent/routing.py` — both fixed, neither a migration bug.** Seed 8 lost an animal
+> under the corrected engine for the first time in this project's 8-seed history.
+> Traced live, not assumed:
+> 1. **Wheat-pickup race**: multiple hands assigned `FEED` simultaneously could all read
+>    the same pre-turn shed snapshot and submit `PICKUP WHEAT`; the engine processes
+>    `PICKUP` sequentially (confirmed against the installed engine source), so later
+>    requests silently failed — indistinguishable from a legal action to this project's
+>    own no-op telemetry. **Fixed** with the same turn-local reservation pattern
+>    `_plant_crop` already uses for seed contention (new `wheat_reserved` param,
+>    mirroring `plant_reserved`). Verified: 6/719 racing turns → 0.
+> 2. **`_FEED_TOPUP_LAST_DAY`: 21 → 24.** The day-21 cutoff's own reasoning ("feed for a
+>    *new* animal past day 21 can't pay back before season end") never covered feed for
+>    an animal **already standing and still producing** — losing one late forfeits real
+>    output, not a hypothetical one. Re-measured clean (a from-scratch script; the
+>    existing `sim_feed_gate.py`'s `topup_sweep()` was found to double-apply the top-up
+>    and could not be trusted for this question), 8 seeds, both arms: 24 is the first
+>    value that clears the health gate (1/8 seeds lost → 0/8), agreeing in sign vs. 21 in
+>    both arms (+$182 `pass`, −$604 mirror — inside this function's own noise floor).
+>
+> **Result: 331/331 tests pass** (was 330; +1 new `HINGE_GAIN` engine-mirror test),
+> stable across two consecutive full runs. `CLAUDE.md`'s engine-version block corrected.
+>
+> **Deferred, not blocking:** timing baseline re-measurement (no comparable prior
+> methodology to reproduce; reasoned — not measured — that a pricing-formula-only diff
+> cannot move engine step cost). `bench_3094_wide_h2h.py`'s re-run rolls into W-1.
+>
+> **Next: W-1** — finish the wide validation of Strategy 1 (preemption + no LOW rescue)
+> on the now-migrated engine; 4 of 6 ladder opponents still need the 12-seed run.
+
+> ## ⚑⚑⚑ STRATEGY FOUND AND MEASURED (2026-08-22) — 56.2% → 91.7%, NOT SHIPPED
+>
+> **Plan:** [`docs/plans/step4-beat-the-field.md`](plans/step4-beat-the-field.md)
+> · benchmark: `docs/research/bench_strategy_1327.py` · **engine 1.32.7**
+>
+> **Nothing implemented. `agent_route/main.py` and `agent/` untouched. 330 tests pass**
+> (with `./.venv/Scripts/python.exe` — the system Python carries engine 1.32.4 and fails
+> 4 tests for that reason alone).
+>
+> **STRATEGY 1 — preemption ON + rescue hires OFF. Measured, large, no regression.**
+>
+> | | vs clone | vs ladder | pooled (12 seeds, 96 games) |
+> |---|---|---|---|
+> | `baseline` | 4W–20L (16.7%) | 23W–1L, +$22,151 | **27W–21L = 56.2%** |
+> | **`preempt_no_rescue`** | **21W–3L (87.5%)** | 23W–1L, **+$23,035** | **44W–4L = 91.7%** |
+>
+> **The distribution clause passes in the right direction** — worst-seed bank *rises* in
+> both arms ($49,604→$50,632 clone, $61,085→$61,352 ladder), sd flat. It is not buying
+> its mean by crashing a board. At 8 seeds the ladder arm is **48W–0L** with the margin
+> ~$1,200 *better* than baseline (the hire cost we stop paying).
+>
+> **Why it works, in three measured steps:** (1) our health fixes are a pure cost against
+> a clone; (2) removing them only buys a **tie** — the control with all our changes off
+> produced **mean margin exactly $0, 10/16 literal ties**, which also validates the
+> harness; (3) beating a clone needs an edge, and the adopted notebook ships one switched
+> off. W-4 called `_PREEMPT_ENABLED` inert — correctly, for opponents **none of which was
+> a clone**. The live field contains six. **Neither half works alone**: `no_rescue_all`
+> alone ties; `preempt` with rescues still on goes 9W–7L. Tuned knobs add only $81 over
+> the shipped defaults — **use the defaults**.
+>
+> **Cost, stated plainly:** routine health degrades (144 vs 40 `plost` over 48 games).
+> Worst single-seed `plost` is 16 vs baseline's 15 — the catastrophic seeds are the same
+> pre-existing weakness, not something this introduces.
+>
+> **⚠ ENGINE 1.32.7 — the diff is real and it is a market-model change.** New `hinge`
+> curve (`HINGE_GAIN = 8.0`); **CARROT scarcity `log`/0.20 → `hinge`/1.00** (×5),
+> TOMATO/EGG `linear` → `hinge`. **No game-mechanic change.** Model validated against
+> live replays: error **0.24–0.26** vs **2.36–6.85** for 1.32.6.
+>
+> **STRATEGY 2 — exploit the scarcity regime. Designed, ceiling measured, NOT tested.**
+> The field gluts melon (+149) and milk (+50) and starves tomato (−253), carrot (−290),
+> egg (−249); tomato hits **$721** against a $60 base and **nobody grows it**.
+> **But rule 9 cut the headline down, caught in the act:** selling into a hinge collapses
+> it, so 300 tomato units yield **$22,101 total (avg $74/unit), not 300 × $900**. Per
+> tile-cycle tomato ≈ $347, carrot ≈ $215, against our measured marginal melon at
+> $58/unit. **Tomato roughly matches our melon tail; carrot is worse.** Worth ~$5k–15k,
+> costs trace surgery — ranked below Strategy 1.
+>
+> **Prerequisite bug found:** the agent carries **its own 1.32.6 market model** —
+> `_MARKET_PARAMS` prices CARROT/TOMATO/EGG on `log`/`linear` and `_shape` has no `hinge`
+> branch, so `_impact_score` misprices exactly the three products that changed.
+>
+> **Closed cheaply, do not re-open:** market order queue is **not** a constraint (0.9% of
+> turns hit the cap, 46.6% submit zero); the orphan guard costs nothing in clone games;
+> melon-race detection stays not-worth-building (+$127).
+>
+> **Next (gates, not tasks):** W-0 migrate the project to 1.32.7 (blocks everything) →
+> W-1 finish the wide validation (4 of 6 ladder opponents still to run at 12 seeds) →
+> W-2 market-model sync → W-3 melon→tomato reallocation.
+
+> ## ⚑⚑⚑ LIVE REPLAYS ANALYSED (2026-08-22) — 50W–32L, AND THE LOSSES HAVE A NAMED, PRICED CAUSE
+>
+> **Deliverable:** [`docs/replay-analyze-55680246/findings.md`](replay-analyze-55680246/findings.md)
+> · data: 83 live replays, `replays/submission-55680246/`
+>
+> **Submission `55680246` scored 1752.1** (previous: 570.4). Live record **50W–32L =
+> 61.0%** over 82 competitive games. **No agent code changed — measurement only.**
+>
+> **⚠ BLOCKING, FOUND BY RULE 6: the live engine is `1.32.7`, in 83 of 83 replays.**
+> `CLAUDE.md` still records 1.32.6 as "CONFIRMED LIVE" and `pyproject.toml` pins it.
+> **Every local number in `step3-adopt-public-agent.md` — 24W–0L on the ladder, 116W–4L
+> wide h2h, the 30-seed health sweeps, the timing work — was measured on a different
+> engine than the live game.** Migrate before trusting any further local A/B.
+> (`townCenterSellInterval = 24` is confirmed live, unchanged.)
+>
+> **The central structural fact: we are a constant.** Our units sold has cv **0.017**
+> against the field's 0.529; `first_land_day` sd **0.00**; we sell **exactly 120 melon
+> units, first sale day 10.00 ± 0.00, centred day 12.96 ± 0.02, in all 82 games** against
+> 82 different opponents. Our bank correlates with **no** opponent-behaviour feature
+> (all |r| < 0.14). We post ≈$91.4k and wait to see if the draw beats it — median
+> |margin| is $3,944 and **20 of 32 losses are within $5,000**.
+>
+> **Root cause #1 — causally established, fully priced: we lose to clones of ourselves,
+> by exactly what our own health fixes cost.** Action-stream hashing finds **6 opponent
+> teams byte-identical to us through turn 200**. **We are 0W–7L against them.**
+> `hire_gap = +2` in all seven (our two LOW rescue hires); `their_plost = 1` in all seven;
+> `our_plost = 0` in five — **the fix works, and we lose every game anyway.** Three are
+> decided by **−$267, −$267, −$165** against W-3's own documented cost of *"exactly
+> −$267/seed, `fib(9)` + `fib(13)`"*. **Four of 32 losses are decided by ≤ $267**;
+> flipping just those gives 54W–28L (65.9%), and the seven within $1,000 give 69.5%.
+> W-5 predicted this ("any net cost loses consistently in a clone match") — live confirms
+> it at larger magnitude than the local 3W–21L estimate.
+>
+> **A strong hypothesis was TESTED AND REJECTED, and is documented rather than dropped.**
+> Melon sell-collision looked decisive — corr(price, our sell lead) = **+0.857**, win rate
+> **84% vs 17%**, 25/32 losses involved, and readable on **day 3** from public tiles (12.0
+> melon tiles vs 5.4). **The control split killed it:** melon gross −$6,883 but milk
+> +$3,339 / strawberry +$4,906 / wheat +$1,364, and **our bank moves +$127**. Only the
+> opponent's bank changes (+$7,317). **Collision marks the strong archetype; it does not
+> cost us money. Do not build melon-race detection on this evidence.**
+>
+> **Root cause #2 — our melon block is oversized.** Realized price by cumulative units
+> sold: $242.4 (1–20) → $77.8 (81–100) → **$51.3 (101+)**, and **$23.2** in games we lose.
+> First 40 units earn $11,026; units 81+ earn $2,330 — half the volume, 13% of the
+> revenue. We sell **120** into a **~70-unit** season sink. Rule 9 again.
+>
+> **Root cause #3 — correlational, explicitly untested for our route.** The field's
+> most-run route (**15 teams, one byte-identical stream**) banks **$100,898** vs our
+> $91,402. Top opponents converge on **11–12 melon tiles**; we hold **19.8**.
+>
+> **Validation gap named:** W-1d closed with `plost = 0` in all 30 local seeds; live shows
+> `plost > 0` in **13 of 82 (15.9%)**. The sweep was a hypothesis against weak opponents
+> (rule 7), not a finding about live play.
+>
+> **Next, in dependency order (questions to measure, none authorized):** (1) migrate to
+> engine 1.32.7 — blocks everything; (2) price the LOW rescue hires against **win rate**,
+> not health — is `plost = 0` worth anything on an Elo ladder that pays only for wins?
+> (3) re-derive the melon position at live absorption scale; (4) only then, strawberry.
 
 > ## ⚑⚑ READ THIS FIRST (2026-08-20) — THE OBJECTIVE FUNCTION WE HAVE OPTIMIZED FOR EIGHT WEEKS IS THE WRONG ONE
 >
