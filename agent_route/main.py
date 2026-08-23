@@ -28,13 +28,20 @@ __version__ = 'BL-V17-R1-RC2'
 
 _PRICE_FLOOR = 1
 _DEMAND_ALPHA = 0.25
+# Engine 1.32.7 (docs/architecture/engine-version-migration-1.32.6-to-1.32.7.md, W-2 of
+# docs/plans/step4-beat-the-field.md): CARROT/TOMATO/EGG moved to the "hinge" scarcity
+# curve below, and CARROT's below_target rose 0.2 -> 1.0 (5x). This file previously kept
+# its own 1.32.6-shaped copy, which misprices exactly these three products in
+# `_impact_score` (the sell-slot ranking) -- a prerequisite fix for any strategy that
+# starts selling them, and neutral where the trace barely does today.
+_HINGE_GAIN = 8.0
 _MARKET_PARAMS = {
     "WHEAT": (25, 10000, 400, "sqrt", 0.8, "log", 0.2),
-    "CARROT": (35, 10000, 450, "log", 0.2, "sqrt", 0.7),
-    "TOMATO": (60, 10000, 200, "linear", 0.4, "sqrt", 0.6),
+    "CARROT": (35, 10000, 450, "hinge", 1.0, "sqrt", 0.7),
+    "TOMATO": (60, 10000, 200, "hinge", 0.4, "sqrt", 0.6),
     "STRAWBERRY": (120, 10000, 100, "sqrt", 0.7, "linear", 1.6),
     "MELON": (250, 10000, 300, "log", 0.2, "sq", 3.6),
-    "EGG": (50, 10000, 332, "linear", 0.4, "log", 0.2),
+    "EGG": (50, 10000, 332, "hinge", 0.4, "log", 0.2),
     "MILK": (160, 10000, 122, "sqrt", 0.6, "linear", 1.6),
     "WOOL": (200, 10000, 105, "log", 0.2, "sq", 3.2),
     "FERTILIZER": (100, 10000, 200, "linear", 0.4, "linear", 0.4),
@@ -60,7 +67,16 @@ _SHIFT_STATE = {
     0: {"last_step": -1, "due_step": -1, "due": {}},
     1: {"last_step": -1, "due_step": -1, "due": {}},
 }
-_PREEMPT_ENABLED = False
+# Enabled 2026-08-23 (docs/plans/step4-beat-the-field.md W-1). Shipped disabled
+# originally because it never fired against any opponent tested at the time -- none
+# was a clone. Live replays of this exact submission found 6 of 82 opponents running
+# byte-identical routes (docs/replay-analyze-55680246/findings.md), 0W-7L against them,
+# fully attributed to the rescue-hire cost below (the only difference in a clone match).
+# Re-measured with preemption on AND the rescue hires removed (see the rescue-hire
+# tables below): clone win rate 16.7% -> 87.5% (12 seeds), reconfirmed 18.8% -> 87.5%
+# with the market-model sync (W-2, 8 seeds); every ladder opponent's win/loss is
+# unchanged and its margin/worst-seed bank is strictly better in both samples.
+_PREEMPT_ENABLED = True
 _PREEMPT_FRACTION = 2.0
 _PREEMPT_MAX_BATCH = 30
 _PREEMPT_MAX_CLONE_DISTANCE = 6
@@ -460,7 +476,7 @@ def _v17_r5_counter(obs, action, step):
     return action
 
 
-def _shape(name, value):
+def _shape(name, value, scale=None):
     value = max(0.0, float(value))
     if name == "linear":
         return value
@@ -472,17 +488,22 @@ def _shape(name, value):
         return math.log1p(value)
     if name == "log10":
         return math.log10(1.0 + value)
+    if name == "hinge":
+        if not scale or scale <= 0:
+            return value
+        u = value / scale
+        return u + _HINGE_GAIN * max(0.0, u - 1.0) ** 2
     raise ValueError(name)
 
 
 def _market_price(item, inventory):
     base, equilibrium, scale, below_func, below_target, above_func, above_target = _MARKET_PARAMS[item]
     if inventory < equilibrium:
-        amplitude = below_target * base / _shape(below_func, scale)
-        price = base + amplitude * _shape(below_func, equilibrium - inventory)
+        amplitude = below_target * base / _shape(below_func, scale, scale)
+        price = base + amplitude * _shape(below_func, equilibrium - inventory, scale)
     else:
-        amplitude = above_target * base / _shape(above_func, scale)
-        price = base - amplitude * _shape(above_func, inventory - equilibrium)
+        amplitude = above_target * base / _shape(above_func, scale, scale)
+        price = base - amplitude * _shape(above_func, inventory - equilibrium, scale)
     return max(_PRICE_FLOOR, int(round(price)))
 
 
@@ -955,14 +976,29 @@ def _v17_room_guard(obs, action, step):
 # Injected at RUNTIME, cash-gated (see `_inject_rescue_hires`), not mutated into the
 # trace at import time. The static version cost 2W-22L against the raw public notebook
 # -- see that function's docstring for the measurement and the reason.
-_LOW_RESCUE_HIRES = {169: 1, 337: 1, 434: 1}  # day 7 -> hand 8; day 15 -> hand 8; day 18 -> hand 12
+#
+# Removed 2026-08-23 (docs/plans/step4-beat-the-field.md W-1): against a genuine clone
+# (another team running this same public notebook), this rescue's own cost is the ONLY
+# difference between the two sides -- live replays found 0W-7L against 6 such opponents,
+# with 3 of those losses decided by exactly the fib(9)+fib(13) marginal hire cost this
+# rescue adds ($267/$267/$165). Removing it alone only reaches a tie against a clone
+# (mean margin $0, 10/16 literal ties, 8 seeds) -- it is not, by itself, a win. Combined
+# with `_PREEMPT_ENABLED` above, clone win rate goes 16.7% -> 87.5%, and every ladder
+# opponent's win/loss is unchanged with strictly better margin and worst-seed bank in
+# both the 12-seed and (market-synced) 8-seed re-verification. Tables left empty rather
+# than deleted, so `_w1_static_rescue`/`_inject_rescue_hires` below stay in place as a
+# structural no-op -- re-populating either table is how this rescue would be restored if
+# a future measurement ever finds it worth its cost again.
+_LOW_RESCUE_HIRES = {}  # was {169: 1, 337: 1, 434: 1}: day 7 -> hand 8; day 15 -> hand 8; day 18 -> hand 12
 
-_W1_RESCUES = (
-    # (hand_index, target, active_window)
-    (8, (6, 0), range(169, 192)),
-    (8, (3, 9), range(337, 360)),
-    (12, (0, 3), range(434, 456)),
-)
+# was:
+# _W1_RESCUES = (
+#     # (hand_index, target, active_window)
+#     (8, (6, 0), range(169, 192)),
+#     (8, (3, 9), range(337, 360)),
+#     (12, (0, 3), range(434, 456)),
+# )
+_W1_RESCUES = ()
 
 
 def _w1_static_rescue(obs, action, step):
@@ -1075,32 +1111,43 @@ _E279_HIGH_ACTIONS = json.loads(
 # one is not that seed's real threat simply camps uselessly (harmless, no health
 # cost), and the other rescues the tile that actually needs it.
 # Runtime, cash-gated -- see `_inject_rescue_hires`. Same reasoning as `_LOW_RESCUE_HIRES`.
-_HIGH_RESCUE_HIRES = {
-    169: 2,   # day 7  -> hands 8,9
-    218: 1,   # day 9  -> hand 12, (7,1)'s SECOND gap
-    410: 3,   # day 17 -> hands 12,13,14
-    458: 1,   # day 19 -> hand 12
-    506: 2,   # day 21 -> hands 12,13
-    578: 2,   # day 24 -> hands 11,12
-    626: 1,   # day 26 -> hand 11
-    650: 1,   # day 27 -> hand 11
-}
+#
+# Removed 2026-08-23 (docs/plans/step4-beat-the-field.md W-1), same measurement and
+# reasoning as `_LOW_RESCUE_HIRES` above -- this table's own cost is what a clone match
+# actually differs on. Left as comments, not deleted, so `_high_rescue` below stays a
+# structural no-op rather than dead code with nothing to iterate; re-populating restores
+# the rescue if a future measurement finds it worth its cost.
+#
+# was:
+# _HIGH_RESCUE_HIRES = {
+#     169: 2,   # day 7  -> hands 8,9
+#     218: 1,   # day 9  -> hand 12, (7,1)'s SECOND gap
+#     410: 3,   # day 17 -> hands 12,13,14
+#     458: 1,   # day 19 -> hand 12
+#     506: 2,   # day 21 -> hands 12,13
+#     578: 2,   # day 24 -> hands 11,12
+#     626: 1,   # day 26 -> hand 11
+#     650: 1,   # day 27 -> hand 11
+# }
+_HIGH_RESCUE_HIRES = {}
 
-_HIGH_RESCUES = (
-    (8, (6, 0), range(169, 192)), (9, (7, 1), range(169, 192)),           # day 7
-    (12, (7, 1), range(216, 240)),                                        # day 9 -- (7,1)'s SECOND gap
-    (12, (1, 0), range(410, 432)), (13, (0, 1), range(410, 432)), (14, (9, 2), range(410, 432)),  # day 17
-    (12, (9, 6), range(458, 480)),                                        # day 19 -- (9,6)'s first gap
-    (12, (0, 9), range(506, 528)),                                        # day 21
-    (13, (9, 6), range(506, 528)),                                        # day 21 -- (9,6)'s SECOND gap, found
-                                                                            # by re-testing after the first fix:
-                                                                            # some tiles are re-forgotten more
-                                                                            # than once, not a single one-time
-                                                                            # event like LOW's tiles were.
-    (11, (9, 0), range(578, 600)), (12, (9, 1), range(578, 600)),         # day 24 -- (9,1)'s first gap
-    (11, (9, 1), range(626, 648)),                                        # day 26 -- (9,1)'s SECOND gap
-    (11, (7, 9), range(650, 672)),                                        # day 27
-)
+# was:
+# _HIGH_RESCUES = (
+#     (8, (6, 0), range(169, 192)), (9, (7, 1), range(169, 192)),           # day 7
+#     (12, (7, 1), range(216, 240)),                                        # day 9 -- (7,1)'s SECOND gap
+#     (12, (1, 0), range(410, 432)), (13, (0, 1), range(410, 432)), (14, (9, 2), range(410, 432)),  # day 17
+#     (12, (9, 6), range(458, 480)),                                        # day 19 -- (9,6)'s first gap
+#     (12, (0, 9), range(506, 528)),                                        # day 21
+#     (13, (9, 6), range(506, 528)),                                        # day 21 -- (9,6)'s SECOND gap, found
+#                                                                             # by re-testing after the first fix:
+#                                                                             # some tiles are re-forgotten more
+#                                                                             # than once, not a single one-time
+#                                                                             # event like LOW's tiles were.
+#     (11, (9, 0), range(578, 600)), (12, (9, 1), range(578, 600)),         # day 24 -- (9,1)'s first gap
+#     (11, (9, 1), range(626, 648)),                                        # day 26 -- (9,1)'s SECOND gap
+#     (11, (7, 9), range(650, 672)),                                        # day 27
+# )
+_HIGH_RESCUES = ()
 
 
 def _high_rescue(obs, action, step):
@@ -1148,15 +1195,23 @@ def _high_rescue(obs, action, step):
 # competing for room in step 672's already-full 10-order queue.
 # day 28 -> hands 10,11,12,13, plus the wheat they need to FEED with. Runtime,
 # cash-gated, same as every other rescue hire -- see `_inject_rescue_hires`.
-_HIGH_RESCUE_HIRES[674] = 4
-_HIGH_RESCUE_EXTRA_ORDERS = {674: [["BUY_PRODUCT", "WHEAT", 8]]}
+#
+# Removed 2026-08-23 (docs/plans/step4-beat-the-field.md W-1), same measurement and
+# reasoning as `_LOW_RESCUE_HIRES`/`_HIGH_RESCUE_HIRES` above.
+#
+# was:
+# _HIGH_RESCUE_HIRES[674] = 4
+# _HIGH_RESCUE_EXTRA_ORDERS = {674: [["BUY_PRODUCT", "WHEAT", 8]]}
+_HIGH_RESCUE_EXTRA_ORDERS = {}
 
-_HIGH_FEED_RESCUES = (
-    (10, (5, 2), range(674, 696)),
-    (11, (6, 3), range(674, 696)),
-    (12, (6, 5), range(674, 696)),
-    (13, (5, 7), range(674, 696)),
-)
+# was:
+# _HIGH_FEED_RESCUES = (
+#     (10, (5, 2), range(674, 696)),
+#     (11, (6, 3), range(674, 696)),
+#     (12, (6, 5), range(674, 696)),
+#     (13, (5, 7), range(674, 696)),
+# )
+_HIGH_FEED_RESCUES = ()
 
 
 def _high_feed_rescue(obs, action, step):

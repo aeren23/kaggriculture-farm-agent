@@ -64,8 +64,8 @@
 
 ### Plants
 - `PLANT` — plant a seed purchased from the market. Seeds are automatically available to all Farmers/Farm Hands. If you try to plant more than you have seeds for in a given turn, **none** are planted (e.g. 1 melon seed but two units both issue `PLANT MELON` → neither succeeds). `PLANT` silently no-ops (turn wasted, no error) if the target tile isn't empty — this includes a tile holding a `WEED`, an existing plant, or a coop/pasture. A weed-occupied tile must be cleared with `DIG` before it can be replanted; checking `tile is None` is not sufficient to confirm a tile is plantable if a weed may have spawned there.
-- `WATER` — water a plant. Only needs to be done once per day; subsequent waterings same day are a no-op.
-- `HARVEST` — gather produce. If the plant has no subsequent yields, it's removed from the map after harvest. Each harvest yields at least 1 unit, with potential bonus depending on watering/fertilizer (see Harvest Yields). Harvested items go to inventory.
+- `WATER` — water a plant. Only needs to be done once per day; subsequent waterings same day are a no-op. For a **one-time crop** (wheat/carrot/melon), watering only *grows* `yield_units` when `window_start ≤ age_days ≤ max_yield_day`, where `age_days = current_day − planted_day` and `window_start = (max_yield_day + 1) // 2` — watering outside that window still keeps the plant alive (resets `consecutive_unwatered`) but adds no yield. Unfertilized, the maximum reachable `yield_units` is therefore `1 (planting day) + (max_yield_day − window_start + 1) × 1`, not the crop's `max_yield` cap — e.g. wheat (`max_yield_day=4`, `window_start=2`) tops out at 4 units unfertilized, not its `max_yield=6`; fertilizer's `bonus=2` (instead of 1) closes that gap.
+- `HARVEST` — gather produce. If the plant has no subsequent yields, it's removed from the map after harvest. Each harvest yields at least 1 unit, with potential bonus depending on watering/fertilizer (see Harvest Yields). Harvested items go to inventory. **A one-time crop left unharvested past its `max_lifespan_step` decays on its own**: once `step ≥ (planted_day + max_yield_day + 1) × turnsPerDay`, `yield_units` drops by 1 every 2 engine steps, independent of watering, until it hits 0 and the tile silently becomes `WEED` — never harvested. This is a hard deadline set by `max_yield_day` at planting time, not by the crop's actual growth progress: a crop with a short `max_yield_day` (wheat: 4) has far less slack than one with a long one (melon: 12), so a harvest schedule tuned for one crop can silently forfeit another's entire yield if reused without adjustment.
 - `FERTILIZE` — fertilize a plant to increase potential yield. Doubles the per-day yield bonus for the next 3 days; bonus only applies on days the plant is also watered (basic needs first).
 
 ### Animals
@@ -441,3 +441,17 @@ All corrections below were verified directly against the installed reference eng
   before planting (a weed tile must be `DIG`'d first). Source: `_apply_unit_action`,
   `PLANT` branch: `if tile is not None: return`, and a weed tile is represented as
   `{"kind": "WEED"}`, which is not `None`.
+- **2026-08-24** — Added two previously-undocumented one-time-crop mechanics, found while
+  building a WHEAT-for-MELON tile swap for `agent_route/main.py` (a crop swap that
+  reused MELON's watering/harvest schedule silently produced zero yield until these were
+  found). (1) **`max_lifespan_step` decay**: an unharvested one-time crop past
+  `(planted_day + max_yield_day + 1) × turnsPerDay` loses 1 `yield_units` every 2 engine
+  steps, independent of watering, until it becomes `WEED` — a hard deadline set by
+  `max_yield_day` at planting time, unrelated to whether the crop is actually mature.
+  Source: `_decay_plants`. (2) **The watering yield-growth window**: `WATER` only grows
+  `yield_units` on a one-time crop when `window_start ≤ age_days ≤ max_yield_day`
+  (`window_start = (max_yield_day + 1) // 2`); watering outside that window keeps the
+  plant alive but adds nothing, so the unfertilized yield ceiling is below `max_yield` for
+  crops with a short `max_yield_day`. Source: `_apply_unit_action`, `WATER` branch. Full
+  investigation and the swap this was found while building:
+  `docs/plans/step5-w3-melon-block-analysis.md` §9.
