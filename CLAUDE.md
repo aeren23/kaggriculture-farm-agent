@@ -153,21 +153,31 @@ writing any action logic:**
 > 142–394), strawberry (62 vs ~720), and it is rule 9's recurring shape. Strawberry's
 > $272 realized price against a 62-unit "cap" is the clearest demonstration.
 >
-> **Engine version: 1.32.6 — CONFIRMED LIVE, INSTALLED LOCALLY (2026-08-15).**
-> `pyproject.toml` pins `kaggle-environments==1.32.6`. This is the confirmed live
-> version from replay `module_version` fields (40/40 episodes of submission `55469512`).
-> **PyPI latest is 1.32.7** — the live version and PyPI latest differ; if the competition
-> upgrades, re-run the migration process documented in
+> **Engine version: 1.32.7 — CONFIRMED LIVE, INSTALLED LOCALLY (2026-08-22).**
+> `pyproject.toml` pins `kaggle-environments==1.32.7`. Confirmed live from replay
+> `module_version` fields (83/83 episodes of submission `55680246`,
+> `docs/replay-analyze-55680246/findings.md` §0.1). Migrated 2026-08-22 from the
+> previously-pinned 1.32.6 — see
+> `docs/architecture/engine-version-migration-1.32.6-to-1.32.7.md` for the full diff,
+> what changed in `agent/`, and two real routing defects the migration exposed (both
+> fixed, neither a migration bug — see that doc §3).
+>
+> **1.32.6 → 1.32.7: market-pricing model only, 40 lines, no game-mechanic change.** A
+> new `hinge` scarcity curve (`HINGE_GAIN = 8.0`) replaces CARROT's `log` and
+> TOMATO/EGG's `linear` below-I0 shape; CARROT's `below_target` also rose 0.20 → 1.00
+> (×5). Validated against 132 live-replay observations: model error **0.24–0.26** under
+> the corrected model vs **2.36–6.85** under the stale one. **Selling into a hinge
+> collapses it fast — the deep-scarcity spot price ($900/unit for TOMATO at 600 units
+> below I0) does not transfer to a volume decision** (rule 9): 300 TOMATO units from the
+> observed live deficit realize $22,101 total (avg $74/unit), not 300 × $900. Full
+> table: the migration doc §1; the volume-decision correction:
+> `docs/plans/step4-beat-the-field.md` §4.
+>
+> **Prior migration (1.32.4 → 1.32.6, superseded but kept for history):** shop unlock
+> with replacement (`MAX_SHOP_INSTANCES = 8`); `TOWN_CENTER_DEMAND_SCHEDULE` deleted
+> (flat 1/interval); `townCenterSellInterval` default 12 → 24 (unchanged again in
+> 1.32.7); `PLACE` resolves before `LOCKED` guard. See
 > `docs/architecture/engine-version-migration-1.32.4-to-1.32.6.md`.
->
-> **Four behavioural changes from the prior 1.32.4 were migrated (see migration doc):**
->
-> | # | change | status |
-> |---|---|---|
-> | 1 | shop unlock **with replacement** (`MAX_SHOP_INSTANCES = 8`) | `constants.py` updated, tests pass |
-> | 2 | `TOWN_CENTER_DEMAND_SCHEDULE` **deleted** — flat 1/interval | `constants.py`, `market.py` updated |
-> | 3 | `townCenterSellInterval` default **12 → 24** | `constants.py` corrected |
-> | 4 | `PLACE` resolves **before** `LOCKED` guard | documented; no agent code change needed |
 >
 > **Melon absorption is ~30 units/season, not ~70.** §1.7's 15-tile position overshoots.
 > Strawberry demand range is **2–6 shop instances (mean ~4.5)**, not a fixed 4.

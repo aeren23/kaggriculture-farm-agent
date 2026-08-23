@@ -16,8 +16,13 @@ from agent import constants
 _MAX_SELL_LOOP_ITERATIONS = 100_000  # safety cap, mirrors the engine's own escape hatch
 
 
-def _shape(func: str, x: float) -> float:
-    """Reproduces kaggriculture.py's `_shape` exactly."""
+def _shape(func: str, x: float, t: float | None = None) -> float:
+    """Reproduces kaggriculture.py's `_shape` exactly.
+
+    `t` is only consulted by `hinge` (engine 1.32.7): the curve is linear in `x/t` up
+    to the scale `t`, then a quadratic term takes over past it, so price stays calm
+    right up until the resource is genuinely scarce and then runs away.
+    """
     x = max(0.0, x)
     if func == "linear":
         return x
@@ -29,6 +34,11 @@ def _shape(func: str, x: float) -> float:
         return math.log(1.0 + x)
     if func == "log10":
         return math.log10(1.0 + x)
+    if func == "hinge":
+        if not t or t <= 0:
+            return x
+        u = x / t
+        return u + constants.HINGE_GAIN * max(0.0, u - 1.0) ** 2
     return x
 
 
@@ -38,12 +48,12 @@ def price(item: str, inventory: float, params: dict | None = None) -> int:
     base, i0, t = p["base"], p["I0"], p["T"]
     if inventory < i0:
         f = p["below_func"]
-        amp = p["below_target"] * base / _shape(f, t)
-        computed = base + amp * _shape(f, i0 - inventory)
+        amp = p["below_target"] * base / _shape(f, t, t)
+        computed = base + amp * _shape(f, i0 - inventory, t)
     else:
         f = p["above_func"]
-        amp = p["above_target"] * base / _shape(f, t)
-        computed = base - amp * _shape(f, inventory - i0)
+        amp = p["above_target"] * base / _shape(f, t, t)
+        computed = base - amp * _shape(f, inventory - i0, t)
     return max(constants.PRICE_FLOOR, round(computed))
 
 

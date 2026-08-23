@@ -191,15 +191,45 @@ _PICKUP_BATCH = 1
 # Peak herd 6.5 -> 10.0 mirror, animal losses 0.00 -> 0.00 in every arm, health gate
 # clean on all 24 acceptance episodes of the shipped configuration.
 #
-# `_FEED_TOPUP_LAST_DAY = 21`, not the season boundary: a cow's `first_yield_day` is 8, so
-# feed bought after day 21 for a *new* animal cannot produce before day 30 and is pure
-# cost. Cutting purchases off earlier (17/19) actively starves the herd already standing
-# (0.50/0.38 animals lost vs 0.00 at 21); cutting later (24/28) costs money without moving
-# losses. 21 and 24 are inside each other's noise (mirror sd ~$3,900, gap $267), but 21 is
-# where the mechanism itself predicts the boundary, so it is preferred over a measurement
-# that cannot separate the two.
+# `_FEED_TOPUP_LAST_DAY`, not the season boundary: a cow's `first_yield_day` is 8, so
+# feed bought for a *new* animal cannot produce before day 30 and is pure cost once
+# `21 + first_yield_day > 30`-ish. Cutting purchases off earlier (17/19) actively starves
+# the herd already standing (0.50/0.38 animals lost vs 0.00 at 21); cutting later (24/28)
+# was originally measured to cost money without moving losses, and 21 shipped as the
+# mechanism's own predicted boundary.
+#
+# **Corrected 2026-08-22, engine 1.32.6 -> 1.32.7 migration.** That reasoning conflates
+# two different questions this one knob cannot distinguish: "stop buying feed for a
+# animal that can't pay back" (correct, and the reason 21 exists) is not the same
+# question as "stop protecting the herd already standing and still producing" (not pure
+# cost -- a cow at day 27 still has ~3 more days of MILK ahead of it). Migrating to the
+# corrected market model (`docs/architecture/engine-version-migration-1.32.6-to-1.32.7.md`)
+# shifted seed 8's cash trajectory enough to empty the shed after day 21 for the first
+# time on any of this function's own 8 measurement seeds -- traced live (not assumed):
+# turn 696, tile (3,3), a SHEEP starved after a hand spent 48 turns unable to win the
+# shed's last few WHEAT units against other hands doing the same (a separate, now-fixed
+# same-turn reservation race, see `_restock_wheat_for_feeding`'s own docstring) -- with
+# zero feed purchases available past day 21 to cover the gap either way.
+#
+# Re-measured clean (`docs/research/sweep_feed_topup_last_day.py`, monkeypatching only
+# this constant, no other change, same `route_turn`/`portfolio.decide` path the shipped
+# code runs, 8 seeds, both arms -- CLAUDE.md rule 7):
+#   last_day=21 (was shipped)  $67,714 vs pass / $49,234 mirror   lost 1/8 seeds (seed 8)
+#   last_day=24 -- SHIPPED     $67,896 vs pass / $48,630 mirror   lost 0/8 seeds
+#   last_day=26                $67,243 vs pass / $47,965 mirror   lost 0/8 seeds
+#   last_day=28                $66,387 vs pass / $47,147 mirror   lost 0/8 seeds
+# 24 is the first value that clears the health gate and both arms agree in sign versus
+# 21: +$182 vs pass, -$604 mirror -- inside this exact function's own recorded noise
+# floor (mirror sd $3,900-$9,700 across its measurement history) -- while 26/28 keep
+# costing money past the point the health gate is already clean, the same "diminishing
+# past the fix" shape 21 was originally chosen against. `sim_feed_gate.py`'s own
+# `topup_sweep()` cannot be reused for this question: its "with top-up" candidates layer
+# an *additional* `_wheat_topup_order` call on top of the one already embedded in the
+# real, shipped `_market_orders` -- a double-application, most likely predating that
+# function's merge into production -- so its last_day comparison is contaminated and was
+# not trusted here.
 _FEED_TOPUP_LOOKAHEAD = 4
-_FEED_TOPUP_LAST_DAY = 21
+_FEED_TOPUP_LAST_DAY = 24
 # The two constants below are **NOT independently measured** (CLAUDE.md rule 7), and the
 # 2026-08-13 review flagged that the evidence block above could be misread as covering all
 # four. It does not: every arm of `sim_feed_gate.py`'s sweep held these two fixed at the
@@ -807,15 +837,34 @@ def _plant_crop(
 
 def _restock_wheat_for_feeding(
     metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], position: list[int],
-    standing_tile: Any, board_size: int, shed_adjacent: bool,
+    standing_tile: Any, board_size: int, shed_adjacent: bool, wheat_reserved: dict[str, int],
 ) -> list[str] | None:
     """FEED reads the acting unit's own inventory, never the shed (section 2.2) --
     a unit assigned to FEED with no wheat on hand must fetch it first. Batches
-    `_PICKUP_BATCH` units at once so one pickup covers several feeds along a walk."""
-    if private["shed"].get("WHEAT", 0) <= 0:
+    `_PICKUP_BATCH` units at once so one pickup covers several feeds along a walk.
+
+    `wheat_reserved` tracks how many `PICKUP WHEAT` requests have already been
+    handed out to earlier units *this same turn* -- the same turn-local
+    reservation pattern `_plant_crop`'s `plant_reserved` uses for seeds, needed
+    for the identical reason. Unlike PLANT (which the engine validates
+    atomically per crop, dropping every request if combined demand exceeds
+    stock), the engine processes PICKUP sequentially and independently per unit
+    (`n = min(n, available)`), so units earlier in processing order silently
+    exhaust the shed while later ones -- built from the same pre-turn snapshot,
+    unaware of each other -- keep submitting requests the shed can no longer
+    satisfy. Confirmed by live trace, seed 8/engine 1.32.7: a single hand spent
+    two full days (48 turns) submitting `PICKUP WHEAT 1` against a shed several
+    other hands were draining the same turn, never once succeeding, and its
+    assigned sheep starved. Reserving locally makes the stock check turn-aware,
+    the same fix shape as `_plant_crop`'s, so a unit this turn can no longer see
+    wheat that an earlier unit already claimed.
+    """
+    available = private["shed"].get("WHEAT", 0) - wheat_reserved.get("WHEAT", 0)
+    if available <= 0:
         return None
     if shed_adjacent:
-        qty = min(_PICKUP_BATCH, private["shed"]["WHEAT"])
+        qty = min(_PICKUP_BATCH, available)
+        wheat_reserved["WHEAT"] = wheat_reserved.get("WHEAT", 0) + qty
         return actions.guarded_pickup(metrics, standing_tile, shed_adjacent, "WHEAT", qty, private["shed"])
     target = _nearest_usable_shed_tile(farm, position, board_size)
     return _step_toward(position, target, board_size) if target else None
@@ -851,7 +900,7 @@ def _deliver_action(
 def _unit_action(
     metrics: EpisodeMetrics, farm: dict[str, Any], private: dict[str, Any], router_state: RouterState,
     unit_index: int, position: list[int], board_size: int, day: int, intent: "DayIntent",
-    plant_reserved: dict[str, int],
+    plant_reserved: dict[str, int], wheat_reserved: dict[str, int],
 ) -> list[str]:
     inventory = private["inventories"][unit_index] if unit_index < len(private["inventories"]) else {}
     standing_tile = _tile_at(farm, (position[0], position[1]))
@@ -877,7 +926,7 @@ def _unit_action(
         )
     if op == "FEED" and inventory.get("WHEAT", 0) <= 0:
         restock = _restock_wheat_for_feeding(
-            metrics, farm, private, position, standing_tile, board_size, shed_adjacent
+            metrics, farm, private, position, standing_tile, board_size, shed_adjacent, wheat_reserved
         )
         if restock is not None:
             return restock
@@ -1352,8 +1401,12 @@ def route_turn(
     router_state = refresh_assignments(router_state, farm, private, tasks, positions, day, hour)
 
     plant_reserved: dict[str, int] = {}
+    wheat_reserved: dict[str, int] = {}
     unit_actions = [
-        _unit_action(metrics, farm, private, router_state, idx, position, board_size, day, intent, plant_reserved)
+        _unit_action(
+            metrics, farm, private, router_state, idx, position, board_size, day, intent,
+            plant_reserved, wheat_reserved,
+        )
         or ["PASS"]
         for idx, position in enumerate(positions)
     ]

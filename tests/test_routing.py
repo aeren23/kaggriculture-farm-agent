@@ -865,7 +865,7 @@ def test_animal_fetchers_does_not_preempt_assignments():
         result = routing._unit_action(
             metrics=metrics, farm=farm, private=private, router_state=router_state,
             unit_index=1, position=[0, 0], board_size=15, day=1,
-            intent=None, plant_reserved={}
+            intent=None, plant_reserved={}, wheat_reserved={}
         )
         assert result == ["MOCKED_DIG"]
     finally:

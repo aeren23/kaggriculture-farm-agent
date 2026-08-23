@@ -84,6 +84,12 @@ def test_market_i0_and_price_floor_match_engine():
     assert constants.PRICE_FLOOR == engine.PRICE_FLOOR
 
 
+def test_hinge_gain_matches_engine():
+    """Engine 1.32.7's `hinge` scarcity curve (CARROT/TOMATO/EGG) -- see
+    docs/architecture/engine-version-migration-1.32.6-to-1.32.7.md."""
+    assert constants.HINGE_GAIN == engine.HINGE_GAIN
+
+
 # --- Town ------------------------------------------------------------------
 
 def test_shops_match_engine_exactly():
@@ -286,6 +292,7 @@ def test_no_constants_module_value_is_unverified():
     """
     verified_against_engine = {
         "CROPS", "ANIMALS", "PRODUCTS", "MARKET_I0", "PRICE_FLOOR", "MARKET_PARAMS",
+        "HINGE_GAIN",
         "SHOPS", "TOWN_CENTER_PRODUCTS", "MAX_SHOP_INSTANCES",
         "LAND_ORDER", "LAND_PRICES", "FARM_HAND_COST_MULT",
         "SHED_CAPACITY", "MAX_MARKET_ORDERS_PER_TURN", "TURNS_PER_DAY", "BOARD_SIZE",
