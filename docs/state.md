@@ -5,6 +5,192 @@
 
 **Last updated:** 2026-08-24
 
+> ## W-5 SIGNAL — FINAL VALIDATION AT 12 SEEDS + MILK: **READY TO SHIP, PENDING AUTHORIZATION** (2026-08-24)
+>
+> **Full report:** [`docs/reports/w5-ripe-front-run-signal-2026-08-24.md`](reports/w5-ripe-front-run-signal-2026-08-24.md)
+> — design, both false starts (root-caused, not just reported), and the final numbers.
+>
+> Re-validated `ripe_additive` at 12 seeds (up from 8) and extended it to track
+> COW->MILK (`ripe_additive_milk`). 12 seeds x 2 seats x 6 opponents, 144 games/variant:
+>
+> | | pooled margin | pooled win rate |
+> |---|---:|---|
+> | baseline (`preempt_no_rescue`, shipped) | $198,329 | **137W-7L (95.1%)** |
+> | `ripe_additive` (STRAWBERRY+WOOL) | $205,100 (+$6,771) | 136W-8L (94.4%) |
+> | **`ripe_additive_milk`** (+COW->MILK) | **$205,896 (+$7,567)** | **137W-7L (95.1%)** |
+>
+> **MILK's own marginal add is +$796 pooled** (smaller than the STRAWBERRY+WOOL base
+> effect, positive in 5/6 arms) and it exactly recovers the one extra clone loss
+> `ripe_additive` alone introduced — pooled win-loss now matches the shipped baseline to
+> the game. **`plost`/`alost` are the identical integer in every one of the 6 arms across
+> all three variants** — structurally guaranteed, the mechanism only appends SELL orders.
+>
+> **Recommendation: ship `ripe_additive_milk`** (patch `_v17_md_counter` in
+> `agent_route/main.py` with `docs/research/w5_ripe_variant_additive_milk.txt`'s body),
+> then run the rule-5 pre-submission checklist against the patched file itself. **Not yet
+> done — pending explicit authorization**, same standing practice as every other
+> strategy change to the shipped submission this project has made.
+
+> ## W-5 REVIEWED — RECOMMENDATION CHANGED TO `ripe_control_combined` (2026-08-24)
+>
+> **Full report (revised):** [`docs/reports/w5-ripe-front-run-signal-2026-08-24.md`](reports/w5-ripe-front-run-signal-2026-08-24.md)
+>
+> A user-requested critical review of the prior "ready to ship" finding found the
+> report had **no causal control test** behind its "front-running the opponent"
+> narrative. Two controls (self-only, timing-decorrelated "lagged") plus a combined
+> variant were added:
+>
+> | variant | pooled margin (Δ vs baseline) | pooled win rate |
+> |---|---:|---|
+> | opponent-only (prior recommendation) | $205,896 (+$7,567) | 137W-7L |
+> | self-only (control) | $204,423 (+$6,094, **81%** of opponent-only's gain) | — |
+> | lagged (control, timing destroyed) | $200,138 (+$1,809, 24%) | — |
+> | **combined (self + opponent) — NEW RECOMMENDATION** | **$206,618 (+$8,289)** | **137W-7L** |
+>
+> **81% of the opponent-only gain survives with ZERO opponent-tile reading** (the
+> "self" control fires on our own harvest instead) -- most of the value was always
+> about closing a latency gap in our own scripted sell timing, not front-running the
+> opponent. The opponent-specific marginal value is only ~$1,473 pooled. **Combined
+> beats every single-trigger variant** (the two triggers fire on different days, so
+> they're complementary, not redundant) and is now the recommendation.
+>
+> **Also corrected: the "structurally guaranteed health-neutral" claim was wrong.**
+> `ripe_control_combined` shows a real (beneficial) plost/alost deviation at
+> rancher_rita, root-caused to `_v17_room_evac`/`_v17_room_guard` reading shed
+> occupancy and reassigning a hand's action -- a genuine, understood interaction, not
+> a bug, but proof health-neutrality is empirical (29/30 cells), not structural.
+> Timing/actTimeout also checked for the first time: both shipped and patched agents
+> run 3+ orders of magnitude under the 1s budget -- no concern.
+>
+> **Still not shipped.** `agent_route/main.py` unchanged; ship candidate is now
+> `docs/research/w5_ripe_control_combined.txt`, not the earlier `..._additive_milk.txt`.
+
+> ## W-5 SIGNAL DESIGN — LIVE OPPONENT RIPENESS FRONT-RUN: **VALIDATED LOCALLY, NOT SHIPPED** (2026-08-24)
+>
+> Designed a new front-run signal reading opponent STRAWBERRY/SHEEP tile `yield_units`
+> directly (a same-position, same-product drop to exactly 0 is an unambiguous HARVEST
+> event -- verified against engine source, no gradual decay exists). Scoped to
+> STRAWBERRY/WOOL, the two products W-5 found we lag on (-0.72d / -0.77d).
+>
+> **First attempt (full replacement of `_v17_md_counter`) regressed the clone matchup**
+> (+$799->+$365 margin, 14-2->11-5) alongside a real +$1.4-1.9k/ep gain on 4 of 5 ladder
+> opponents. Root-caused by direct instrumentation, not assumed: `_v17_md_counter`'s
+> EXISTING archetype gate (`_v17_is_md_family`) already fires on **560/720 steps** against
+> the literal clone, using a static recorded table that closely approximates the clone's
+> real behaviour -- fully redefining the function silently discarded this pre-existing,
+> previously-uncredited value. (A first hypothesis -- order-budget collision with
+> `_preempt_shift` -- was tested via a clone-distance gate and REJECTED; the gate left the
+> regression almost unchanged.)
+>
+> **Corrected ("ripe_additive"): preserves the original `_v17_md_counter` body verbatim as
+> a nested closure, applies the new live-ripeness logic additively on top.** Re-measured,
+> 8 seeds x 2 seats x 6 opponents: clone regression nearly eliminated (+$729, 13-3, within
+> one-game noise), ladder gain held: **broker_bea +$1,453, closer_cleo +$1,705, ledger_lena
+> +$1,468, slotter_silas +$1,467**, rancher_rita flat. **plost/alost identical to baseline
+> in every arm -- zero health cost.** Pooled 94-2 -> 93-3.
+>
+> **Not yet shipped.** `agent_route/main.py` is unchanged; everything ran on
+> `docs/research/bench_strategy_1327.py`'s `ripe_additive` variant. Decision to patch the
+> shipped file is pending explicit authorisation, per this project's standing practice for
+> strategy changes to the submission (see W-1's GO-decision-not-yet-implemented precedent).
+>
+> Methodological note now confirmed twice this session: any benchmark-variant override
+> text must never introduce a brand-new top-level callable name (`kaggle_environments`'s
+> `get_last_callable` silently hijacks the entry point) -- redefine existing names in
+> place, or nest new helpers as closures inside such a redefinition.
+
+> ## W-5 FOLLOW-UP — PREEMPT CLONE-DISTANCE WIDENING MEASURED: **NO-GO, ROOT-CAUSED** (2026-08-24)
+>
+> Ran `preempt_wide`/`preempt_best_guess` (`_PREEMPT_MAX_CLONE_DISTANCE` 6->24) vs shipped
+> `preempt_no_rescue`, 6 opponents x 8 seeds, parallelised 18-way across 12 cores. **Margin,
+> worst-bank, worst-margin identical to $1-300 in every one of the 6 opponents** — not just
+> win/loss (already 80-0/14-2), the actual rule-7 GO/NO-GO metrics. **Root cause, confirmed
+> with a real firing counter, not just distance statistics:** `_clone_distance` only reads
+> low against real (non-clone) opponents in a narrow endgame-convergence window — traced
+> head-to-head vs `broker_bea`, seed 7000: distance<=6 fires **0** times all game;
+> distance<=24 fires **3** times, all at turns 648/651/665 (last ~30-70 turns of 720),
+> the shared liquidation window where both boards' signatures happen to converge, not a
+> real "resembles a clone" state. Final money moved $46 in that seed. **The gate isn't too
+> narrow — the metric is structurally the wrong signal for non-clone opponents.** Widening
+> it further only reaches an accidentally low-stakes zone, not the mid-game window where
+> the $12,342/ep opponent-damage ceiling (W-5 §1.4) actually lives.
+>
+> **Next: design a maturity-based front-run signal that reads `farms[opp]["tiles"]`
+> directly (harvest/sell timing) instead of the board-signature distance proxy.** Not yet
+> started.
+
+> ## W-5 — FOUR USER-PROPOSED CLAIMS RESEARCHED AND MEASURED (2026-08-24)
+>
+> **Deliverable:** [`docs/analyzes/w5-four-claims-evaluation-2026-08-24.md`](analyzes/w5-four-claims-evaluation-2026-08-24.md)
+> · Scripts: `docs/research/w5_four_claims_analysis.py`, `w5_frontrun_damage.py`, `w5_care_coverage.py`
+> · **Measurement only. No agent code changed.**
+>
+> | claim | verdict |
+> |---|---|
+> | 1. Market front-running | **already half-shipped; the untested half is the largest open item** |
+> | 2. Movement waste / TSP | **NO-GO — premise refuted, and inverted** |
+> | 3. Beam-searched opening book | **NO-GO — we already open earlier and richer than the field** |
+> | 4. Turn-0 saturation detection | **impossible at turn 0; strongest of the four once reframed to day 12** |
+>
+> **Claim 1.** MILK ends at $1 in **67.5%** of episodes (claim ~62%: confirmed) but
+> **STRAWBERRY in 0.0%** — it touches the floor in 54.2% and recovers every time.
+> `farms` is fully shared but **`shed` is `private`**, so opponent maturity is readable
+> and their stockpile is not. `_preempt_shift` already does this against clones.
+> **New, mirroring W-4's deferral study: our own acceleration gain is $1,307/ep (below
+> W-4's $5,000 bar) — but the never-measured opponent-damage half is $12,342/ep at a
+> 1-day window, against $12,379/ep we already take. Currently an exact wash.**
+> **We lead melon by +2.03 days but LAG strawberry (−0.72 d) and wool (−0.77 d) — the
+> two products the field beats us on. Strawberry alone is a $9,969/ep gap.**
+>
+> **Claim 2.** The 41.1% movement figure measures the **retired `agent/` path**, and even
+> there opponents moved *more* (56.6%). Shipped agent measured: us PASS 9.7% / MOVE 49.8%
+> / PROD 40.5% vs opp 7.2% / 46.8% / 45.9%. The gap is **opponents wasting ~344 CARE
+> actions/ep** on already-cared animals — our CARE coverage is **92.6%** vs their 91.5%,
+> at half the actions. Effective productive actions/ep: **us ~2,876, them ~2,782.**
+>
+> **Claim 3.** first `BUY_LAND` day **6.00 ± 0.00** vs field 6.16; hires/day 7.38 vs 6.73;
+> day-15 bank $18,066 vs $14,047 — and **in all 32 losses we are still ahead at day 15**.
+> corr(day-15 bank, final bank) = **+0.345**.
+>
+> **Claim 4.** **0 shops exist at turn 0 in 83/83 episodes** (`_new_town()` returns an
+> empty list); composition is 50% known at day 12, 100% only at **day 24 of 30**. But
+> r(shop drain, our $/unit) = **+0.77–0.86 for every product**, tercile spreads of 3x, and
+> 80% predictable by day 12 — while we sell as a constant (strawberry cv **0.039** vs
+> field 0.220). **The trap: r(drain, our bank) = +0.485/+0.515 but r(drain, our MARGIN) =
+> +0.002/−0.114.** Shared shock — any GO bar here must be scored on margin, never bank.
+>
+> **⚠ CROSS-CUTTING AND BINDING: the local benchmark suite is saturated.** 94–2 pooled,
+> **80–0 on every ladder opponent**, 14–2 vs clone. Widening the preemption clone gate is
+> a no-op against a clone (distance ~0) and there is no ladder headroom — the ~5-hour
+> sweep would return "no difference" for reasons unrelated to the idea. **Deliberately not
+> run.** Next unit of work, if any: build 2–3 genuinely harder local opponents, which
+> unblocks claims 1 and 4 both. Otherwise this needs a live A/B.
+
+> ## W-4 CLOSED — Phase A NO-GO (2026-08-24)
+>
+> **Deliverable:** [`docs/plans/step6-w4-opponent-reactive-layer.md`](plans/step6-w4-opponent-reactive-layer.md) §6a
+> **Nothing implemented. No code changed. Phase B never started.**
+>
+> **Phase A measured the sell-timing deferral opportunity across 83 live replays
+> (8,777 premium SELL events).** Theoretical maximum gain from optimally deferring
+> sells by 1 day: **$2,095/episode mean — less than half the $5,000 GO bar.**
+>
+> By product: MILK $878, STRAWBERRY $809, WOOL $406, **MELON $2** (drain rate
+> only -0.9 units/day, structurally too slow for any deferral to help).
+> **Shed headroom was measured**: mean occupancy at sell points is 17.8/100 (only
+> 0.8% of sells hit >80), so shed capacity wouldn't structurally block deferral,
+> but the price ceiling itself is simply too low to justify it.
+>
+> **The "we are a constant" finding (cv 0.017 vs field 0.529) remains, but
+> market-inventory-responsive sell timing is not the mechanism to address it.**
+> All three candidate mechanisms from the plan are now resolved: (1) sell-timing
+> deferral: NO-GO (measured); (2) melon-race detection: NOT RECOMMENDED (measured
+> at +$127 in `findings.md` §3); (3) sell-order prioritisation: already shipped
+> (W-2). **W-4 is closed. No further workstreams are open for `agent_route/`.**
+>
+> Script: `docs/research/w4_deferral_opportunity.py`
+> Results: `docs/research/w4_deferral_opportunity_results.txt`
+
 > ## ⚑⚑⚑ W-3's REAL WHEAT SURGERY RUN (2026-08-24) — ALSO **NO-GO**, DIFFERENT REASON: CREW SCHEDULING, NOT CROP ECONOMICS
 >
 > **Deliverable:** [`docs/plans/step5-w3-melon-block-analysis.md`](plans/step5-w3-melon-block-analysis.md) §9-10

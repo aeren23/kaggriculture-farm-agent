@@ -1,0 +1,116 @@
+_RIPE_ITEMS = ("STRAWBERRY", "WOOL", "MILK")
+_RIPE_FRACTION = 1.0
+_RIPE_PREV = {0: {}, 1: {}}
+_RIPE_LAST_STEP = {0: -1, 1: -1}
+
+def _v17_md_counter(obs, action, step):
+    def _orig(action):
+        if _V17_MD_FRACTION <= 0 or not _v17_is_md_family(obs, step) or step + 1 >= len(_V17_MD_MARKETS):
+            return action
+        targets = {}
+        for order in _V17_MD_MARKETS[step + 1]:
+            if len(order) >= 3 and order[0] == "SELL" and order[1] in _V17_MD_ITEMS:
+                targets[order[1]] = targets.get(order[1], 0) + max(0, int(order[2] or 0))
+        if not targets:
+            return action
+        action = _copy_action(action)
+        market = [list(order) for order in (action.get("market") or [])]
+        shed = dict(_get(_get(obs, "private", {}) or {}, "shed", {}) or {})
+        for item in _V17_MD_ITEMS:
+            target = targets.get(item, 0)
+            if target <= 0:
+                continue
+            existing_quantity = sum(
+                max(0, int(order[2] or 0))
+                for order in market
+                if len(order) >= 3 and order[0] == "SELL" and order[1] == item
+            )
+            available = max(
+                0,
+                int(shed.get(item, 0) or 0)
+                - existing_quantity
+                - _v17_md_pickup_reserve(action, item),
+            )
+            quantity = min(available, max(1, int(round(target * _V17_MD_FRACTION))))
+            if quantity <= 0:
+                continue
+            existing = next(
+                (order for order in market if len(order) >= 3 and order[0] == "SELL" and order[1] == item),
+                None,
+            )
+            if existing is not None:
+                existing[2] = max(0, int(existing[2] or 0)) + quantity
+            elif len(market) < 10:
+                market.append(["SELL", item, quantity])
+            else:
+                continue
+        action["market"] = market[:10]
+        return action
+        return action
+    action = _orig(action)
+
+    seat = _seat(obs)
+    if step == 0 or step < _RIPE_LAST_STEP.get(seat, -1):
+        _RIPE_PREV[seat] = {}
+    _RIPE_LAST_STEP[seat] = step
+    farms = list(_get(obs, "farms", []) or [])
+    curr = {}
+    for side, idx in (("opp", 1 - seat), ("self", seat)):
+        if idx >= len(farms):
+            continue
+        farm = farms[idx]
+        for y, row in enumerate(list(_get(farm, "tiles", []) or [])):
+            for x, tile in enumerate(list(row or [])):
+                if not isinstance(tile, dict):
+                    continue
+                if tile.get("crop") == "STRAWBERRY":
+                    curr[(side, x, y)] = ("STRAWBERRY", int(tile.get("yield_units", 0) or 0))
+                elif tile.get("animal") == "SHEEP":
+                    curr[(side, x, y)] = ("WOOL", int(tile.get("yield_units", 0) or 0))
+                elif tile.get("animal") == "COW":
+                    curr[(side, x, y)] = ("MILK", int(tile.get("yield_units", 0) or 0))
+    prev = _RIPE_PREV.get(seat, {})
+    _RIPE_PREV[seat] = curr
+    targets = {}
+    for pos, (product, units) in prev.items():
+        if units <= 0:
+            continue
+        now = curr.get(pos)
+        if now is None or now[0] != product or now[1] != 0:
+            continue
+        targets[product] = targets.get(product, 0) + units
+    if not targets:
+        return action
+    action = _copy_action(action)
+    market = [list(order) for order in (action.get("market") or [])]
+    shed = dict(_get(_get(obs, "private", {}) or {}, "shed", {}) or {})
+    for item in _RIPE_ITEMS:
+        target = targets.get(item, 0)
+        if target <= 0:
+            continue
+        existing_quantity = sum(
+            max(0, int(order[2] or 0))
+            for order in market
+            if len(order) >= 3 and order[0] == "SELL" and order[1] == item
+        )
+        available = max(
+            0,
+            int(shed.get(item, 0) or 0)
+            - existing_quantity
+            - _v17_md_pickup_reserve(action, item),
+        )
+        quantity = min(available, max(1, int(round(target * _RIPE_FRACTION))))
+        if quantity <= 0:
+            continue
+        existing = next(
+            (order for order in market if len(order) >= 3 and order[0] == "SELL" and order[1] == item),
+            None,
+        )
+        if existing is not None:
+            existing[2] = max(0, int(existing[2] or 0)) + quantity
+        elif len(market) < 10:
+            market.append(["SELL", item, quantity])
+        else:
+            continue
+    action["market"] = market[:10]
+    return action

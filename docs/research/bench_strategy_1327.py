@@ -77,6 +77,111 @@ VARIANTS = {
                           "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
                           "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
                           "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"),
+    # W-5 follow-up: `_v17_md_counter` already exists in the shipped file and already
+    # front-runs STRAWBERRY/MILK/MELON/WOOL using real shed stock -- but it is gated on
+    # a narrow "MD family" archetype (cow-heavy builds) and its targets come from a
+    # STATIC recorded market table (`_V17_MD_MARKETS`), not the live opponent's actual
+    # tile state. This redefines it in place: same shed-stock/order-budget mechanics,
+    # but the archetype gate is removed and targets come from live-observed opponent
+    # STRAWBERRY/SHEEP tile `yield_units` -- a same-position, same-product drop to
+    # exactly 0 is an unambiguous HARVEST event (yield_units only ever rises via
+    # production or resets to exactly 0 via HARVEST; never decays gradually -- verified
+    # against kaggriculture.py's `_apply_unit_action`/`_daily_refresh_plants`). Scoped to
+    # STRAWBERRY/WOOL specifically because W-5 measured we already lead MELON by +2.03
+    # days and are ~even on MILK, but LAG strawberry (-0.72d) and wool (-0.77d) --
+    # exactly the two products the field out-earns us on.
+    "ripe_preempt": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_variant_override.txt"), encoding="utf-8").read()
+    ),
+    # Same mechanism, gated to skip when `_clone_distance` is already small (<=
+    # `_PREEMPT_MAX_CLONE_DISTANCE`) -- against a real clone there is no timing
+    # asymmetry to capture (their harvest fires at ~the same turn as ours), so the
+    # ungated version above only adds noise on top of `_preempt_shift`'s own,
+    # already-tuned, distance-gated mechanism there. Mutually exclusive by construction.
+    # SUPERSEDED by "ripe_additive" below: the clone regression turned out to be caused
+    # by fully replacing `_v17_md_counter`'s body (discarding its OLD static-table/
+    # archetype-gated logic, which fires on 560/720 steps against the literal clone and
+    # was doing real, previously-uncredited work there), not by gate/order-budget
+    # collision with `_preempt_shift`. Kept only as a record of the ruled-out hypothesis.
+    "ripe_preempt_gated": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_variant_override_gated.txt"), encoding="utf-8").read()
+    ),
+    # Correct version: preserves `_v17_md_counter`'s ENTIRE original body (nested as
+    # `_orig(action)`, called first) and runs the live-ripeness logic ADDITIVELY on top
+    # of whatever it produced, instead of replacing it. No clone-distance gate needed --
+    # the original archetype/static-table mechanism now handles the clone matchup on its
+    # own exactly as it does in the shipped baseline; the new logic only adds further
+    # STRAWBERRY/WOOL sells the original didn't already claim (`existing_quantity`
+    # dedup), within the same 10-order/shed-stock budget.
+    "ripe_additive": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_variant_additive.txt"), encoding="utf-8").read()
+    ),
+    # --- CONTROLS for the ripeness signal (review request, 2026-08-24) ---
+    # The gain from `ripe_additive_milk` could be caused by the OPPONENT-TIMING signal,
+    # or merely by "sell more, earlier" -- the mechanism does both at once. These two
+    # controls separate them, in the same spirit as findings.md section 3's melon-collision
+    # control split (a strong correlational story that only a control test refuted).
+    #
+    # A. lagged: identical detection, identical per-product VOLUME and firing RATE, but
+    #    each detected batch is acted on `_RIPE_LAG` (97, prime) turns later. The
+    #    opponent-timing correlation is destroyed; everything else is held constant.
+    #    If this reproduces the gain, the timing signal is inert.
+    "ripe_control_lagged": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_control_lagged.txt"), encoding="utf-8").read()
+    ),
+    # B. self: reads OUR OWN tiles instead of the opponent's -- one index flipped, zero
+    #    opponent information. Fires on our own harvest events instead of theirs.
+    "ripe_control_self": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_control_self.txt"), encoding="utf-8").read()
+    ),
+    # C. combined: BOTH triggers active at once (self-harvest AND opponent-harvest),
+    #    tile positions namespaced by side so they cannot collide. Tests whether the two
+    #    mechanisms are additive (independent value) or substitutes (mostly overlapping).
+    "ripe_control_combined": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_control_combined.txt"), encoding="utf-8").read()
+    ),
+    # Same additive mechanism, extended to also track COW tiles -> MILK. W-5 measured
+    # our own MILK sell timing as roughly even with the field (+0.64d lead), so this
+    # tests whether the ripeness signal adds anything there or is neutral/harmful once
+    # a third, already-competitive product is added to the same 10-slot budget.
+    "ripe_additive_milk": (
+        "_PREEMPT_ENABLED = True\n"
+        "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n"
+        "_HIGH_RESCUE_HIRES = {}\n_HIGH_RESCUES = ()\n"
+        "_HIGH_FEED_RESCUES = ()\n_HIGH_RESCUE_EXTRA_ORDERS = {}\n"
+        + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "w5_ripe_variant_additive_milk.txt"), encoding="utf-8").read()
+    ),
     # Preemption tuning. W-4 left every knob at its shipped default because the
     # mechanism never fired against the opponents it tested; against a real clone it
     # does fire, so the defaults have never actually been tuned against anything.
