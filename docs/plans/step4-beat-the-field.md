@@ -424,11 +424,12 @@ lesson: seeds were bought and never planted for an entire investigation).
 **Expected value ~$5k–15k; expected effort: the largest item here.** Do not start it
 before W-1 has banked the cheap, measured win.
 
-### W-4 — Not planned, recorded so it is not silently forgotten
+### W-4 — Opponent-reactive layer · **CLOSED, Phase A NO-GO (2026-08-24)**
 The structural finding — that we are a constant while the field varies 31× more — is
 **not addressed by anything in this plan.** Strategies 1 and 2 raise the constant; they
-do not make it responsive. Whether a genuinely adaptive layer is reachable before the
-**September 30** deadline is an open strategic question, not a workstream.
+do not make it responsive. This was scoped in a dedicated plan
+(`docs/plans/step6-w4-opponent-reactive-layer.md`) and closed as a NO-GO after offline
+measurement of the price-improvement ceiling.
 
 ---
 
@@ -442,11 +443,11 @@ do not make it responsive. Whether a genuinely adaptive layer is reachable befor
       dollar after the edit
 - [x] W-2 — market-model sync; shipped in `agent_route/main.py`, verified byte-identical
       to the engine (648/648), W-1's GO decision re-confirmed with the sync baked in
-- [~] W-3 — melon→tomato reallocation: **NO-GO**, measured 2026-08-24. Superseded by
-      `step5-w3-melon-block-analysis.md`, whose own §5 cheap-deletion follow-up is
-      **also NO-GO** (measured 2026-08-24). Genuine trace surgery (wheat replacement,
-      or the untested earlier-sale idea in §8) remains open — not a closed workstream,
-      an explicitly deferred one; see "sırada ne var" discussion in the log.
+- [x] W-3 — melon→tomato reallocation: **NO-GO**, measured 2026-08-24. Superseded by
+      `step5-w3-melon-block-analysis.md`, which is **also closed as NO-GO** after 4
+      separate attempts all lost to crew-scheduling contention.
+- [x] W-4 — opponent-reactive layer: **NO-GO**, measured 2026-08-24. See
+      `step6-w4-opponent-reactive-layer.md`.
 - [x] `docs/state.md`, `docs/project_log.md` updated per workstream closure
 - [x] `CLAUDE.md` engine-version block corrected to 1.32.7
 

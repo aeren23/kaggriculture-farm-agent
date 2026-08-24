@@ -36,10 +36,8 @@
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
 
-**Current phase: Phase 6 (planning/search layer) — IMPLEMENTED 2026-08-14, shipped
-disabled, awaiting review.** Phase 5 is closed; Phases 4b and 4c are merged to `master`. Three
-submissions are on the ladder (`55434445` geese-centric, `55444516` cow portfolio,
-`55469512` cow portfolio + feed top-up).
+**Current phase:** None active. The main `agent/` track (Phase 6 — planning/search layer) is **DORMANT** by strategic ruling (implemented 2026-08-14 but lost 6W–44L to v1). The alternative `agent_route/` track (Path B, W-0 to W-4) is **completely closed** with W-1/W-2 shipped and W-3/W-4 measured as NO-GO.
+The current live submission on the ladder is `55727292` (Path B with preemption ON, rescue OFF, and engine 1.32.7 sync), which supersedes the older Phase 5 submissions.
 
 `agent/planner.py` is now built and measured. **Every mechanical requirement passed and
 the primary gate failed decisively:** the watchdog never violated `actTimeout` across ~36,000

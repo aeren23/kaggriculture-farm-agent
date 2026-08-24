@@ -1,0 +1,95 @@
+==============================================================================
+W-4 Phase A: Sell-Deferral Opportunity Analysis
+Data: 83 live replays from submission 55680246
+Engine: 1.32.7, townCenterSellInterval = 24
+GO bar: mean theoretical max gain >= $5,000 per episode
+==============================================================================
+
+1. PRICE-IMPROVEMENT CEILING (theoretical max, positive gains only)
+----------------------------------------------------------------------
+
+  deferral |    mean/ep |  median/ep |     min/ep |     max/ep |        total
+-----------+------------+------------+------------+------------+-------------
+     24 t  | $    2,095 | $    1,911 | $      365 | $    5,047 | $    173,923
+     48 t  | $    1,948 | $    1,737 | $      468 | $    5,855 | $    161,693
+     72 t  | $    1,971 | $    1,772 | $      249 | $    8,010 | $    163,556
+
+  By product (best deferral window):
+       product | 1-day mean | 2-day mean | 3-day mean
+  -------------+------------+------------+-----------
+         MELON | $        2 | $       17 | $       39
+          MILK | $      878 | $      827 | $      748
+          WOOL | $      406 | $      477 | $      618
+    STRAWBERRY | $      809 | $      627 | $      565
+
+  By result (wins vs losses), best deferral window:
+    WIN (51 episodes):
+      defer 24t: mean $1,968, median $1,935
+      defer 48t: mean $1,779, median $1,687
+      defer 72t: mean $1,811, median $1,663
+    LOSS (32 episodes):
+      defer 24t: mean $2,298, median $1,878
+      defer 48t: mean $2,217, median $1,875
+      defer 72t: mean $2,224, median $2,157
+
+2. SHED-CAPACITY HEADROOM AT SELL POINTS
+----------------------------------------------------------------------
+
+  Mean shed occupancy at sell points: 17.8 / 100
+  Max shed occupancy across all sell points: 100
+  Episodes where >20% of sells happen at shed >80: 0/83
+  Mean % of sells at shed >80: 0.8%
+
+  OK: Shed headroom appears adequate (0.8% > 80)
+
+3. DRAIN-RATE CHARACTERISATION (market inventory delta per turn)
+----------------------------------------------------------------------
+
+  MELON:
+    Total observations: 59677
+    Turns with drain: 2255 (3.8%)
+    Turns with increase: 1566 (2.6%)
+    Mean drain (when draining): -1.00 units/turn
+    Drain per day (24 turns): -0.9 units/day
+
+  MILK:
+    Total observations: 59677
+    Turns with drain: 10028 (16.8%)
+    Turns with increase: 3965 (6.6%)
+    Mean drain (when draining): -2.17 units/turn
+    Drain per day (24 turns): -8.7 units/day
+
+  WOOL:
+    Total observations: 59677
+    Turns with drain: 6588 (11.0%)
+    Turns with increase: 2613 (4.4%)
+    Mean drain (when draining): -2.27 units/turn
+    Drain per day (24 turns): -6.0 units/day
+
+  STRAWBERRY:
+    Total observations: 59677
+    Turns with drain: 11568 (19.4%)
+    Turns with increase: 3188 (5.3%)
+    Mean drain (when draining): -2.70 units/turn
+    Drain per day (24 turns): -12.6 units/day
+
+
+==============================================================================
+GO / NO-GO DECISION
+==============================================================================
+
+  Best theoretical max mean gain per episode: $2,095
+  GO bar: $5,000
+
+  >>> NO-GO — stop here
+  The theoretical ceiling of $2,095/episode is below the $5,000 bar.
+  Even as an upper bound, this does not justify Phase B's engineering +
+  measurement cost (64 + 144 games). The "we are a constant" finding
+  remains, but sell-timing deferral is not the mechanism to address it.
+
+  NOTE: these are theoretical maxima. The realised value would be lower due to:
+    - Shed-capacity constraints preventing some deferrals
+    - End-of-season cutoff preventing late-game deferrals
+    - Implementation friction (imperfect trigger thresholds)
+    - Oracle bias: this analysis knows the future inventory trajectory;
+      the live agent would need to predict/estimate it
