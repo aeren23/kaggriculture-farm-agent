@@ -1,0 +1,96 @@
+_P2_ANIMAL_PRODUCT = {"COW": "MILK", "SHEEP": "WOOL", "GOOSE": "EGG"}
+_P2_USE_OPPONENT = True
+
+
+def _preempt_shift(obs, action, step):
+    # P-2, the duel inequality (docs/plans/step9-market-duel.md sec 1.4).
+    #
+    # The shipped mechanism pulls a scheduled sell one turn forward, but only when
+    # `_clone_distance` says the opponent is a near-mirror. W-1 measured why that gate is
+    # too narrow: 5 of 6 opponents are strongly coupled to us through the market (they
+    # roughly DOUBLE their bank when we stop selling), and the volume axis is saturated
+    # -- the route already liquidates everything it produces -- so ordering is the only
+    # remaining lever.
+    #
+    # Generalised gate: also fire when the OPPONENT'S PENDING SUPPLY of a product exceeds
+    # OUR REMAINING STOCK of it. Selling one more unit now depresses the price for
+    # everything sold afterwards; that cost lands on our remaining stock AND on their
+    # entire pending supply, so
+    #     d(margin)/d(unit now) ~ p(I) - dp * (S_us_remaining - S_opp_pending)
+    # and dumping is margin-positive exactly when S_opp_pending > S_us_remaining.
+    #
+    # The clone gate is kept as an OR, never replaced: W-1b established that a reactive
+    # layer must ADD behaviour to the running plan and never substitute for it (swapping
+    # plans mid-game cost ~$39k there). So this strictly widens when preemption fires and
+    # can never take away a case the shipped mechanism already handled.
+    #
+    # `S_opp_pending` is inferred from `farms[opp]["tiles"]`, which is fully visible --
+    # standing `yield_units` on their crops and animals, i.e. stock about to reach market.
+    # Their shed is NOT visible, so this is pending FIELD supply only (P-7 would extend
+    # it to held stock). Market-orders only => RNG-safe, no tile occupancy touched.
+    def _p2_pending(obs, item, own):
+        seat = _seat(obs)
+        farms = list(_get(obs, "farms", []) or [])
+        if len(farms) < 2:
+            return 0
+        farm = farms[seat] if own else farms[1 - seat]
+        total = 0
+        for row in list(_get(farm, "tiles", []) or []):
+            for tile in list(row or []):
+                if not isinstance(tile, dict):
+                    continue
+                if tile.get("crop") == item:
+                    total += max(0, int(tile.get("yield_units", 0) or 0))
+                elif _P2_ANIMAL_PRODUCT.get(tile.get("animal")) == item:
+                    total += max(0, int(tile.get("yield_units", 0) or 0))
+        return total
+
+    if not _PREEMPT_ENABLED or not (_PREEMPT_START <= step < _PREEMPT_STOP):
+        return action
+    state = _shift_state(obs, step)
+    if state.get("due"):
+        return action
+    near_clone = _clone_distance(obs) <= _PREEMPT_MAX_CLONE_DISTANCE
+    future = _future_sells(step)
+    if not future:
+        return action
+    market = list(action.get("market") or [])
+    if len(market) >= 10:
+        return action
+    remaining = _projected_shed(obs, action)
+    for raw in market:
+        if len(raw) >= 3 and raw[0] == "SELL":
+            item = raw[1]
+            remaining[item] = max(0, int(remaining.get(item, 0) or 0) - max(0, int(raw[2])))
+    prices = _get(_get(obs, "market", {}) or {}, "prices", {}) or {}
+    shifted = {}
+    for item in _PREMIUM:
+        future_quantity = max(0, int(future.get(item, 0) or 0))
+        if future_quantity < _PREEMPT_MIN_FUTURE_QUANTITY:
+            continue
+        base_price = float(_MARKET_PARAMS[item][0])
+        if float(_get(prices, item, 0) or 0) < base_price * _PREEMPT_MIN_PRICE_RATIO:
+            continue
+        our_stock = max(0, int(remaining.get(item, 0) or 0))
+        # The duel term. `_P2_USE_OPPONENT` is flipped by the control variant to read our
+        # OWN tiles instead -- identical computation and a similar firing rate, but with
+        # zero opponent information, which is what isolates the modelling half.
+        racing = _p2_pending(obs, item, not _P2_USE_OPPONENT) > our_stock
+        if not (near_clone or racing):
+            continue
+        target = min(
+            our_stock,
+            future_quantity,
+            _PREEMPT_MAX_BATCH,
+            max(1, int(round(future_quantity * _PREEMPT_FRACTION))),
+        )
+        if target <= 0 or len(market) >= 10:
+            continue
+        market.append(["SELL", item, target])
+        remaining[item] = max(0, our_stock - target)
+        shifted[item] = target
+    if shifted:
+        action["market"] = market[:10]
+        state["due_step"] = step + 1
+        state["due"] = shifted
+    return action

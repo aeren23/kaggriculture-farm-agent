@@ -1,0 +1,36 @@
+_WB1_SEED_RELABEL = {121, 122, 145, 148, 149, 151}
+_WB1_PLANT_SWAP = {
+    (162, "hand3"): ["PLANT", "STRAWBERRY"],
+    (165, "hand3"): ["PLANT", "STRAWBERRY"],
+    (179, "hand7"): ["PLANT", "STRAWBERRY"],
+    (182, "hand7"): ["PLANT", "STRAWBERRY"],
+    (184, "hand5"): ["PLANT", "STRAWBERRY"],
+    (187, "hand5"): ["PLANT", "STRAWBERRY"],
+    (189, "farmer"): ["PLANT", "STRAWBERRY"],
+    (190, "hand1"): ["PLANT", "STRAWBERRY"],
+}
+_wb1_tbl = globals()["_E279_LOW_ACTIONS"]
+_wb1_new = []
+for _wb1_step, _wb1_act in enumerate(_wb1_tbl):
+    _wb1_touches_seed = _wb1_step in _WB1_SEED_RELABEL
+    _wb1_touches_slot = any(k[0] == _wb1_step for k in _WB1_PLANT_SWAP)
+    if not (_wb1_touches_seed or _wb1_touches_slot):
+        _wb1_new.append(_wb1_act)
+        continue
+    _wb1_act2 = copy.deepcopy(_wb1_act)
+    if _wb1_touches_seed:
+        for _wb1_o in (_wb1_act2.get("market") or []):
+            if isinstance(_wb1_o, list) and len(_wb1_o) >= 2 and _wb1_o[0] == "BUY_SEED" and _wb1_o[1] == "MELON":
+                _wb1_o[1] = "STRAWBERRY"
+    for _wb1_slot in ["farmer"] + [f"hand{_wb1_i}" for _wb1_i in range(len(_wb1_act2.get("hands") or []))]:
+        _wb1_key = (_wb1_step, _wb1_slot)
+        if _wb1_key in _WB1_PLANT_SWAP:
+            _wb1_new_cell = _WB1_PLANT_SWAP[_wb1_key]
+        else:
+            continue
+        if _wb1_slot == "farmer":
+            _wb1_act2["farmer"] = _wb1_new_cell
+        else:
+            _wb1_act2["hands"][int(_wb1_slot[4:])] = _wb1_new_cell
+    _wb1_new.append(_wb1_act2)
+globals()["_E279_LOW_ACTIONS"] = _wb1_new

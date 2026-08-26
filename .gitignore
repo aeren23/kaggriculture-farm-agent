@@ -21,3 +21,8 @@ submission.tar.gz
 
 # External research datasets (docs/analyzes/, re-downloadable via kaggle CLI)
 data/
+
+# Raw episode replay JSON dumps pulled for research (2GB+, re-downloadable via
+# `kaggle competitions replay <episode_id>` -- see docs/web-search/top5_replays/*/README
+# equivalents). Derived CSVs/features/scripts alongside them are kept.
+docs/web-search/top5_replays/*/replays_raw/

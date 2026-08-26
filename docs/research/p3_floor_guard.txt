@@ -1,0 +1,80 @@
+_FG_ITEMS = ("MELON", "WOOL", "MILK", "STRAWBERRY")
+_FG_MIN_PRICE = 25
+_FG_SHED_GUARD = 70
+_FG_RELEASE_BATCH = 12
+_FG_RELEASE_STEP = 624
+_FG_START_STEP = 120
+
+
+def _orphan_guard(obs, action, raw_action, step, _orig=_orphan_guard):
+    # P-3 FLOOR GUARD: stop selling into the price floor; hold and release on recovery.
+    #
+    # Measured motivation (docs/analyzes/w3-p2-timing-lever-2026-08-26.md and the market
+    # trajectory census): each premium good collapses to the $1 floor mid-season and then
+    # RECOVERS as the town drains inventory -- wool hits $1 around day 16-18 and is back
+    # to $161 by day 29; melon $1 at days 18-21, $28 by day 29. Meanwhile the route sells
+    # on a fixed recorded schedule that ignores price entirely, so it dumps straight into
+    # the floor: measured 150-208 units per episode sold at <= $5, worst cases being
+    # WOOL 154/188 units (82%) and MILK 177/346 (51%).
+    #
+    # Why this is the one market action not blocked by the three saturations: it needs no
+    # free crew, no free tile and no spare order slot to HOLD (holding is the absence of
+    # an order), and the shed sits at 0/100 all season, so there is room. Confirmed by
+    # direct census.
+    #
+    # Mechanism: suppress a SELL of a floor-priced good; re-sell it in bounded batches
+    # once the price has recovered above the same threshold. Guards: never hold when the
+    # shed is filling (overflow is silently discarded at end of day), and stop holding
+    # entirely from `_FG_RELEASE_STEP` so nothing is stranded -- unsold stock scores zero,
+    # and the shipped `_terminal_liquidation` only fires at step 716 as a last resort.
+    #
+    # Original captured as a DEFAULT ARGUMENT: a top-level `_ORIG = _orphan_guard` would
+    # add a new callable dict key and `get_last_callable` would take it as the agent
+    # entry point.
+    action = _orig(obs, action, raw_action, step)
+    if step < _FG_START_STEP:
+        return action
+
+    prices = _get(_get(obs, "market", {}) or {}, "prices", {}) or {}
+    # MUST use `_projected_shed`, not the raw shed. `SELL` reads from the shed only, but
+    # at observation time the shed is ~0 and the goods are still in hand inventory -- the
+    # route HARVESTs and DROPs in the same turn, and unit actions resolve before the
+    # market queue. Reading the raw shed made the release logic blind to its own held
+    # stock (measured: it saw 0 and never released, stranding ~176 units/episode).
+    # `_projected_shed` folds in the inventories and this turn's planned drops, which is
+    # exactly why the shipped `_preempt_shift` uses it.
+    shed = _projected_shed(obs, action)
+    shed_total = sum(max(0, int(v or 0)) for v in shed.values())
+    market = list(action.get("market") or [])
+
+    holding_allowed = (step < _FG_RELEASE_STEP) and (shed_total < _FG_SHED_GUARD)
+
+    kept = []
+    for raw in market:
+        if (holding_allowed and isinstance(raw, list) and len(raw) >= 3
+                and raw[0] == "SELL" and raw[1] in _FG_ITEMS
+                and float(_get(prices, raw[1], 0) or 0) <= _FG_MIN_PRICE):
+            # Hold: dropping the order leaves the units in the shed for a better price.
+            continue
+        kept.append(raw)
+
+    # Release: the recorded trace never revisits a sell it already scheduled, so held
+    # stock would otherwise sit until step 716 and be dumped in one batch into a crashed
+    # market. Bounded batches let the town drain between releases instead.
+    already = {}
+    for raw in kept:
+        if isinstance(raw, list) and len(raw) >= 3 and raw[0] == "SELL":
+            already[raw[1]] = already.get(raw[1], 0) + max(0, int(raw[2]))
+    for item in _FG_ITEMS:
+        if len(kept) >= 10:
+            break
+        price = float(_get(prices, item, 0) or 0)
+        if price <= _FG_MIN_PRICE and step < _FG_RELEASE_STEP:
+            continue
+        have = max(0, int(shed.get(item, 0) or 0)) - int(already.get(item, 0) or 0)
+        if have <= 0:
+            continue
+        kept.append(["SELL", item, min(have, _FG_RELEASE_BATCH)])
+
+    action["market"] = kept[:10]
+    return action

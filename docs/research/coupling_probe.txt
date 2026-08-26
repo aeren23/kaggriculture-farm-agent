@@ -1,0 +1,37 @@
+_CP_ITEMS = ("MELON", "WOOL", "MILK", "STRAWBERRY")
+_CP_HOLD_FROM = 192
+_CP_HOLD_UNTIL = 552
+
+
+def _orphan_guard(obs, action, raw_action, step, _orig=_orphan_guard):
+    # WITHHOLDING probe, not a dumping probe. The first version of this probe tried to
+    # SELL MORE and was measured inert: it added 1 extra order and ~30 extra units over a
+    # whole episode, because the recorded route already liquidates essentially everything
+    # it produces (the same saturation step 7's S-1/S-3 hit, where both measured exactly
+    # $0). So "sell more" cannot perturb the market at all -- the only remaining market
+    # axis is TIMING. This withholds supply instead, which is guaranteed to fire.
+    #
+    # Suppresses every SELL of the four non-feed goods between days 8 and 23, then lets
+    # the route resume. WHEAT and FERTILIZER are untouched: wheat is feed (this agent's
+    # documented failure mode) and fertilizer has no bearing on the duel.
+    #
+    # Purpose is NOT to win -- withholding costs us real money to shed overflow. It is to
+    # measure whether an opponent's bank responds AT ALL when we stop competing for the
+    # same demand. A coupled opponent should gain; a decoupled one should not move.
+    #
+    # The original is captured as a DEFAULT ARGUMENT: a top-level `_ORIG = _orphan_guard`
+    # would insert a new callable dict key after every other definition, and
+    # `get_last_callable` takes the LAST callable in the namespace -- which silently
+    # hijacks the agent entry point. Verified by doing exactly that once.
+    action = _orig(obs, action, raw_action, step)
+    if not (_CP_HOLD_FROM <= step < _CP_HOLD_UNTIL):
+        return action
+    market = list(action.get("market") or [])
+    kept = []
+    for raw in market:
+        if (isinstance(raw, list) and len(raw) >= 2 and raw[0] == "SELL"
+                and raw[1] in _CP_ITEMS):
+            continue
+        kept.append(raw)
+    action["market"] = kept
+    return action

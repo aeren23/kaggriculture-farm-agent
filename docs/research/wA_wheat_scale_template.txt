@@ -1,0 +1,15 @@
+_WA_FACTOR = 0.8
+_WA_ONLY_AFTER_DAY = None
+for _wa_tbl_name in ("_E279_LOW_ACTIONS", "_E279_HIGH_ACTIONS"):
+    _wa_tbl = globals()[_wa_tbl_name]
+    _wa_new = []
+    for _wa_step, _wa_act in enumerate(_wa_tbl):
+        if _WA_ONLY_AFTER_DAY is not None and _wa_step // 24 < _WA_ONLY_AFTER_DAY:
+            _wa_new.append(_wa_act)
+            continue
+        _wa_act2 = copy.deepcopy(_wa_act)
+        for _wa_o in (_wa_act2.get("market") or []):
+            if isinstance(_wa_o, list) and len(_wa_o) >= 3 and _wa_o[0] == "BUY_PRODUCT" and _wa_o[1] == "WHEAT":
+                _wa_o[2] = max(0, int(round(int(_wa_o[2]) * _WA_FACTOR)))
+        _wa_new.append(_wa_act2)
+    globals()[_wa_tbl_name] = _wa_new

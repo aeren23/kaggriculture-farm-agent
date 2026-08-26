@@ -1,0 +1,23 @@
+_WB1C_SEED_RELABEL = {401, 402, 403, 383, 382, 381, 380, 378, 376, 359, 358, 335, 332, 306, 304, 302, 282, 279}
+_WB1C_PLANT_SWAP_INDICES = {406, 425, 428, 430, 449, 452, 526, 546, 548, 549, 550, 618, 637, 642, 670}
+_wb1c_tbl = globals()["_E279_LOW_ACTIONS"]
+_wb1c_new = []
+for _wb1c_step, _wb1c_act in enumerate(_wb1c_tbl):
+    _wb1c_touches_seed = _wb1c_step in _WB1C_SEED_RELABEL
+    _wb1c_touches_slot = _wb1c_step in _WB1C_PLANT_SWAP_INDICES
+    if not (_wb1c_touches_seed or _wb1c_touches_slot):
+        _wb1c_new.append(_wb1c_act)
+        continue
+    _wb1c_act2 = copy.deepcopy(_wb1c_act)
+    if _wb1c_touches_seed:
+        for _wb1c_o in (_wb1c_act2.get("market") or []):
+            if isinstance(_wb1c_o, list) and len(_wb1c_o) >= 2 and _wb1c_o[0] == "BUY_SEED" and _wb1c_o[1] == "WHEAT":
+                _wb1c_o[1] = "CARROT"
+    if _wb1c_touches_slot:
+        if _wb1c_act2.get("farmer") == ["PLANT", "WHEAT"]:
+            _wb1c_act2["farmer"] = ["PLANT", "CARROT"]
+        for _wb1c_i, _wb1c_h in enumerate(_wb1c_act2.get("hands") or []):
+            if _wb1c_h == ["PLANT", "WHEAT"]:
+                _wb1c_act2["hands"][_wb1c_i] = ["PLANT", "CARROT"]
+    _wb1c_new.append(_wb1c_act2)
+globals()["_E279_LOW_ACTIONS"] = _wb1c_new

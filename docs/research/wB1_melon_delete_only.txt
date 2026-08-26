@@ -1,0 +1,29 @@
+_WB1D_SEED_DROP = {121, 122, 145, 148, 149, 151}
+_WB1D_PLANT_DROP = {
+    (162, "hand3"), (165, "hand3"), (179, "hand7"), (182, "hand7"),
+    (184, "hand5"), (187, "hand5"), (189, "farmer"), (190, "hand1"),
+}
+_wb1d_tbl = globals()["_E279_LOW_ACTIONS"]
+_wb1d_new = []
+for _wb1d_step, _wb1d_act in enumerate(_wb1d_tbl):
+    _wb1d_seed = _wb1d_step in _WB1D_SEED_DROP
+    _wb1d_slot_hit = any(k[0] == _wb1d_step for k in _WB1D_PLANT_DROP)
+    if not (_wb1d_seed or _wb1d_slot_hit):
+        _wb1d_new.append(_wb1d_act)
+        continue
+    _wb1d_act2 = copy.deepcopy(_wb1d_act)
+    if _wb1d_seed:
+        _wb1d_act2["market"] = [
+            _wb1d_o for _wb1d_o in (_wb1d_act2.get("market") or [])
+            if not (isinstance(_wb1d_o, list) and len(_wb1d_o) >= 2
+                    and _wb1d_o[0] == "BUY_SEED" and _wb1d_o[1] == "MELON")
+        ]
+    for _wb1d_slot in ["farmer"] + [f"hand{_wb1d_i}" for _wb1d_i in range(len(_wb1d_act2.get("hands") or []))]:
+        if (_wb1d_step, _wb1d_slot) not in _WB1D_PLANT_DROP:
+            continue
+        if _wb1d_slot == "farmer":
+            _wb1d_act2["farmer"] = ["PASS"]
+        else:
+            _wb1d_act2["hands"][int(_wb1d_slot[4:])] = ["PASS"]
+    _wb1d_new.append(_wb1d_act2)
+globals()["_E279_LOW_ACTIONS"] = _wb1d_new

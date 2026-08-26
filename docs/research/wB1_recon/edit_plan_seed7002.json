@@ -1,0 +1,449 @@
+{
+ "melon_to_strawberry": [
+  {
+   "table_index": 162,
+   "slot": "hand3",
+   "pos": [
+    5,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 165,
+   "slot": "hand3",
+   "pos": [
+    5,
+    0
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 179,
+   "slot": "hand7",
+   "pos": [
+    6,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 182,
+   "slot": "hand7",
+   "pos": [
+    6,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 184,
+   "slot": "hand5",
+   "pos": [
+    7,
+    3
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 187,
+   "slot": "hand5",
+   "pos": [
+    7,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 189,
+   "slot": "farmer",
+   "pos": [
+    8,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  },
+  {
+   "table_index": 190,
+   "slot": "hand1",
+   "pos": [
+    9,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "MELON"
+   ],
+   "new": [
+    "PLANT",
+    "STRAWBERRY"
+   ]
+  }
+ ],
+ "wheat_to_water": [
+  {
+   "table_index": 406,
+   "slot": "hand7",
+   "pos": [
+    5,
+    0
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 406,
+   "slot": "hand8",
+   "pos": [
+    5,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 425,
+   "slot": "hand0",
+   "pos": [
+    7,
+    3
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 428,
+   "slot": "hand0",
+   "pos": [
+    7,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 430,
+   "slot": "hand4",
+   "pos": [
+    6,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 430,
+   "slot": "hand5",
+   "pos": [
+    6,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 449,
+   "slot": "hand0",
+   "pos": [
+    8,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 452,
+   "slot": "hand0",
+   "pos": [
+    9,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 526,
+   "slot": "hand7",
+   "pos": [
+    7,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 546,
+   "slot": "hand1",
+   "pos": [
+    6,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 546,
+   "slot": "hand6",
+   "pos": [
+    9,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 548,
+   "slot": "hand3",
+   "pos": [
+    5,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 549,
+   "slot": "hand1",
+   "pos": [
+    6,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 549,
+   "slot": "hand6",
+   "pos": [
+    8,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 550,
+   "slot": "hand4",
+   "pos": [
+    7,
+    3
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 618,
+   "slot": "hand2",
+   "pos": [
+    7,
+    2
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 637,
+   "slot": "hand8",
+   "pos": [
+    7,
+    3
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 642,
+   "slot": "hand4",
+   "pos": [
+    6,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 642,
+   "slot": "hand0",
+   "pos": [
+    8,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 642,
+   "slot": "hand7",
+   "pos": [
+    9,
+    4
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  },
+  {
+   "table_index": 670,
+   "slot": "hand0",
+   "pos": [
+    5,
+    1
+   ],
+   "old": [
+    "PLANT",
+    "WHEAT"
+   ],
+   "new": [
+    "WATER"
+   ]
+  }
+ ]
+}

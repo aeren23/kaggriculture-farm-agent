@@ -1,0 +1,13 @@
+_WB1_WHEAT_TOPUP = {399: 25, 417: 25, 421: 25, 428: 25, 435: 25}
+_wb1t_tbl = globals()["_E279_LOW_ACTIONS"]
+_wb1t_new = []
+for _wb1t_step, _wb1t_act in enumerate(_wb1t_tbl):
+    if _wb1t_step not in _WB1_WHEAT_TOPUP:
+        _wb1t_new.append(_wb1t_act)
+        continue
+    _wb1t_act2 = copy.deepcopy(_wb1t_act)
+    for _wb1t_o in (_wb1t_act2.get("market") or []):
+        if isinstance(_wb1t_o, list) and len(_wb1t_o) >= 3 and _wb1t_o[0] == "BUY_PRODUCT" and _wb1t_o[1] == "WHEAT":
+            _wb1t_o[2] = int(_wb1t_o[2]) + _WB1_WHEAT_TOPUP[_wb1t_step]
+    _wb1t_new.append(_wb1t_act2)
+globals()["_E279_LOW_ACTIONS"] = _wb1t_new

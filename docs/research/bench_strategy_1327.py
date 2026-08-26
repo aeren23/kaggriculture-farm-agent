@@ -57,6 +57,195 @@ CLONE = os.path.join(REPO, "scratch", "ext", "decoded", "main_3094.py")
 # proper implementation, not in a benchmark harness.
 VARIANTS = {
     "baseline": "",
+    # W-A (docs/plans/step8-close-the-field-gap.md): scale down BUY_PRODUCT WHEAT order
+    # quantities in the recorded trace. Top-rated opponents (>=2300) buy 378 units/ep
+    # against our 596 while planting MORE wheat tiles (41 vs 36) -- the market-order
+    # BUY side, unlike SELL, was never touched by step 7's S-1/S-3. RNG-safe (market
+    # orders don't touch `tiles`, so `_spawn_weeds`'s draw count -- and therefore the
+    # shop draw / expert branch -- is unaffected; step 7 section 2.2's confound does not
+    # apply here). Three graduated cuts, all reassigning the EXISTING _E279_*_ACTIONS
+    # names to deep-copied, scaled tables (no new top-level names, no functions --
+    # get_last_callable-safe by construction, same discipline as every prior variant).
+    # W-B.1 (docs/plans/step8-close-the-field-gap.md): melon->strawberry trace surgery,
+    # LOW branch only. Converts the 8 LATE melon plantings (table_index 162-190, day
+    # ~7 -- vs the 12 EARLY day-0 plantings, left untouched) to STRAWBERRY, relabels
+    # the 6 BUY_SEED MELON orders that funded them (indices 121/122/145/148/149/151,
+    # summing to exactly 8) to STRAWBERRY, and retargets the 21 orphaned `PLANT WHEAT`
+    # cells that would otherwise no-op forever against the now-permanently-occupied
+    # (STRAWBERRY is ongoing, unlike MELON) tile to `WATER` instead -- always legal on
+    # an occupied unwatered PLANT tile, and helps the new strawberry's own yield
+    # instead of doing nothing (W-3's own finding: idle/misfiring actions are worse
+    # than nothing). Every (table_index, actor_slot) pair was extracted from a real
+    # run (seed 7002 vs rancher_rita) and independently re-verified byte-identical
+    # against a second seed (7000) before being hardcoded here -- confirms these are
+    # properties of the static table itself, not artifacts of one seed's RNG draw.
+    # HIGH branch is NOT touched (separate literal table, needs its own reconnaissance
+    # -- out of scope for this first cut; LOW covers ~83% of games).
+    "wB1_melon_to_strawberry": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_melon_to_strawberry.txt"), encoding="utf-8").read(),
+    # Ablation: the melon->strawberry PLANT swap (+seed relabel) only, WITHOUT the
+    # wheat->water retargeting -- isolates whether the animal-death spike (alost 0->7,
+    # measured smoke test) comes from the swap itself or from the wheat retargeting.
+    "wB1_melon_only_ablation": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_melon_only_ablation.txt"), encoding="utf-8").read(),
+    # Fix attempt 1: the animal-death spike traced (docs/research/wB1_recon/diag_alost.py)
+    # to WHEAT INVENTORY hitting 0 around day 21-23 -- removing the 8 converted tiles'
+    # wheat second-life (21 replant cycles, up to 6 units/cycle) cuts home-grown wheat
+    # supply enough to starve the crew's carried inventory, independent of the SHED-level
+    # BUY_PRODUCT WHEAT total (untouched, still 522). Tops up 5 EXISTING BUY_PRODUCT
+    # WHEAT orders (day ~16-18, before the shortage) by +25 units each (+125 total) --
+    # bumps quantity on already-present order slots rather than adding new ones, so the
+    # 10-order/turn budget this project has previously been burned by truncating
+    # (CLAUDE.md's "fourth BUY_SEED order" precedent) cannot be an issue here.
+    "wB1_melon_to_strawberry_wheat_topup": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_melon_to_strawberry.txt"), encoding="utf-8").read()
+        + "\n\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_wheat_topup.txt"), encoding="utf-8").read(),
+    # W-B.1, carrot variant: MELON is untouched (all 20 tiles, no reduction -- CARROT's
+    # max_lifespan_step (day+4) is far too tight to reuse melon's own day~17 harvest
+    # timing without the tile decaying to WEED first, confirmed: for the 8 late tiles
+    # this would be a guaranteed ~6-day-early death). Instead retargets the SAME 21
+    # wheat-second-life PLANT cells (identified for the strawberry surgery) from
+    # WHEAT->CARROT: wheat's own timing (first_yield_day=2, max_yield_day=4) is close
+    # enough to carrot's (2/3) that the EXISTING proven-safe replant cadence should
+    # carry over with only ~1 day of margin difference, not a multi-day mismatch.
+    # Seed relabeling: 18 small pre-existing BUY_SEED WHEAT orders (indices 279-403,
+    # all before the first usage at 406) relabeled to CARROT, summing to exactly 21.
+    # THE CONTROL / v2 substrate: delete the 8 late-melon PLANT cells (-> PASS) and
+    # their 6 BUY_SEED orders, and change NOTHING else -- crucially the 21 PLANT WHEAT
+    # second-life cells are left fully intact, so the wheat feed supply W-B.1 traced as
+    # the failure cause is preserved. Two purposes: (1) it is the clean ablation that
+    # tests W-B.1's root-cause claim directly (if alost stays ~0 here, the feed-chain
+    # diagnosis is confirmed; if it spikes anyway, the diagnosis is wrong); (2) if it
+    # holds, it is the substrate the v2 reactive layer needs -- 8 tiles standing empty
+    # through days 0-16 that the recorded route reclaims for wheat on schedule.
+    "wB1_wheat_replant_to_carrot": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_wheat_replant_to_carrot.txt"), encoding="utf-8").read(),
+    # W-1 coupling probe (docs/plans/step9-market-duel.md): a maximal, TILE-FREE market
+    # perturbation -- from day 8, dump every available unit of the four non-feed goods
+    # into the market every turn. Purpose is NOT to win; it is to measure how much a
+    # given opponent's bank can be moved by market action at all, so the opponent set
+    # can be weighted by MEASURED coupling instead of assumption. Market-orders only =>
+    # RNG-safe. WHEAT deliberately excluded: it is feed, and feed disruption is this
+    # agent's documented failure mode -- dumping it would confound the probe with
+    # self-harm. Wraps (never discards) the shipped `_terminal_liquidation` via a saved
+    # reference, and appends only within free order slots.
+    # W-1b / P-1 (docs/plans/step9-market-duel.md): delay the LOW/HIGH expert latch so
+    # it is taken on more shop information. The shipped latch fires at step 168 (day 7),
+    # when only 2 of 8 shop unlocks have happened -- 25% of the information -- and can
+    # never be revisited. Measured facts behind the chosen steps: the two action tables
+    # are BYTE-IDENTICAL for exactly steps 0..167 and first differ at 168; both tables
+    # buy an identical herd through step 168 (4 COW + 2 SHEEP, then 2 COW + 1 SHEEP at
+    # 168) and each buys exactly 1 SHEEP in the window 168..215, so the first genuinely
+    # divergent herd purchase is at step 216 (LOW: 2 COW, HIGH: 2 SHEEP). Step 216 is
+    # therefore the last decision point that costs nothing in herd terms while gaining
+    # the day-9 unlock (3 of 8 shops instead of 2). Later steps trade real divergence
+    # for more information and are measured to find where that turns negative.
+    # Tile-occupancy DOES change when the decision flips, so these must be measured on
+    # bench_rng_matched / bench_duel --rng-matched with the shop integrity check at 100%.
+    # W-3 / P-2 (docs/plans/step9-market-duel.md sec 1.4): generalise `_preempt_shift`'s
+    # clone-only gate to the duel inequality -- also fire when the opponent's PENDING
+    # FIELD SUPPLY of a product (visible standing `yield_units` on their crops/animals)
+    # exceeds our remaining shed stock of it. Clone gate kept as an OR, never replaced,
+    # per W-1b's finding that a reactive layer must ADD to the running plan. Market
+    # orders only => RNG-safe. `p2_control_self` is the mandatory control: identical
+    # computation and firing shape but reading OUR OWN tiles, so it carries zero opponent
+    # information -- if it matches `p2_duel`, the opponent model is inert and the effect
+    # is really just "shift sells earlier" (same discipline that caught the ripeness
+    # signal's lagged/self controls).
+    # ROUTE-TABLE SWAPS (docs/analyzes/route-dna-2026-08-26.md). Our shipped tables match
+    # the LEGACY profile of our own route family; the current public build of the same
+    # slots is melon 12 / strawberry 42 with wheat re-derived 522->487. Swaps the whole
+    # table rather than editing it -- which is precisely what W-B.1's six NO-GOs showed we
+    # could not do by hand, because local tile edits break the feed logistics that were
+    # derived alongside them. TILE-OCCUPANCY CHANGES => must be measured with
+    # --rng-matched and a 100% shop-draw integrity line.
+    "rt_low_current": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_low_current.txt"), encoding="utf-8").read(),
+    "rt_high_first": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_high_first.txt"), encoding="utf-8").read(),
+    "rt_both_current": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_both_current.txt"), encoding="utf-8").read(),
+    "rt_both_second": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_both_second.txt"), encoding="utf-8").read(),
+    "rt_6c8s_first": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_6c8s_first.txt"), encoding="utf-8").read(),
+    "rt_low_8c6s": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_low_8c6s.txt"), encoding="utf-8").read(),
+    "rt_low_6c8s": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "rt_low_6c8s.txt"), encoding="utf-8").read(),
+    # P-3 FLOOR GUARD (docs/plans/step9-market-duel.md): the route sells on a fixed
+    # recorded schedule that ignores price, dumping 150-208 units/episode at <= $5 (worst
+    # cases WOOL 154/188 = 82%, MILK 177/346 = 51%) while each good's price RECOVERS
+    # later as the town drains (wool $1 at day 16-18 -> $161 by day 29). Holds
+    # floor-priced sells and releases them in bounded batches on recovery. The one market
+    # action none of the three saturations blocks: holding needs no crew, no tile and no
+    # order slot, and the shed is 0/100 all season. Market-orders only => RNG-safe.
+    # Threshold swept; `p3_floor_0` is the mandatory control -- identical code path,
+    # threshold below the $1 floor so it can never hold, isolating the release/batching
+    # machinery from the holding decision itself.
+    "p3_floor_10": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "p3_floor_guard.txt"), encoding="utf-8").read() + "\n_FG_MIN_PRICE = 10\n",
+    "p3_floor_25": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "p3_floor_guard.txt"), encoding="utf-8").read(),
+    "p3_floor_50": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "p3_floor_guard.txt"), encoding="utf-8").read() + "\n_FG_MIN_PRICE = 50\n",
+    "p3_floor_0": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "p3_floor_guard.txt"), encoding="utf-8").read() + "\n_FG_MIN_PRICE = 0\n",
+    "p2_duel": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "p2_duel.txt"), encoding="utf-8").read(),
+    "p2_control_self": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "p2_duel.txt"), encoding="utf-8").read()
+        + "\n_P2_USE_OPPONENT = False\n",
+    "p1_latch_216": "_E279_DECISION_STEP = 216\n",
+    "p1_latch_240": "_E279_DECISION_STEP = 240\n",
+    "p1_latch_264": "_E279_DECISION_STEP = 264\n",
+    "p1_latch_312": "_E279_DECISION_STEP = 312\n",
+    "coupling_probe": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "coupling_probe.txt"), encoding="utf-8").read(),
+    "wB1_melon_delete_only": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_melon_delete_only.txt"), encoding="utf-8").read(),
+    # V2 pass 1 (docs/analyzes/v2-reverse-engineered-carrot-trigger-2026-08-25.md):
+    # reactive carrot on the 8 melon-freed tiles, gated live on PET_CAFE instance count
+    # (the reverse-engineered field trigger -- 0 instances -> field never plants,
+    # >=2 -> field always plants ~10 tiles/instance). Built on wB1_melon_delete_only
+    # (the RNG-matched-confirmed safe base: -$827/ep vs clone, feed chain untouched).
+    # Hooks into `_w1_static_rescue`, which is INERT in the shipped file
+    # (_W1_RESCUES = () -- a no-op passthrough), so nothing existing is displaced. All
+    # new logic is nested inside the redefinition (get_last_callable-safe: only
+    # non-callable new top-level names, the one callable redefinition is an EXISTING
+    # name). Reuses existing helpers (`_v17_move_toward`, `_tile_at`, `_align_hands`)
+    # rather than reimplementing pathing/state-reset -- same idle-actor-seizure
+    # discipline as the shipped `_v17_feed_guard`/`_w1_static_rescue` (never overrides
+    # an actor whose scripted action this turn is not already PASS).
+    "v2_carrot_reactive": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wB1_melon_delete_only.txt"), encoding="utf-8").read()
+        + "\n\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "v2_carrot_reactive.txt"), encoding="utf-8").read(),
+    "wA_80": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wA_80.txt"), encoding="utf-8").read(),
+    "wA_65": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                  "wA_65.txt"), encoding="utf-8").read(),
+    "wA_late": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                    "wA_late.txt"), encoding="utf-8").read(),
+    # S-1 (docs/plans/step7-low-branch-offensive.md): extend the shipped ripeness signal
+    # (_v17_md_counter, currently STRAWBERRY/WOOL/MILK) to also front-run MELON. MELON is
+    # a ONE-TIME crop: harvest sets the tile itself to `None` (`not crop_data["ongoing"]`
+    # in the engine's HARVEST branch), unlike the ongoing crops/animals whose tile
+    # persists with yield_units reset to 0. `_RIPE_EMPTY` sentinel + a MELON-specific
+    # branch in the detection loop treats "tracked MELON position now literally None" as
+    # the harvest event, while a died tile (WEED, never recorded in `curr`) is correctly
+    # never credited. No override prefix needed -- SHIPPED already has
+    # _PREEMPT_ENABLED=True and empty rescue tables; this only touches _v17_md_counter.
+    "s1_ripe_melon": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "s1_ripe_melon_variant.txt"), encoding="utf-8").read(),
+    # S-3 (docs/plans/step7-low-branch-offensive.md): if YARN_STORE is absent from
+    # town.unlocked_shops on the current turn (checked every turn from day 12, not a
+    # one-shot decision -- self-correcting if a yarn store appears later), dump all
+    # available shed WOOL immediately. Confound-free (sell-only). No override prefix
+    # needed for the same reason as s1_ripe_melon.
+    "s3_noyarn_wool": open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "s3_noyarn_wool_variant.txt"), encoding="utf-8").read(),
     # findings.md section 2: the two LOW rescue hires cost exactly fib(9)+fib(13)=$267
     # and we lose 4 live games by <= that, 0W-7L against clones.
     "no_low_rescue": "_LOW_RESCUE_HIRES = {}\n_W1_RESCUES = ()\n",

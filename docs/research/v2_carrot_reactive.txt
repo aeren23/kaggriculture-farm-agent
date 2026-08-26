@@ -1,0 +1,130 @@
+_V2_CARROT_TARGETS = ((5, 1), (5, 0), (6, 2), (6, 1), (7, 3), (7, 2), (8, 4), (9, 4))
+_V2_CARROT_PET_CAFE_THRESHOLD = 1
+_V2_CARROT_FIRST_YIELD_DAY = 2
+_V2_CARROT_STATE = {0: {"last_step": -1, "plots": {}}, 1: {"last_step": -1, "plots": {}}}
+
+
+def _w1_static_rescue(obs, action, step):
+    def _v2_pet_cafe_count(obs):
+        town = _get(obs, "town", {}) or {}
+        shops = list(_get(town, "unlocked_shops", []) or [])
+        return sum(1 for shop in shops if shop == "PET_CAFE")
+
+    def _v2_carrot(obs, action, step):
+        action = _align_hands(action, obs)
+        seat = _seat(obs)
+        state = _V2_CARROT_STATE[seat]
+        if step == 0 or step < int(state.get("last_step", -1)):
+            state = {"last_step": step, "plots": {}}
+            _V2_CARROT_STATE[seat] = state
+        state["last_step"] = step
+        day = int(_get(obs, "day", step // 24) or 0)
+        farm = _farm(obs, seat)
+        positions = [_get(farm, "farmer", [4, 4]), *list(_get(farm, "hands", []) or [])]
+        orders = [action.get("farmer", ["PASS"]), *list(action.get("hands") or [])]
+        plots = state["plots"]
+
+        for pos in list(plots.keys()):
+            tile = _tile_at(farm, pos)
+            plot = plots[pos]
+            if plot.get("phase") == "planting":
+                continue
+            if not (isinstance(tile, dict) and tile.get("kind") == "PLANT"
+                    and tile.get("crop") == "CARROT"):
+                plots.pop(pos, None)
+
+        claimed = set()
+
+        for pos, plot in list(plots.items()):
+            actor_here = None
+            for i, p in enumerate(positions):
+                if tuple(p) == pos:
+                    actor_here = i
+                    break
+            tile = _tile_at(farm, pos)
+            if actor_here is not None:
+                if orders[actor_here] != ["PASS"]:
+                    # The hand's own script has real work for it this turn -- never
+                    # override that, even mid-cycle. The plot just waits one more
+                    # turn; a single missed day is survivable (death needs TWO
+                    # consecutive missed waterings), and this is the exact
+                    # discipline `_v17_feed_guard`/`_w1_static_rescue` already use.
+                    continue
+                claimed.add(actor_here)
+                if plot.get("phase") == "planting":
+                    plot["phase"] = "growing"
+                    plot["planted_day"] = day
+                    orders[actor_here] = ["PLANT", "CARROT"]
+                    continue
+                age = day - int(plot.get("planted_day", day))
+                if (isinstance(tile, dict) and tile.get("kind") == "PLANT"
+                        and age >= _V2_CARROT_FIRST_YIELD_DAY
+                        and int(tile.get("yield_units", 0) or 0) > 0):
+                    orders[actor_here] = ["HARVEST"]
+                    plots.pop(pos, None)
+                    continue
+                if isinstance(tile, dict) and tile.get("kind") == "PLANT" and not tile.get("watered_today", False):
+                    orders[actor_here] = ["WATER"]
+                    continue
+                continue
+            actor_idx = plot.get("actor")
+            if actor_idx is None or actor_idx >= len(orders) or actor_idx >= len(positions):
+                plots.pop(pos, None)
+                continue
+            if orders[actor_idx] != ["PASS"]:
+                continue
+            claimed.add(actor_idx)
+            orders[actor_idx] = _v17_move_toward(positions[actor_idx], pos)
+
+        hour = int(_get(obs, "hour", 0) or 0)
+        any_animal_at_risk = False
+        for row in list(_get(farm, "tiles", []) or []):
+            for tile in list(row or []):
+                if (isinstance(tile, dict) and tile.get("animal")
+                        and int(tile.get("consecutive_unfed", 0) or 0) >= 1
+                        and not tile.get("fed_today", False)):
+                    any_animal_at_risk = True
+                    break
+            if any_animal_at_risk:
+                break
+        # Never start a NEW claim in the evening, or while ANY animal is already at
+        # risk: `_v17_feed_guard` needs its own idle-hand pool to stay REACHABLE (not
+        # just idle) -- a hand this mechanism has walked away from its normal position
+        # is a hand feed_guard can no longer reach in time even though nothing was
+        # technically "stolen" from it. Distance cap for the same reason -- a close
+        # relocation returns to the normal area fast; a far one strands the hand.
+        if (hour < 18 and not any_animal_at_risk
+                and _v2_pet_cafe_count(obs) >= _V2_CARROT_PET_CAFE_THRESHOLD):
+            for pos in _V2_CARROT_TARGETS:
+                if pos in plots:
+                    continue
+                tile = _tile_at(farm, pos)
+                if tile is not None:
+                    continue
+                best = None
+                for i, p in enumerate(positions):
+                    if i in claimed or i >= len(orders):
+                        continue
+                    if orders[i] != ["PASS"]:
+                        continue
+                    dist = abs(int(p[0]) - pos[0]) + abs(int(p[1]) - pos[1])
+                    if dist > 3:
+                        continue
+                    if best is None or dist < best[0]:
+                        best = (dist, i)
+                if best is None:
+                    continue
+                _, actor_idx = best
+                claimed.add(actor_idx)
+                if tuple(positions[actor_idx]) == pos:
+                    plots[pos] = {"actor": actor_idx, "phase": "growing", "planted_day": day}
+                    orders[actor_idx] = ["PLANT", "CARROT"]
+                else:
+                    plots[pos] = {"actor": actor_idx, "phase": "planting"}
+                    orders[actor_idx] = _v17_move_toward(positions[actor_idx], pos)
+
+        action["farmer"] = orders[0] if orders else ["PASS"]
+        action["hands"] = orders[1:]
+        return action
+
+    return _v2_carrot(obs, action, step)
