@@ -630,6 +630,48 @@ exception rather than treating it as precedent.
    figure carried in a design doc as a flat dollar amount or unit count is a candidate for
    this rule the next time it is reused to justify a decision at a different size.
 
+10. **A recorded route is a jointly-derived package. Do not change one term of it by
+    hand — replace the whole package, or leave it alone.**
+
+    This is the single explanation for the largest cluster of failures in this project's
+    history. Every term of a recorded route — tile allocation, seed purchases, wheat
+    volume, hand positions, sell schedule, feed logistics — was solved *together* by
+    whatever process produced it. Editing one term leaves the others solving a problem
+    that no longer exists, and the damage always surfaces somewhere the edit never
+    touched.
+
+    **Eight consecutive workstreams failed this way before the pattern was named, and all
+    eight are the same error:**
+
+    | attempt | what was edited | where it broke |
+    |---|---|---|
+    | W-B.1 melon→strawberry | 8 plantings | feed chain, `alost` 8 → **78** |
+    | W-B.1 wheat-replant→carrot | 21 replant cells | same feed chain, `alost` → **12** |
+    | v2 reactive carrot ×4 | idle-hand assignment | `_v17_feed_guard` reachability |
+    | W-1b expert un-latch | which table runs when | **−$39k** per switched game |
+    | step 7 S-1 / S-3 | added sell orders | exactly **$0** — route already sold it |
+
+    **The proof came from the other direction.** `docs/analyzes/route-dna-2026-08-26.md`
+    found that the public route family's *current* build reaches the exact portfolio W-B.1
+    spent six NO-GOs failing to hand-build (melon 20 → 12, strawberry 34 → 42) — and stays
+    coherent because its authors **re-derived everything downstream**: wheat bought
+    522 → 487, wheat planted 127 → 125, carrot 6 → 5. Swapping that whole table in
+    measured **16W–0L against our own shipped build** (192 episodes), where every hand
+    edit toward the same target had lost.
+
+    **Practically:**
+    - Want a different field plan? Source a route that already has it, or rebuild the
+      route end-to-end. Do **not** retarget cells in `_E279_*_ACTIONS`.
+    - Swapping a table means swapping its **companions** too — check
+      `_V17_R5_MARKETS`/`_V17_MD_MARKETS` and any other recorded table before assuming a
+      half-swap is safe. (In the 2026-08-26 upgrade they happened to be byte-identical;
+      that was verified, not assumed.)
+    - The guard layer is the *only* safe place to add behaviour, and even there it must
+      **add**, never substitute — see the W-1b row above.
+    - Corollary for measurement: any table swap changes tile occupancy, so it must run on
+      `bench_rng_matched.py`/`bench_duel.py --rng-matched` with a 100% shop-draw
+      integrity line (rule 6's companion, `docs/analyzes/shop-draw-rng-confound-2026-08-25.md`).
+
 ---
 
 ## Observability

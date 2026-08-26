@@ -1,9 +1,643 @@
 # Project State
 
-> Overwritten on each update — reflects current status only, not history.
+> Overwritten on each update - reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-24
+**Last updated:** 2026-08-26
+
+> ## ROUTE-TABLE UPGRADE SHIPPED - `agent_route/main.py` NOW RUNS THE CURRENT PUBLIC BUILD (2026-08-26)
+>
+> **Finding:** [`route-table-upgrade-2026-08-26.md`](analyzes/route-table-upgrade-2026-08-26.md)
+> · **Provenance:** `agent_route/README.md` "Second source" · **Standing rule added:**
+> `CLAUDE.md` rule 10 ("a recorded route is a jointly-derived package")
+>
+> **`agent_route/main.py` was edited today** (all prior work this session was harness
+> variants only). Both `_E279_LOW_ACTIONS`/`_E279_HIGH_ACTIONS` swapped from the LEGACY
+> build of our route family to the CURRENT public build of the same slots (melon 20->12,
+> strawberry 34->42, wheat re-derived 522->487).
+>
+> **Selector shape re-checked before shipping, not assumed correct.** Measured all 5
+> pairings the source family offers (120 episodes): the adopted pair
+> (`10C4S_3Q`+`FIRST_YARN`) is the ONLY one that wins outright (12W-0L self-play,
+> +$2,313) - `SECOND_YARN` wins less (+$1,709), HIGH-only swap LOSES (-$2,180),
+> `6C8S_3Q` sheep-heavy LOSES badly (-$4,488). The existing two-table selector is
+> confirmed correct, not redesigned.
+>
+> **192-episode wide confirmation**: 16W-0L in self-play against the previously-shipped
+> build (+$2,868, their D -3,788 vs our D -920 - it costs them 4x what it costs us);
+> margin UP against `clone` (coupling 0.91, behind 26 of our 36 live losses,
+> +1,694->+3,254); 100% win rate in every arm before and after.
+>
+> **`plost` 31->90 was chased and is benign** - almost all STRAWBERRY, almost all days
+> 25-29 (post-4th-lifetime-production, costs nothing). `alost` improves 8->6.
+>
+> **Applied via exact AST line-span identification, and a real mistake was caught before
+> it shipped**: a first attempt using a text-comment anchor matched a REPEATED token in
+> the file and silently deleted 6 functions (355 lines). Caught by a function-count diff
+> against `git show HEAD` before any test ran; reverted with `git checkout --`; redone
+> correctly. Post-fix: 50/50 functions preserved, entry point re-verified against the
+> real `get_last_callable`, diff is exactly the 2 table literals + docs.
+>
+> **`tests/test_local.py`'s one failure is pre-existing and unrelated** - it tests the
+> project's OWN agent (root `main.py`+`agent/`), not `agent_route/`; reproduced on a
+> clean HEAD with this change stashed out. `agent_route/main.py` itself: clean `DONE`
+> vs pass/random/clone, 108 KB (limit 100 MiB).
+>
+> **The durable lesson, now in `CLAUDE.md` rule 10**: a recorded route is a
+> jointly-derived package. Eight prior workstreams (W-B.1 x2, v2 carrot x4, W-1b, step 7
+> S-1/S-3) all failed by editing one term of it by hand. This upgrade worked because its
+> authors re-derived every term together; we swapped the whole package, never a cell.
+>
+> **Next: `docs/plans/step9-market-duel.md`'s remaining open threads** (P-4/P-5/P-7/P-8,
+> unscoped pending further coupling data) or a fresh benchmark pass now that the shipped
+> baseline itself has moved.
+
+> ## ROUTE-TABLE UPGRADE - FIRST POSITIVE RESULT IN EIGHT WORKSTREAMS (2026-08-26)
+>
+> **Finding:** [`route-table-upgrade-2026-08-26.md`](analyzes/route-table-upgrade-2026-08-26.md)
+> · **Origin:** [`route-dna-2026-08-26.md`](analyzes/route-dna-2026-08-26.md)
+> · **Variants:** `docs/research/rt_*.txt` · **Harness:** `bench_duel.py --rng-matched`
+>
+> We were shipping the LEGACY build of our own route family. Swapped both tables to the
+> current public build (melon 20->12, strawberry 34->42, wheat re-derived 522->487).
+>
+> ### 192-episode confirmation (8 seeds x 2 seats x 6 opponents, shop integrity 100%)
+>
+> | matchup | baseline | rt_both_current | record |
+> |---|---:|---:|---|
+> | baseline vs baseline *(sanity)* | margin 0, 12 ties | - | clean |
+> | **vs OUR SHIPPED BUILD** | - | **+$2,868** | **16W-0L** |
+> | vs clone (coupling 0.91, hardest) | +1,694 | **+3,254** | 16W-0L |
+> | vs closer_cleo / broker_bea / ledger_lena / slotter_silas | +19.8k-21.5k | +17.7k-19.2k | 16W-0L |
+>
+> **100% win rate in every arm, before and after.** Margin rises against `clone` - the
+> opponent behind **26 of our 36 live losses** - and falls only against opponents we
+> already beat by $18k-21k, where margin buys nothing. Decomposition vs our own build:
+> our D -920, **their D -3,788** - it wins by costing them 4x what it costs us.
+>
+> **`plost` 31->90 was chased, not waved past: it is benign.** Traced every tile->WEED
+> transition: almost all STRAWBERRY, almost all on days 25-29. Strawberry is capped at 4
+> lifetime productions, so a spent tile weeding after day 25 costs nothing. The new route
+> carries 8 more strawberry tiles, so a proportional rise is exactly what should happen.
+> Not spread through the productive window => the guard-mismatch hypothesis is refuted.
+> `alost` actually improves 8 -> 6.
+>
+> **Why this worked where six hand-surgery attempts failed:** W-B.1 tried to reach the
+> same melon-12/strawberry-42 portfolio by editing 8 plantings and broke the feed chain
+> (`alost` 8->78). The rebuilt route stays coherent because its authors **re-derived
+> everything downstream**. A route is a jointly-derived package; all six NO-GOs were the
+> same error - changing one term of a system whose other terms were solved with it.
+>
+> ### Remaining before a ship decision
+> - [ ] Selector shape: expects exactly 2 tables; the family offers 3x 3Q + 2x 4Q, and
+>       `rt_low_8c6s` (8W-4L self-play) shows the choice among them is not free.
+> - [ ] Record provenance in `agent_route/README.md` (public notebook
+>       `raykkretzschmar/kaggriculture-rank-your-agent`, same basis as the 3094 adoption).
+> - [ ] `python tests/test_local.py` per development rule 1.
+>
+> `agent_route/main.py` still unchanged - everything measured as harness variants.
+
+> ## ROUTE DNA - WE ARE SHIPPING THE *LEGACY* BUILD OF OUR OWN ROUTE FAMILY (2026-08-26)
+>
+> **Finding:** [`route-dna-2026-08-26.md`](analyzes/route-dna-2026-08-26.md) ·
+> **Decision context:** [`architecture-decision-2026-08-26.md`](analyzes/architecture-decision-2026-08-26.md) ·
+> **Script:** `docs/research/route_dna.py`
+>
+> Ran the check meant to KILL the route-portfolio plan (if every public route decodes to
+> ours, the plan collapses). **It passed decisively and found something bigger.**
+>
+> `raykkretzschmar/kaggriculture-rank-your-agent` carries a payload whose decoded source
+> has the **same header as our own agent** - same lineage - but ships **ten action tables
+> where we ship two**:
+>
+> | table | COW | SHEEP | quads | MELON | STRAWBERRY |
+> |---|---:|---:|---:|---:|---:|
+> | `_ACTIONS_10C4S_3Q` (current) | 10 | 4 | 3 | **12** | **42** |
+> | `_ACTIONS_8C6S_3Q` | 8 | 6 | 3 | **12** | **42** |
+> | `_ACTIONS_6C8S_3Q` | 6 | 8 | 3 | **12** | **42** |
+> | `_ACTIONS_6C12S_4Q_FIRST_YARN` | 6 | 12 | **4** | **12** | **42** |
+> | `_LEGACY_ACTIONS_10C4S_3Q` | 10 | 4 | 3 | 20 | 34 |
+> | **`OURS_LOW`** | 10 | 4 | 3 | **20** | **34** |
+> | **`OURS_HIGH`** | 6 | 12 | **4** | **20** | **34** |
+>
+> **Our LOW route matches the LEGACY profile.** The current public version of the
+> identical slot is **melon 12 / strawberry 42** - precisely the change W-C measured as
+> the field's target (top-5: 12.6 melon), W-B.0 priced GO, and **W-B.1 then failed to
+> hand-build across six consecutive NO-GOs.**
+>
+> **The rebuilt route stays coherent because it re-derived everything downstream** -
+> wheat bought 522 -> 487, wheat planted 127 -> 125, carrot 6 -> 5. W-B.1 broke the feed
+> chain (`alost` 8 -> 78) precisely because it changed tiles without re-deriving the
+> logistics that depended on them. **The correctly-integrated version already exists.**
+>
+> **Second finding: our HIGH already runs 4 quadrants (100 tiles); our LOW runs 3 (75).**
+> Confirmed by `BUY_LAND` counts. Every land-capacity measurement this project made -
+> including "all top-5 run 3 quadrants, same as us" - was taken on LOW-branch seeds. The
+> 5-11 free-tile ceiling that blocked the carrot work is a property of the LOW route, not
+> of the agent.
+>
+> **Also caught a scanner bug via a deliberate sanity check:** the first pass failed to
+> decode `salemali7_3094-score` - the notebook our own agent came from, which *must*
+> contain a route. That exposed two-stage encoding (base64'd `main.py` containing b85
+> tables). Without that check the mostly-empty first result would have looked like a
+> finding.
+>
+> **Next: measure, do not assume.** Newer != stronger, and our guard layer
+> (`_orphan_guard`, `_weed_repair_action`, rescue tables) indexes specific turns and hand
+> slots. Test on `bench_duel` vs `clone` (coupling 0.91, hardest opponent) and vs
+> self-play against the current build. `agent_route/main.py` unchanged.
+
+> ## STEP 9 P-3 FLOOR GUARD — NO-GO. BOTH DIRECTIONS OF THE TIMING AXIS NOW CLOSED (2026-08-26)
+>
+> **Finding:** [`p3-floor-guard-2026-08-26.md`](analyzes/p3-floor-guard-2026-08-26.md) ·
+> **Code:** `docs/research/p3_floor_guard.txt`
+>
+> The mirror of the dead P-2: stop selling into the $1 floor, hold, release on recovery.
+> The price pattern behind it is real — wool $1 at day 16-18 → **$161** by day 29; melon
+> $1 at 18-21 → $28 by 29.
+>
+> **96 episodes (4 variants × 3 opponents × 4 seeds × 2 seats), market-orders-only so
+> RNG-safe:**
+>
+> | variant | vs clone | their Δ | alost |
+> |---|---|---:|---:|
+> | baseline | **7W-1L, +789** | — | 14 |
+> | p3_floor_25 | **0W-8L, −10,200** | **+5,020** | 36 |
+> | p3_floor_50 | **0W-8L, −13,797** | **+7,286** | 42 |
+> | p3_floor_0 (control) | 7W-1L, +583 | −78 | 14 |
+>
+> **The control isolates the cause**: identical code path, threshold below the floor so it
+> can never hold → reproduces baseline within noise. **The damage is the holding decision
+> itself, not the machinery.** Withheld supply is headroom the opponent sells into —
+> exactly as W-1's probe predicted.
+>
+> **Two self-corrections logged:** my "150–208 units/episode sold at ≤$5" estimate counted
+> **order** quantities — `SELL` reads the shed only and the route routinely orders more
+> than it holds, so many of those units never existed. And the first build read the raw
+> shed and never released (fixed to `_projected_shed`; worth only $113 — not the binding
+> problem).
+>
+> **Flagged, not attributed:** `alost` 14→36→42. The obvious cash-starvation hypothesis
+> was tested and **refuted** (shed WHEAT identical day by day; cash gap peaks −$1,350 then
+> closes to +$312). Mechanism unknown.
+>
+> ### The full structural picture — four axes, all closed
+> | axis | status |
+> |---|---|
+> | Volume | saturated (step 7 $0; W-1 probe +1 order) |
+> | Crew / position | saturated (W-B.1; v2 carrot ×4) |
+> | Timing — sell earlier | impossible: we never hold stock (W-3) |
+> | Timing — sell later | negative: holding gifts the opponent (P-3) |
+>
+> **The guard layer of this recorded route has no remaining degree of freedom we have
+> found.** `agent_route/main.py` unchanged throughout.
+
+> ## STEP 9 W-3 / P-2 — THE DUEL INEQUALITY CAN'T FIRE: WE NEVER HOLD STOCK (2026-08-26)
+>
+> **Finding:** [`w3-p2-timing-lever-2026-08-26.md`](analyzes/w3-p2-timing-lever-2026-08-26.md)
+> · **Code:** `docs/research/p2_duel.txt`
+>
+> Built P-2 as specified — gate generalised to `S_opp_pending > S_us_remaining`, kept as
+> an **OR** with the clone gate (never replacing it, per W-1b), opponent supply inferred
+> from their fully-visible tiles, plus the mandatory self-reading control.
+>
+> **It fires once per 720 turns.** Market orders differ on exactly 2 turns vs baseline;
+> byte-identical vs clone. The trace offers **65 opportunities** in the window; it takes 1.
+>
+> **Cause, measured directly: the shed holds ZERO STRAWBERRY/MELON/MILK/WOOL at every
+> hour of every day, all season.** The route harvests into hand inventory and sells the
+> same turn — nothing is ever held. **You cannot sell earlier than you harvest.**
+>
+> ### The third saturation — the structural picture is now consistent
+>
+> | axis | already spent | measured in |
+> |---|---|---|
+> | **Volume** | route liquidates everything it produces | step 7 ($0); W-1 probe (+1 order) |
+> | **Crew / position** | hands and positions load-bearing | W-B.1; v2 carrot revs 1–4 |
+> | **Timing** | premium stock never held ⇒ sells can't be re-ordered | **W-3** |
+>
+> Not a run of bad luck — a property of a route recorded from an agent tuned to leave
+> nothing idle.
+>
+> **⚠ Discrepancy flagged:** `_PREEMPT_ENABLED` is already `True` and fires ~1×/episode,
+> which can't be reconciled with the quoted "clone win rate 16.7% → 87.5%". That figure
+> likely belongs to the *combination* with rescue removal — **it should not be leaned on
+> until re-derived.**
+>
+> **What survives:** the mirror move — deliberately **hold** stock and release it into
+> the opponent's selling window. W-1 proved the market responds enormously to withholding
+> (+$60–74k to opponents); that probe was deliberately extreme; and an empty shed means
+> ~100 free slots for a selective, short, sized withhold. **Unlike P-2 it is blocked by
+> none of the three saturations** — holding needs no crew, no tile, no order slot.
+>
+> `agent_route/main.py` unchanged.
+
+> ## STEP 9 W-1b — DELAYING THE EXPERT LATCH: NO-GO, AND A NULL TEST (2026-08-26)
+>
+> **Finding:** [`w1b-p1-expert-latch-2026-08-26.md`](analyzes/w1b-p1-expert-latch-2026-08-26.md)
+>
+> **Recon first:** the two action tables are byte-identical for exactly steps 0-167 and
+> first diverge at 168 — **the shipped latch already sits at the last free moment.** Both
+> buy an identical herd through 168; first divergent herd purchase is at 216. Underneath,
+> the branches are a herd decision: LOW = cow/milk (10 COW, 279 MILK), HIGH = sheep/wool
+> (12 SHEEP, **271 WOOL**).
+>
+> **Result (vs `clone`, 6 seeds × 2 seats, RNG-matched, integrity 12/12): monotonically
+> worse.** margin Δ −996 (latch 216) / −2,953 (264) / **−6,512** (312); win rate
+> 100% → 83.3% in all three.
+>
+> **But the decision flipped in 0/6 seeds — so this was a NULL TEST of the reactive
+> claim, not a refutation of it.** Isolated by seed type: LOW game = **exactly $0**
+> (literal no-op), HIGH game = **−$39,133**. 100% of the loss is postponement running
+> LOW's actions then jumping into HIGH's table mid-stream.
+>
+> **§5's kill condition does NOT fire** — the extra information was never
+> decision-relevant, so "same rule, more information" was never exercised. Logged as a
+> flaw in my own experiment design, not as a refutation of the plan.
+>
+> **⚠ Durable constraint for every future policy:** *revision must not swap plans.*
+> Table-switching mid-game costs ~$39k because the new table assumes a history that
+> didn't happen. **A reactive layer must ADD behaviour on top of the running plan, never
+> substitute a different one.** Rules out a whole class of designs cheaply.
+>
+> **Prerequisite for any P-1 successor:** the post-mortem's "59% of LOW games unlock yarn
+> after day 7" is a LIVE statistic and **0 of 6 local seeds reproduced it** — enumerate
+> seeds by late-yarn appearance first, or the successor is again measured where it cannot
+> fire. `agent_route/main.py` unchanged.
+
+> ## STEP 9 W-1 DONE — DUEL BENCH BUILT, COUPLING MEASURED, PREMISE CONFIRMED (2026-08-26)
+>
+> **Finding:** [`w1-duel-bench-coupling-2026-08-26.md`](analyzes/w1-duel-bench-coupling-2026-08-26.md) ·
+> **Harness:** `docs/research/bench_duel.py` · **Probe:** `docs/research/coupling_probe.txt`
+>
+> Built the bench: our Δ / their Δ split, per-product revenue for both seats, self-play
+> (`variant:<name>` as opponent), coupling mode, RNG integrity check.
+>
+> **The first probe ("sell more") measured inert — 1 extra order, ~30 extra units per
+> episode.** The route already liquidates everything it produces. Independent
+> confirmation of step 7's S-1/S-3 $0 result, reached from a different direction.
+> **The volume axis is saturated; only TIMING is left.**
+>
+> **Redesigned as a withholding probe — coupling is enormous:**
+>
+> | opponent | their Δ when we stop selling | coupling |
+> |---|---:|---:|
+> | closer_cleo | **+$73,636** | 0.97 |
+> | **clone** | **+$60,357** | **0.91** |
+> | ledger_lena / broker_bea / slotter_silas | +$67k–69k | 0.81–0.82 |
+> | **rancher_rita** | +$16,514 | **0.16** |
+>
+> **Five of six opponents roughly DOUBLE their bank when we stop selling.** §5's first
+> falsification test passed — clone is 0.91, not zero.
+>
+> **The real finding:** *we* are the main price-destroyer in these markets, for both
+> sides. Our ~113 wool units push wool ~$740 below equilibrium — past the floor. So the
+> duel isn't "can we hurt them" (we already do, massively, while hurting ourselves) —
+> it's **whether we can take the high prices and leave them the crash.** P-2 must be
+> applied to *ordering*, not *volume*.
+>
+> **⚠ Retro-finding:** `rancher_rita` (coupling 0.16) is the opponent used for **every**
+> W-B.1 smoke test, **every** v2 carrot iteration, and as `bench_rng_matched.py`'s
+> default. Those production results stand, but **no market-side upside could ever have
+> been visible in them.** `clone` is now primary — most coupled *and* hardest by far
+> (baseline 7W-1L, margin **+$789**, vs 8W-0L / +$26k–$105k elsewhere).
+>
+> **Next: W-1b / P-1** — un-latch the day-7 expert decision (made on 25% of the shop
+> information, never revisited). `agent_route/main.py` unchanged.
+
+> ## STEP 9 PLANNED — THE MARKET DUEL: STOP OPTIMISING OUR FARM, START OPTIMISING THE GAP (2026-08-26)
+>
+> **Plan:** [`docs/plans/step9-market-duel.md`](plans/step9-market-duel.md) — planning
+> only, no code written. Supersedes step 8's production-side thrust as the primary line.
+>
+> **The user's reframe, and our own data backs it harder than expected.** Decomposed
+> yesterday's measurements into *our* Δ vs *their* Δ — a split never previously surfaced:
+>
+> | opponent | change | our Δ | **their Δ** |
+> |---|---|---:|---:|
+> | `rancher_rita` | melon 20→12 | −$8,751 | **+$2** |
+> | `rancher_rita` | + reactive carrot | −$12,006 | +$402 |
+> | `clone` | melon 20→12 | **−$199** | **+$629** |
+>
+> **Two indictments of how we've been working:** (1) against `rancher_rita` the coupling
+> is *zero* — and that's the opponent most of steps 7–8 were measured against, so those
+> experiments could only ever measure self-harm; (2) against `clone` the margin swing is
+> **76% their gain, not our loss.** The lever with the most authority over the scoreboard
+> is the one we never pulled.
+>
+> **And the largest effect this project ever measured is already a market attack:**
+> `_preempt_shift` (sell before the mirror opponent does) = **clone win rate 16.7% →
+> 87.5%**. Nothing on the production side came within an order of magnitude.
+>
+> **This lane is also the cheap lane:** market orders are RNG-safe (the confound that
+> invalidated all of W-B.1 *cannot* occur), consume no crew/positions (the wall that
+> killed six consecutive production attempts), and the 10-order queue is mostly idle.
+>
+> **Revised same day after user correction:** the brief is a **reactive structure**, not
+> one universal rule — specialised, opponent-keyed strategies are first-class, and
+> whether general or specialised policies win is left as an open empirical question.
+>
+> **The structural gap, with a number:** our agent makes exactly one strategic decision
+> all game (the LOW/HIGH latch at day 7) — on **2 of 8 shop unlocks = 25% of the
+> information**, with **6 unlocks happening after it** and **0 chances to revisit**.
+> We don't have wrong policies; we have no structure that can change its mind.
+>
+> **Four components:** shared situation model (incl. per-product `S_us`/`S_opp` inferred
+> from the fully-visible opponent tiles) → opponent classifier (the hook specialised
+> strategies plug into) → policy library (general *and* specialised, mixed on purpose) →
+> **arbiter** for the two scarce resources (10 market slots, idle hand-turns). The
+> arbiter isn't bureaucracy: invisible contention is exactly why step 7's S-1/S-3
+> measured $0 and why v2's carrot lost money.
+>
+> **Policy library (§1.3)** seeds 8 candidates, each from something already measured:
+> P-1 un-latch the expert · P-2 marginal dump/hold · P-3 endgame race · P-4 town-demand
+> tracking · P-5 melon race vs clone · P-6 wheat corner · P-7 opponent shed inference ·
+> P-8 herd-signature counter.
+>
+> **First build is W-1b / P-1** — un-latch the expert decision. Not a market policy: the
+> cleanest test of the framework's one non-negotiable claim (continuous re-evaluation
+> beats latching) against the largest documented gap, touching no tiles and no market
+> orders. **Its kill condition is the plan's own:** if even "decide the same thing, just
+> later, on more information" can't beat day-7 latching, the reactive thesis is wrong.
+>
+> **§5 states four things that would make the plan wrong**, all cheap and all checked
+> before anything ships. `agent_route/main.py` unchanged.
+
+> ## V2 FIRST BUILD — REACTIVE CARROT MECHANISM WORKS, STILL NET NEGATIVE (2026-08-25)
+>
+> **Finding:** [`v2-carrot-reactive-first-build-2026-08-25.md`](analyzes/v2-carrot-reactive-first-build-2026-08-25.md) ·
+> **Code:** `docs/research/v2_carrot_reactive.txt` (built on `wB1_melon_delete_only`)
+>
+> Built the reactive carrot layer: live `PET_CAFE` count gate (the reverse-engineered
+> trigger), idle-actor seizure mirroring the shipped `_v17_feed_guard` pattern, wired
+> into the inert `_w1_static_rescue` hook (nothing existing displaced). **Verified**
+> `get_last_callable`-safe against the real loader after every edit. **Mechanism
+> confirmed working**: 35 `PLANT CARROT` submissions/episode, up to 6/8 tracked tiles
+> concurrently occupied, multiple harvest cycles per position.
+>
+> **Four measured iterations on `bench_rng_matched.py` (12/12 shop-draw integrity every
+> time), all still negative:**
+>
+> | iteration | Δ vs melon-delete-only base (−$8,753) | alost |
+> |---|---:|---:|
+> | rev 1 (no idle-check during growth) | −$13,504 | 22 |
+> | rev 2 (+ PASS-check every override) | −$12,689 | 22 |
+> | rev 3 (+ evening cutoff, distance cap) | −$12,408 | 18 |
+> | rev 4 (+ feed-risk snapshot gate) | −$12,138 | 18 |
+>
+> **Root cause isolated, not a repeat of W-B.1's direct severance**: every override
+> confirmed to only fire when `orders[actor]==PASS` (never steals a scheduled action)
+> — yet a hand walked toward a distant carrot tile becomes *unreachable* to
+> `_v17_feed_guard`'s own nearest-idle-hand search during the evening feed window, even
+> though nothing was technically taken from it. **A third, now dynamically-confirmed,
+> instance of the same underlying fact**: the route's slack is committed to specific
+> *positions*, not just specific actions.
+>
+> **Not a dead end** — two untried, well-targeted fixes remain (restrict eligible
+> actors to ones already carrying zero WHEAT; or make the mechanism release/abandon a
+> claim the instant any animal anywhere goes to `consecutive_unfed>=1`, not just gate
+> new claims). Stopped after 4 iterations to check in rather than iterate unboundedly.
+> Also **not yet measured against `clone`** (rule 7's second configuration) — these
+> numbers are diagnostic, not yet ship-comparable.
+>
+> `agent_route/main.py` unchanged. **Open: continue fixing the hand-selection problem,
+> or pause this thread.**
+
+> ## V2 REVERSE-ENGINEERING — CARROT TRIGGER DECODED + A MEASUREMENT BUG THAT INVALIDATED OUR BENCHMARKS (2026-08-25)
+>
+> **Findings:** [`v2-reverse-engineered-carrot-trigger-2026-08-25.md`](analyzes/v2-reverse-engineered-carrot-trigger-2026-08-25.md) ·
+> [`shop-draw-rng-confound-2026-08-25.md`](analyzes/shop-draw-rng-confound-2026-08-25.md)
+> · **Harness:** `docs/research/bench_rng_matched.py` · **Data:** `docs/research/v2_carrot_trigger.csv`
+>
+> ### 1. The field's carrot rule is solved — it's `PET_CAFE` instance count
+> `PET_CAFE` is the engine's only shop demanding exactly `["CARROT"]`; shops draw **with
+> replacement** so a game ends with 0/1/2/3+ of them. Across the 3 bimodal top teams (n=43):
+>
+> | `PET_CAFE` count | plants carrot | mean tiles |
+> |---:|---|---:|
+> | 0 | **0/19 — never** | 0.0 |
+> | 1 | 7/13 (54%) | 9.4 |
+> | 2 | **9/9 — always** | 21.1 |
+> | 3 | **2/2 — always** | 24.0 |
+>
+> **A monotonic quantity rule at ~10 tiles per instance** — matching the engine's demand
+> math (single-product shop = 2 demand/interval vs 1). `FARMERS_MARKET` is *anti*-correlated;
+> the initial "any carrot sink" hypothesis was wrong and the data corrected it. **Validated
+> as knowable at decision time** (82% reliable by day 6, 97% by day 18 — checked explicitly,
+> since a season-final count would have been unimplementable hindsight).
+> **We are blind to it**: our carrot stays 2.7–3.0 tiles whether `PET_CAFE` count is 0 or 4.
+> 55% of our live games had ≥1.
+>
+> ### 2. ⚠ A real measurement bug — our tile-level benchmarks were confounded
+> `_spawn_weeds` draws `rng.random()` **only for empty tiles**, from the same stream
+> `_end_of_day` then uses for the shop unlock. **Any occupancy change re-rolls the whole
+> town.** Measured: identical 254 strawberry units, **−$95,593** apart, purely because one
+> arm drew 3× `ICE_CREAM_SHOP` and the other drew none. §2.2's expert-branch check could
+> never catch this (branch stays LOW either way). Fixed by patching the *instrument* —
+> constant draw count — with a mandatory `shops identical N/N` integrity line.
+> **Effect: sd collapsed from >$20k to $869.** W-A and step-7 results are unaffected
+> (market-orders-only ⇒ already RNG-safe); W-B.1's money figures are superseded.
+>
+> ### 3. The corrected picture — the melon land is nearly free
+> | cost of freeing the 8 melon tiles | vs `rancher_rita` (no melon) | **vs `clone` (sells melon like us)** |
+> |---|---:|---:|
+> | delta | −$8,753 | **−$827** |
+>
+> 10.6× apart, because melon's `sq`/3.60 curve collapses when a second seller dumps into it.
+> **The live field is the clone case.** So W-B.1 failed on what we put *on* the land
+> (strawberry → feed-chain starvation, `alost` 8→78), never on the cost of taking melon *off*.
+> **Bar to clear: ~$103/tile-episode. Carrot prices at ~9× that.**
+>
+> **Next:** build the v2 reactive layer that can schedule carrot's 3-day cycle on those
+> freed tiles — the one capability a recorded route structurally lacks (carrot's
+> `max_lifespan_step` is 4 days, so it can never inherit melon's day-17 harvest slot).
+> `agent_route/main.py` still unchanged.
+
+> ## STEP 8 — W-B.1 NO-GO (both variants): FEED-CHAIN COUPLING CONFIRMED (2026-08-25)
+>
+> **Full plan:** [`docs/plans/step8-close-the-field-gap.md`](plans/step8-close-the-field-gap.md) ·
+> **Finding:** [`docs/analyzes/wB1-field-plan-surgery-attempts-2026-08-25.md`](analyzes/wB1-field-plan-surgery-attempts-2026-08-25.md)
+>
+> Built and smoke-tested the melon-to-strawberry field-plan trace surgery (8 late-melon
+> tiles converted, 21 orphaned wheat-replant cells retargeted to WATER). Reconnaissance
+> ran the real shipped agent, extracted exact table-index/actor-slot edit points,
+> verified byte-identical across two seeds before trusting them.
+>
+> **Result: NO-GO, mean -$17,822/episode, animals_lost_unfed 0->7.** Discovered mid-build
+> that CARROT's max-lifespan clock (day+4) is far too tight to reuse melon's own day-17
+> harvest timing (would decay to WEED ~6 days early) — built a different, lower-risk
+> fallback instead (melon left untouched, the 21 wheat-replant cells retargeted to
+> CARROT rather than WHEAT). **Also NO-GO: -$25,877/episode, alost 0->12 — worse.**
+>
+> **Root cause confirmed, not guessed.** Ruled out wheat-shed shortage directly (a
+> +125-unit topup on existing orders had zero effect). Traced one affected hand's
+> baseline route: it plants that exact tile, then a few turns later picks up shed wheat
+> and feeds animals with it — **the shed's own wheat buffer already runs at ~zero
+> margin in the unmodified baseline.** Removing these tiles' contribution (regardless of
+> destination crop) tips it negative around day 21-23, starving multiple animals at once.
+>
+> **Not a refutation of W-B.0** — wheat has a second value channel (feed utility) a
+> sale-revenue-only tile comparison can't see (rule 9's shape, 5th instance). Closes the
+> "just swap the trace cells" execution approach, not the underlying economics. Real
+> follow-ups exist (reroute the harvest->feed chain; pick non-load-bearing tiles; a
+> correctly sized/timed feed adjustment) but are bigger builds than scoped here.
+>
+> **Third independent data point for the architecture question (step8 §5)**: static
+> trace edits keep hitting invisible load-bearing dependencies a live/reactive planner
+> wouldn't have. `agent_route/main.py` unchanged throughout — everything built/tested as
+> benchmark variants. **Open: how to proceed on W-B — deeper fix, different tiles, or
+> park it and focus on §5's architecture question / W-D.**
+
+> ## STEP 8 — W-F DONE: THE FIELD (MOSTLY) DOESN'T RUN A STATIC ROUTE AT ALL (2026-08-25)
+>
+> **Full plan:** [`docs/plans/step8-close-the-field-gap.md`](plans/step8-close-the-field-gap.md) ·
+> **Finding:** [`docs/analyzes/route-fragmentation-and-liquidation-timing-2026-08-25.md`](analyzes/route-fragmentation-and-liquidation-timing-2026-08-25.md)
+>
+> **Follow-up to W-E: does the field's adaptivity go beyond carrot tile counts — herd
+> size, animal-buy timing, sell/liquidation timing, and (the big one) does anyone use a
+> finer-grained seed-based strategy switch than our own binary day-7 latch?** Hashed the
+> whole action stream at fixed turn prefixes (not just tile counts) and counted distinct
+> "families" within each team's own games at day 7 — our own architecture's exact latch
+> point:
+>
+> | team | distinct families @ day 7 | top-2 concentration |
+> |---|---:|---:|
+> | **us** | 6 / 86 | **95.3%** |
+> | #3 junseok lee (2,966.3) | 3 / 15 | **93.3%** |
+> | #1 Ryo Hasegawa (3,089.3) | 8 / 15 | 53.3% |
+> | #5 Arman Tuganbaev (2,911.8) | 9 / 13 | 46.2% |
+> | #2 Crop Dusta (3,031.1) | 14 / 15 | **20.0%** |
+> | #4 Subramanya N (2,965.2) | 13 / 13 | **15.4%** |
+>
+> **Only junseok lee matches our own architecture. Crop Dusta and Subramanya N are
+> already almost fully unique per episode by day 7** — not a bigger branch menu,
+> continuous within-game reactivity. Confirmed two more independent ways: our own
+> `BUY_ANIMAL` order count takes **exactly two values** across all 86 games (clean
+> 2-branch signature); Crop Dusta/Subramanya span 6-11 distinct values with no
+> clustering. Our own liquidation-timing dispersion is sd≤0.03 on every product;
+> Crop Dusta/Subramanya run sd 0.08-0.12 on the same products — widest of the six.
+>
+> **Corrected the plan's own §1 objective in the process**: "clade ceiling ~2,600"
+> describes our specific borrowed route's clone family, not the static-route
+> architecture in general — junseok lee proves a well-built static route reaches
+> **rank #3, 2,966.3**. Realistic static-route target is now that tier, not ~2,600;
+> past it (to #1/#2) increasingly looks like it needs live reactivity, i.e. this
+> project's shelved v2 rollout planner.
+>
+> **No change to the immediate next step**: W-B.1 (melon→strawberry static trace edit)
+> is unaffected by this finding and remains next. `agent_route/main.py` still unchanged.
+
+> ## STEP 8 — W-E DONE: CARROT DROPPED, W-B.1 = MELON→STRAWBERRY ONLY (2026-08-25)
+>
+> **Full plan:** [`docs/plans/step8-close-the-field-gap.md`](plans/step8-close-the-field-gap.md) ·
+> **Finding:** [`docs/analyzes/static-vs-adaptive-field-allocation-2026-08-25.md`](analyzes/static-vs-adaptive-field-allocation-2026-08-25.md)
+>
+> **User asked a question the plan had never checked: are the top-5's tile-count
+> "targets" actually static, or does each team pick them per-game (opponent/seed/market
+> dependent) — in which case hardcoding a mean into our own fixed route captures the
+> wrong thing?** Checked directly (`docs/research/wE_static_vs_adaptive_check.py`),
+> per-episode dispersion against our own known-static agent as the baseline (cv
+> 0.02-0.03, flat by opponent):
+>
+> | product | top-5 cv range | verdict |
+> |---|---|---|
+> | MELON | 0.00-0.26 (4/5 teams ≤0.11) | close to static — survives |
+> | STRAWBERRY | 0.10-0.32 | close to static — survives |
+> | CARROT | **0.81-1.49** | **not static — dropped** |
+>
+> **Carrot is bimodal, not noisy: one team's carrot peak vs the SAME opponent was
+> `[0, 0, 18, 43, 25, 26]`** — an on/off decision, not a quantity. Averaging it into
+> "12.1" describes neither real mode. A static hardcode can't reproduce a reactive
+> policy, so **carrot is dropped as a W-B.1 target** (still a real prize, but needs a
+> live daily trigger — future workstream, not this one). Melon and strawberry pass the
+> same check and are unaffected.
+>
+> **Bonus finding for the §5 architecture question:** #3 junseok lee (2,966.3) runs a
+> fully static route (cv 0.00 on melon+carrot, same architectural class as us) —
+> confirms a route CAN reach top-5. The other four's carrot adaptivity confirms the
+> field's very top also leans on live decisions we structurally can't make. Both cut
+> the same way: execution fixes close most of the gap; the rest needs adaptivity.
+>
+> **W-B.1 next: convert 8 melon tiles → strawberry (carrot dropped), retarget the 8
+> orphaned `PLANT WHEAT` actions, test 12 seeds × 2 seats × 6 opponents + expert-branch
+> check per seed.** `agent_route/main.py` still unchanged.
+
+> ## STEP 8 — W-B.0 DONE: **GO FOR FIELD-PLAN SURGERY** (2026-08-25)
+>
+> **Full plan:** [`docs/plans/step8-close-the-field-gap.md`](plans/step8-close-the-field-gap.md)
+>
+> W-A closed (premise refuted by true top-5 data + own smoke test). W-C done (melon
+> confirmed on true top-5, carrot surfaced as a new lead, tomato refuted).
+>
+> **W-B.0 (the mandatory land-use economics gate) is done and reverses on
+> re-derivation.** First pass (season-average melon price) said melon+wheat beats
+> strawberry/carrot -- **wrong, and it was caught before being reported**: season
+> average masks that the LAST melon units realize far less (rule 9, fifth occurrence
+> in this project). Re-derived with marginal pricing on the specific 8 tiles:
+>
+> | land use | $/tile-day |
+> |---|---:|
+> | Marginal X (last 8 melon tiles + wheat 2nd life) | **$33.70** |
+> | Y (strawberry, true top-5 real replays) | $57.90 (+72%) |
+> | Z (carrot, true top-5 real replays) | $56.19 (+67%) |
+>
+> **GO for W-B.1 (field-plan surgery), on both candidates.** Open design decision:
+> strawberry (field consensus, prices slightly higher) vs carrot (`max_yield_day=3`,
+> no same-day-watering crew-contention hazard -- the specific thing that killed all
+> five of `CLAUDE.md`'s own prior strawberry-portfolio attempts). Not yet chosen.
+>
+> `agent_route/main.py` still unchanged. Next: W-B.1 build, once the crop is chosen.
+
+> ## STEP 8 EXECUTION — W-A CLOSED, W-C DONE, CARROT SURFACED (2026-08-25)
+>
+> **Full plan:** [`docs/plans/step8-close-the-field-gap.md`](plans/step8-close-the-field-gap.md)
+>
+> **W-A (reduce wheat purchases) CLOSED, premise refuted.** True top-5 replays pulled
+> directly via the Kaggle API (`team-submissions` + `episodes` + `replay`, 71 replays)
+> show wheat-buy volume has **no relation to rank at all** (#1: 1,540/ep, #5: 162/ep,
+> us: 596) -- the original 6-opponent sample was misleading. Independently killed by its
+> own smoke test too: money down and `alost` doubled at both 1 and 4-seed checks.
+>
+> **W-C (verify top-5 strategy) DONE.** Melon finding **reconfirmed on true top-5 data**:
+> peak melon tiles mean 12.6 (range 10.5-14.7) vs our 19.8 -- every one of the five holds
+> less than us. **New, unanticipated finding: CARROT** -- peak tiles mean 12.1 in 4 of 5
+> top teams (we run 2.8). Tomato stays marginal even in the true top-5 (does not confirm
+> the external claim). The "live re-planning vs scripted route" half of the claim remains
+> untested (route_clusters.py not yet run against these replays).
+>
+> **Next: W-B.0**, the mandatory per-tile-season economics gate -- now pricing carrot
+> alongside strawberry as melon-tile replacements, before any field-plan code is written.
+> `agent_route/main.py` unchanged throughout.
+
+> ## STEP 7 (LOW-BRANCH OFFENSIVE) — **ALL FOUR WORKSTREAMS CLOSED** (2026-08-25)
+>
+> **Full plan:** [`docs/plans/step7-low-branch-offensive.md`](plans/step7-low-branch-offensive.md)
+> · **Evidence base:** [`docs/analyzes/loss-post-mortem-55727292-2026-08-24.md`](analyzes/loss-post-mortem-55727292-2026-08-24.md)
+>
+> Built and measured against the current shipped baseline (agent_route/main.py, includes
+> the ripeness signal). **All three buildable workstreams measured $0 or closed on their
+> own prerequisite, for one convergent structural reason:**
+>
+> | workstream | result |
+> |---|---|
+> | S-1 (melon ripeness) | NO-GO — $0 in all 6 arms, 144 games. Harvest lands in inventory, not shed; melon's own scripted liquidation already sweeps it near-instantly. |
+> | S-3 (never-yarn wool dump) | NO-GO — $0 in all 6 arms, 144 games. `_v17_r5_counter` + the shipped ripeness signal already claim/sell WOOL unconditionally before this rule ever sees it. |
+> | S-2 (late-yarn sheep purchase) | CLOSED pre-build — only 12/39 (31%) late-yarn live games ever have spare board capacity to place a purchased animal on; mean 0.59 concurrently-spare structures. |
+> | S-4 (melon re-measure) | moot — depended on S-1 landing |
+>
+> **`agent_route/main.py` unchanged throughout — every result is a benchmark-harness
+> measurement, no shipped-file edits.** One process slip (S-1 was briefly edited directly
+> into the shipped file before being measured) was caught via `git diff` and reverted
+> before any number was trusted; the correct build-then-measure order was used for S-3
+> and for S-2's prerequisite check.
+>
+> **This closes the plan's entire thesis** ("fight on the sell/purchase layer, not the
+> field plan"), not just its individual tactics: `agent_route/main.py`'s recorded route
+> is already tight in exactly the ways each workstream tried to find slack in. **Genuine
+> strategic checkpoint, not yet resolved**: continue requires either a different class of
+> lever (not a sell-faster/buy-into-idle-capacity variant) or revisiting the field-plan
+> constraint W-3 already closed four times, now informed by *why* the sell layer is
+> saturated.
 
 > ## W-5 SIGNAL — FINAL VALIDATION AT 12 SEEDS + MILK: **READY TO SHIP, PENDING AUTHORIZATION** (2026-08-24)
 >

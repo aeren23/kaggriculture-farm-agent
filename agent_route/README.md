@@ -20,12 +20,50 @@ no imports from `agent/`, no other files needed.
 | **Pristine copy** | `scratch/ext/decoded/main_3094.py` — never edited, kept so the hash chain above stays checkable |
 | **Original `__version__`** | `E279-V17-demand-dominance-MoE` |
 
+### Second source — the route tables (added 2026-08-26)
+
+**The action tables are no longer the ones that shipped with the source above.** They were
+replaced with the *current* build of the same route family, taken from a different public
+notebook. Recorded here because the absence of exactly this record is what let us run a
+stale build without noticing — see `docs/analyzes/route-dna-2026-08-26.md`.
+
+| | |
+|---|---|
+| **Source** | Kaggle notebook `raykkretzschmar/kaggriculture-rank-your-agent` |
+| **Notebook sha256** | `f326ef39b52ca868b1aabc36a8787efad03740d00bf84cd717766e2983fc281e` (the downloaded `.ipynb`) |
+| **How decoded** | Regex extraction of the notebook's `SUBMISSION_B85` literal → `base64.b85decode` → `zlib.decompress` → regex extraction of the named table literals → `b85decode`/`zlib`/`json.loads`. **Decoded as data only; nothing from it is ever `exec`'d, `compile`'d or imported.** |
+| **Integrity** | Decoded payload `sha256 = 6c709f6d3ce6cf221a9495de7e716fcd1b660e3bbc8ee5679b63233d0265a812`, matching **byte-for-byte** the notebook's own declared *"Selected source SHA-256"*. Independently computed here, not copied from the notebook. |
+| **Tables taken** | `_ACTIONS_10C4S_3Q` → our `_E279_LOW_ACTIONS` (`sha256 60cd665c…`, 719 turns) · `_ACTIONS_6C12S_4Q_FIRST_YARN` → our `_E279_HIGH_ACTIONS` (`sha256 64e81ecf…`, 719 turns) |
+| **Not taken** | `_ACTIONS_8C6S_3Q`, `_ACTIONS_6C8S_3Q`, `_ACTIONS_6C12S_4Q_SECOND_YARN`, and five `_LEGACY_*` tables — all measured and all worse for us (see below) |
+| **Companions verified** | `_V17_R5_MARKETS` and `_V17_MD_MARKETS` are **byte-identical** between that notebook and this file, so no companion swap was needed. Checked, not assumed — a half-swapped package is the failure mode `CLAUDE.md` rule 10 exists for. |
+
+**What changed in behaviour:** melon 20 → 12 tiles, strawberry 34 → 42, wheat bought
+522 → 487, wheat planted 127 → 125, carrot 6 → 5 (LOW); HIGH moves to the same portfolio
+at 4 quadrants. Our own guard layer, selector and all local hardening are unchanged.
+
+**Why these two and not the others** — measured, 120 episodes, RNG-matched with a 100%
+shop-draw integrity check, self-play against the previously-shipped build:
+
+| pairing | self-play record | margin |
+|---|---|---:|
+| **`10C4S_3Q` + `6C12S_4Q_FIRST_YARN`** (adopted) | **12W-0L** | **+$2,313** |
+| `10C4S_3Q` + `6C12S_4Q_SECOND_YARN` | 10W-2L | +$1,709 |
+| ours + `6C12S_4Q_FIRST_YARN` (HIGH only) | 1W-3L-8T | −$2,180 |
+| `6C8S_3Q` + `6C12S_4Q_FIRST_YARN` | 6W-6L | −$4,488 |
+
+Full result and the 192-episode confirmation:
+`docs/analyzes/route-table-upgrade-2026-08-26.md`.
+
 ## Rules basis
 
 Competition rules **§6b**: publicly shared Competition Code, shared on Kaggle's own
 notebooks/forum associated with the competition, is *deemed licensed under an OSI-approved
 license that in no event limits commercial use*, by the act of sharing. **§6c** permits
 using OSI-licensed open source in a submission. This artifact meets both.
+
+**Both sources are of this kind** — `salemali7/3094-score-kaggriculture` and
+`raykkretzschmar/kaggriculture-rank-your-agent` are public Kaggle notebooks shared on the
+competition, so §6b applies to each identically.
 
 **Explicitly excluded and NOT used here:** the `raykkretzschmar/kaggriculture-reference-agents`
 dataset's base85 `_TRACE` blob. Its own `NOTICE` disclaims single-team authorship and the
