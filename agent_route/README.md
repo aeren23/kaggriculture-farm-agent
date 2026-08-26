@@ -37,6 +37,26 @@ stale build without noticing — see `docs/analyzes/route-dna-2026-08-26.md`.
 | **Not taken** | `_ACTIONS_8C6S_3Q`, `_ACTIONS_6C8S_3Q`, `_ACTIONS_6C12S_4Q_SECOND_YARN`, and five `_LEGACY_*` tables — all measured and all worse for us (see below) |
 | **Companions verified** | `_V17_R5_MARKETS` and `_V17_MD_MARKETS` are **byte-identical** between that notebook and this file, so no companion swap was needed. Checked, not assumed — a half-swapped package is the failure mode `CLAUDE.md` rule 10 exists for. |
 
+> ## ⚠ REVERTED 2026-08-26 — the tables below are NO LONGER SHIPPED
+>
+> Submission `55784274` ran this upgrade and scored **1279.7**, against 1657–1727 for the
+> three route-executor submissions before it. The upgrade is **not defective** — it is a
+> coherent package that counters melon-LIGHT opponents well. It was shipped into a field
+> where **72% of our matchups are melon-HEAVY**, which is the half it loses to. The
+> previously shipped pair is restored; this section is kept as the provenance record for
+> the tables and for how the decision was made and unmade.
+>
+> Diagnosis: [`rps-cycle-and-the-55784274-drop-2026-08-26.md`](../docs/analyzes/rps-cycle-and-the-55784274-drop-2026-08-26.md).
+> Bench rebuild and the evidence for reverting:
+> [`w1-field-bench-2026-08-26.md`](../docs/analyzes/w1-field-bench-2026-08-26.md).
+>
+> **Why the 16W–0L below did not predict live:** it is self-play against our OWN route
+> family, and family opponents are measured to rank these two builds the OPPOSITE way
+> from every external opponent (4/4 vs 9/9) and from live. The four external reference
+> agents in that same measurement all showed margin FALLING (−$2,132 … −$2,965) and were
+> dismissed as "margin buys nothing once the game is won". That was the wrong call, and
+> the signal that would have prevented this was already in the table.
+
 **What changed in behaviour:** melon 20 → 12 tiles, strawberry 34 → 42, wheat bought
 522 → 487, wheat planted 127 → 125, carrot 6 → 5 (LOW); HIGH moves to the same portfolio
 at 4 quadrants. Our own guard layer, selector and all local hardening are unchanged.

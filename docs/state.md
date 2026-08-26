@@ -5,6 +5,155 @@
 
 **Last updated:** 2026-08-26
 
+> ## REVERTED to the melon-20 tables after the 55784274 post-mortem (2026-08-26)
+>
+> **Diagnosis:** [`rps-cycle-and-the-55784274-drop-2026-08-26.md`](analyzes/rps-cycle-and-the-55784274-drop-2026-08-26.md)
+> · **Bench rebuild + revert evidence:** [`w1-field-bench-2026-08-26.md`](analyzes/w1-field-bench-2026-08-26.md)
+> · **Plan:** [`step10-rps-response.md`](plans/step10-rps-response.md) (W-1 partial, W-2 done)
+>
+> `agent_route/main.py` now runs the pair that scored 1657-1727 across three submissions.
+> Verified after the edit: 51/51 functions preserved, both tables hash-identical to the
+> previously shipped ones, entry point `kaggriculture_e283_agent`, diff exactly 23
+> insertions / 2 deletions. `env.run()` clean DONE vs pass/random/clone/recorded-field
+> opponent ($193k/$160k/$105k/$130k at seed 3, plost=1). **Not yet committed or submitted.**
+>
+> ### Why: a real rock-paper-scissors cycle, measured on 269 live episodes
+>
+> Opponents split into melon-HEAVY (>=19 plantings, legacy builds) and melon-LIGHT (<=12,
+> the current public build), and our win rate INVERTS with which tables we run:
+>
+> | our build | vs melon-light | vs melon-heavy |
+> |---|---:|---:|
+> | melon-20 (3 submissions) | 29.4% / 37.9% / 12.0% | **68.9% / 62.0% / 66.7%** |
+> | melon-12 (55784274) | **50.0%** | **41.0%** |
+>
+> **72% of our current matchups are melon-heavy** - the half the upgrade loses to. The
+> upgrade is not defective; it was shipped against the wrong half of the field.
+>
+> ### The measurement lesson, which is the durable part
+>
+> **Self-play against our own route family INVERTS the answer.** Grouping every
+> melon-heavy margin by opponent provenance: our own family ranks the upgrade better
+> **4/4**; nine external opponents rank the previous pair better **9/9**; live agrees with
+> the external group. The upgrade shipped on 16W-0L self-play plus `clone` (both family)
+> while four external reference agents in the SAME results table showed margin falling
+> (-$2,132..-$2,965) and were dismissed. **The correct signal was already there, read from
+> the wrong rows.**
+>
+> ### W-1: the bench was rebuilt, and the gate FAILED (worst deviation 59.0pp)
+>
+> Win rate saturates against EVERY opponent available to us - our legacy tables, the four
+> reference agents, and even **verbatim replays of live opponents that beat us** all lose
+> 8W-0L. A bare recorded stream cannot adapt to a different seed's town: an opponent that
+> banked $91k-$126k live banks ~$63k replayed. **The melon-heavy bucket has no local
+> win-rate proxy.** What survives is margin ordering against EXTERNAL opponents, which
+> agrees with live. The bench now refuses to print a misleading number rather than
+> producing one.
+>
+> Two defects in the bench itself were found and fixed: a margin-only parity gate passes
+> an 8W-0L opponent at +$1,735 (low margin is not low variance), and a
+> composition-weighted headline computed over a bucket that ranks nothing reproduces the
+> exact error it was built to prevent.
+>
+> ### Rule 10 extends to the joint BETWEEN the two tables - first measured proof
+>
+> Half-reverting (old LOW + upgraded HIGH) measured **-$49,900 mean / -$137,639 worst**,
+> the only non-saturated cell of the day. `_e279_selected_expert` returns `None` until
+> step 168, so **days 0-6 always run LOW** and HIGH inherits that board. The pair shares a
+> handoff joint, and it obeys rule 10 exactly like the cells inside one table.
+>
+> ### Closed by measurement
+>
+> - **Reactive melon acreage: impossible.** We commit melon on **day 1**; the opponent is
+>   not classifiable above the 72% base rate until **day 12** (heavy builds replant 1.41x,
+>   so concurrent tile count carries no signal). Reactivity must live on the liquidation
+>   side.
+> - **W-5's most hopeful branch: closed.** All 14 tables profiled - every one is a flat
+>   melon 12 or 20 with **no replanting at all**, so the field's 1.41x turnover is not
+>   reachable from this notebook. Worse for W-5: the five recorded live melon-heavy
+>   opponents share ONE profile (melon 19 / strawberry 37 / wheat 143) that **none of our
+>   tables carries** - the field's dominant build is outside this family.
+> - **A rule-6 trap, now guarded:** seeds 7000/7001/7002 (i.e. `--seeds 3`) ALL latch the
+>   LOW expert, so a five-candidate run carrying three different HIGH tables measured
+>   nothing about HIGH. Seeds **7003, 11, 16** latch HIGH. `bench_field.py` now has
+>   `--seed-list` and `warn_if_could_not_vary()`.
+>
+> ### NEXT
+>
+> 1. Commit + push + rebuild the submission bundle (revert is tested but uncommitted).
+> 2. **W-3 is now the highest-ceiling item**: OLD HIGH is the best cell in the whole
+>    matrix (71.4% overall, 75.0% vs melon-heavy) and fires in only ~29% of games.
+>    Establish whether that is the TABLE or the YARN_STORE condition, then consider
+>    widening the selector (a selector change is not a table edit).
+> 3. The revert restores the ~1700 band AND its ceiling - LOW scores 17.8% against
+>    melon-light, which is what caps melon-20. That cell is the real target.
+
+> ## LIVE POST-MORTEM: 55784274 SCORED 1279.7 - A REAL RPS CYCLE, NOT A BUG (2026-08-26)
+>
+> **Analysis:** [`rps-cycle-and-the-55784274-drop-2026-08-26.md`](analyzes/rps-cycle-and-the-55784274-drop-2026-08-26.md)
+> · **Plan:** [`step10-rps-response.md`](plans/step10-rps-response.md)
+> · 269 live episodes across 4 submissions + a controlled same-pool A/B (n=94).
+>
+> **The field has a rock-paper-scissors cycle in melon acreage and we changed sides.**
+> Opponents split into melon-HEAVY (>=19 plantings, legacy builds) and melon-LIGHT (<=12,
+> the current public build). Our win rate INVERTS with which table generation we run:
+>
+> | our build | vs melon-light | vs melon-heavy |
+> |---|---:|---:|
+> | melon-20 (55680246 / 55727292 / 55750947) | 29.4% / 37.9% / 12.0% | **68.9% / 62.0% / 66.7%** |
+> | **melon-12 (55784274, shipped now)** | **50.0%** | **41.0%** |
+>
+> **72% of our current matchups are melon-heavy** - the half the new tables lose to.
+>
+> **Mechanism (measured, not inferred):** melon's sink is ~70 units/season, so it is a
+> race for a bounded prize. Running melon-20, an opponent's melon flood cost THEM $6,129
+> and cost us NOTHING. Running melon-12 we absorb **2.01x the damage we inflict**
+> (our bank -$18,628 vs their -$9,287). Melon's min price went $2 -> $34 (we stopped
+> crashing it, which helps them - they still sell ~109 units); strawberry's went
+> $46 -> $22 (we moved 8 tiles into a good the field already saturates).
+>
+> **This corrects `replay-analyze-55680246/findings.md` #5** ("melon units 81-120 are
+> near-worthless"): that priced our own revenue only - the single-seat error the Duel
+> Bench exists to fix. In a bounded race, a unit we sell is headroom the opponent cannot
+> use.
+>
+> **NEITHER TABLE DOMINATES.** Re-weighted to a common field composition: at 72%
+> melon-heavy OLD projects 53.8% / NEW 43.1%; at 37% heavy OLD 32.5% / NEW 46.6%. Which
+> is better is decided entirely by the composition, and composition tracks our own rating
+> (melon-light opponents bank $6-9k MORE - they are the top band).
+>
+> **Why every local benchmark said the opposite - the important part.** The upgrade
+> shipped on 16W-0L self-play and 100% ladder win rate. That measurement was
+> **structurally unable to see this**: (a) we beat the ladder by $18k-21k, so the
+> -$2,132..-$2,965 margin regressions it DID record were dismissed as "margin buys
+> nothing once the game is won" - but the live melon-heavy population sits at **+$594
+> mean margin**, where that same -$2,500 flips ~a fifth of games; (b) beating our own
+> predecessor is one cell of an RPS matrix, not the field. Ladder profiling confirms 5/6
+> local opponents ARE melon-heavy - the opponent *type* was right, the *strength* was
+> wrong.
+>
+> **Reactive melon acreage is CLOSED by measurement:** we commit melon on **day 1**; the
+> opponent is not classifiable above the 72% base rate until **day 12** (heavy builds
+> replant 1.41x, so concurrent tile count carries no signal). Any reactive lever must
+> live on the *liquidation* side.
+>
+> **Arm split - the upgrade helped HIGH and hurt LOW:** OLD HIGH is the best cell in the
+> matrix (71.4%, n=28; 75.0% vs melon-heavy) and HIGH fires only ~29% of games; NEW LOW
+> vs melon-heavy (34.5%, n=29) is where 24 of our 30 losses live, and LOW runs ~71%.
+> Projected at the live composition: OLD+OLD **56.3%** / OLD+NEW 51.8% / NEW+OLD 48.3% /
+> **NEW+NEW 43.8% (shipped now)**.
+>
+> **NEXT (step 10, in order):** W-1 rebuild the ladder with parity opponents + live
+> composition weighting (BLOCKS everything - shipping on the current bench repeats the
+> error); then W-2 revert both tables (stabilisation only, restores the ~1700 band AND
+> its ceiling); W-3 the HIGH-selector question (highest ceiling); W-5 profile the 8
+> unprofiled tables for a melon-REPLANTING one (would carry melon-20 volume on melon-12
+> land); W-4 reactive melon liquidation (cheap, likely dead - check first whether melon
+> is still held at day 12).
+>
+> **NOT YET DECIDED: the revert is not applied.** `agent_route/main.py` still runs the
+> melon-12 tables. W-1 gates it.
+
 > ## ROUTE-TABLE UPGRADE SHIPPED - `agent_route/main.py` NOW RUNS THE CURRENT PUBLIC BUILD (2026-08-26)
 >
 > **Finding:** [`route-table-upgrade-2026-08-26.md`](analyzes/route-table-upgrade-2026-08-26.md)
