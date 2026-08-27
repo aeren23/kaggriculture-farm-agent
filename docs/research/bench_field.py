@@ -137,6 +137,13 @@ CANDIDATES = {
     # happens to work; this is the internally-derived alternative to it.
     "legacy_pair": _override(_decode("_LEGACY_ACTIONS_10C4S_3Q"),
                              _decode("_LEGACY_ACTIONS_6C12S_4Q_SECOND_YARN")),
+    # boatlee V16-RC5, melon 19 / strawberry 37 / wheat 143 -- the profile the live
+    # melon-HEAVY population actually runs (identified 2026-08-27 by matching the
+    # recorded field opponents' profile against every table on disk). A SINGLE route,
+    # so it is run in both arms: the field opponents carrying it are single-route too,
+    # and splitting it across a LOW/HIGH pair it was not derived for is precisely the
+    # handoff-joint failure that measured -$49,900 (CLAUDE.md rule 10).
+    "boatlee_v16rc5": _override(_decode("BOATLEE_V16RC5"), _decode("BOATLEE_V16RC5")),
 }
 
 # --- the ladder: coherent LOW+HIGH pairs, tagged by melon bucket -------------------

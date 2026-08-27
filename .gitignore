@@ -26,3 +26,9 @@ data/
 # `kaggle competitions replay <episode_id>` -- see docs/web-search/top5_replays/*/README
 # equivalents). Derived CSVs/features/scripts alongside them are kept.
 docs/web-search/top5_replays/*/replays_raw/
+
+# Third-party tool cloned for route search (MIT, destbreso/kaggliculture-island-ga).
+# Carries its own git history and its own results/ output; re-clonable with
+#   git clone --depth 1 https://github.com/destbreso/kaggliculture-island-ga
+# Our integration lives in docs/research/ga_*.py and is tracked there.
+scratch/ext/kaggliculture-island-ga/
