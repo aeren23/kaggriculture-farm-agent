@@ -3,7 +3,79 @@
 > Overwritten on each update - reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-26
+**Last updated:** 2026-08-27
+
+> ## THREE IMPROVEMENT LINES OPENED AND ALL THREE MEASURED SHUT (2026-08-27)
+>
+> **Shipped:** `agent_route/main.py` runs the melon-20 pair (reverted 2026-08-26).
+> Submission `55803849` -- 63.3% live win rate over 60 episodes, the best this project
+> has recorded, rating ~1468 and still converging toward the ~1700 band.
+> **Leaderboard reality:** top-10 is **2813.2**; our best-ever 1727.1 would rank
+> **~1000 of 6575**. Nothing below changes that, and the gap is 1,100 points.
+>
+> | line | verdict | evidence |
+> |---|---|---|
+> | production (search a schedule) | shut | [`route-search-feasibility`](analyzes/route-search-feasibility-2026-08-27.md) |
+> | executor (build a better one) | second-order | [`executor-gap`](analyzes/executor-gap-2026-08-27.md) |
+> | acquisition (take a public route) | exhausted | same, sec 1 |
+> | selection (match route to opponent) | shut | [`light-bucket-autopsy`](analyzes/light-bucket-autopsy-2026-08-27.md) |
+>
+> ### The one statement they collapse into
+>
+> In the bucket we lose most (melon-LIGHT, 38.5%), **our own bank is uncorrelated with
+> the result** (r = -0.08) while the opponent's explains it (r = -0.46) -- and we bank
+> MORE in the games we lose ($96,076 vs $92,628). We run a fixed recording, so our output
+> is a constant and all the variance is theirs. **"melon-light" is largely a proxy for
+> "stronger opponent"**, which is why no selector can monetise the RPS inversion: you
+> cannot out-select an opponent who is simply better.
+>
+> ### What was measured today
+>
+> * **Route search (island GA, MIT, engine-verified 1.32.7 on 126/126 price points).**
+>   Built a direct-`interpreter()` evaluator (7.4-8.5x, gated on bank-for-bank identity)
+>   and switched fitness from bank-vs-idle to **margin**, since the rating pays for wins
+>   and both players share one market. 58 generations, 24,228 games: closed $50k of a
+>   $147k gap by generation 29, then nothing for 29 more. Confirm panel **-$111,319
+>   (0W-16L)**.
+> * **Executor efficiency, each against its own schedule's engine-exact bound:** adopted
+>   route **86.9%** ($167,582), v1 routing 74.2% ($65,597), islandga reference 28.6%
+>   ($56,546). Efficiency is real but does NOT rank the banks -- v1 banks little because
+>   the portfolio it picks for itself tops out at $88,442 (no strawberry at all).
+> * **Composition fails.** v1's router on the GA's schedule: predicted ~$147,000,
+>   measured **$6,096** -- money $0 by day 8, zero standing crops. A blueprint is not a
+>   list of targets; the compiler derives its financing with it, and the bridge kept the
+>   targets and dropped the financing. **CLAUDE.md rule 10 now has three demonstrations:
+>   cells inside a table, the handoff joint between two tables, and the
+>   schedule/financing boundary.**
+> * **Route inventory is closed.** 24 notebooks scanned, 32 tables, **9 distinct**:
+>   mugundhjb's advertised "ten route variants" are byte-identical to ours. boatlee
+>   V16-RC5's full agent loses 16W-0L; nekkon's heuristic loses 16W-0L (+$73k).
+> * **Selection is closed.** boatlee/v21-r1's step-1 cash gate looked decisive at n=24
+>   (90.5% vs a 72% base rate) and **did not survive n=65** (82.1% vs 76.8% base; the
+>   gate=0 sign flipped from -$4,015 to +$12,840). Nine switch rules tested, **nine
+>   negative**. Note also that v21-r1 publishes the architecture with its decision tables
+>   **emptied** -- the same moat destbreso keeps.
+>
+> ### Corrections made to my own work today, before reporting
+>
+> * `route_allocation` charged every planting the whole remaining season (127 wheat
+>   plantings as 1,543 tile-days against ~508), under-stating our efficiency 72.5% vs
+>   86.9% -- and its comment named the bias backwards.
+> * A "wheat is the swing" reading from group means was refuted by the per-episode data
+>   (r = +0.36, inside the noise band) and withdrawn.
+> * Three silent-failure bugs caught by gates rather than by noticing odd numbers: the
+>   step counter comes from `len(env.steps)` not the interpreter (every episode banked
+>   $0); `env.info["seed"]` drives weeds and shop unlocks (episodes ran in a different
+>   world); an arity mismatch made the sparring opponent PASS for 720 turns while
+>   appearing to play.
+>
+> ### NEXT -- a decision, not a task
+>
+> The question is no longer "how do we reach top-10". It is what to do with 33 days
+> (deadline 2026-09-30) given that all three improvement lines are shut and the shipped
+> build is near this architecture's practical ceiling. Options to weigh deliberately:
+> protect the current submission and stop; attack variance rather than ceiling; or accept
+> the ~1000 rank. **No work should start on any of these before that choice is made.**
 
 > ## REVERTED to the melon-20 tables after the 55784274 post-mortem (2026-08-26)
 >
