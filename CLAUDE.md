@@ -243,8 +243,18 @@ writing any action logic:**
   2.26× base) and the whole competitive field above rating 1500 plants ~42 tiles of it,
   yet **every allocation we tested lost in both arms** (−$8,158 to −$24,204, 8 seeds)
   because same-day watering of new plantings and the 10-slot market queue both bind first.
-  **Do not re-add it as a Layer A constant.** Re-test only after Layer B crew throughput
-  improves. Evidence: `docs/research/simulation-results-strawberry-portfolio.md`.
+  **AMENDED 2026-08-27 -- that rejection is stale.** It rested on two mechanisms and one
+  was fixed four days after it was measured: the 10-slot queue no longer lets `BUY_SEED`
+  truncate the wheat top-up (`_market_orders` now runs
+  `HIRE -> wheat top-up -> land -> animals -> seeds -> sells`, W2g, 2026-08-19). Re-measured
+  on today's code: **`plants_lost_unwatered = 0` at every allocation, the herd holds at
+  10-13, and 15 tiles are actually planted (15/15)** -- so neither stated mechanism fires.
+  The result is no longer a rout: 15 tiles cost **-$1,059** against a matched baseline,
+  not -$8,158..-$24,204. It is still not a win, and 25 tiles still collapse the bank. The
+  re-test condition written here ("only after Layer B crew throughput improves") was
+  therefore wrong -- the *market queue*, not crew throughput, was doing most of the damage.
+  Evidence: `docs/analyzes/strawberry-rejection-invalidated-2026-08-27.md`; original
+  `docs/research/simulation-results-strawberry-portfolio.md`.
 - **`FERTILIZE` is currently inert and correctly unused** — it only pays on *ongoing*
   crops and we grow none, so adding the tier measured byte-identical. If strawberry ever
   becomes viable, fertilizer is worth **8–11× its marginal sale value** (one application

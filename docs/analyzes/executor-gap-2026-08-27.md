@@ -6,6 +6,22 @@ dominates, and the three systems do not compose by halves. Our adopted route at 
 / 86.9% is close to the practical ceiling of anything buildable in the time left, so the
 remaining leverage is in ROUTE SELECTION, not production.**
 
+> ## RETRACTED IN PART, same day -- see
+> ## [`strawberry-rejection-invalidated-2026-08-27.md`](strawberry-rejection-invalidated-2026-08-27.md) sec 2
+>
+> The efficiency figures below (86.9% / 74.2% / 28.6%) are computed against
+> `islandga.bound`, which models ONGOING crops as producing continuously. The engine does
+> not: a strawberry tile yields 4 units and then dies (confirmed empirically -- 15 tiles
+> produce exactly 60 units). The bound overstates strawberry by **3.4x** and tomato by
+> **2.6x**, and correcting it puts our own route at **119.2% of an upper bound**, which is
+> impossible -- the bound also models neither resold bought wheat nor herd fertilizer (our
+> LOW table sells 1,906 fertilizer units).
+>
+> **The efficiency comparison, and the conclusion "the executor is second-order" that
+> rests on it, are withdrawn.** The three banks it was built from are unaffected:
+> adopted route $167,582, v1 routing $65,597, islandga reference $56,546. Their ORDERING
+> stands; the attribution of the gaps between them does not.
+
 ---
 
 ## 1. The question
