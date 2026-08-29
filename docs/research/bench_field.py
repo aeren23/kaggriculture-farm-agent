@@ -144,6 +144,27 @@ CANDIDATES = {
     # and splitting it across a LOW/HIGH pair it was not derived for is precisely the
     # handoff-joint failure that measured -$49,900 (CLAUDE.md rule 10).
     "boatlee_v16rc5": _override(_decode("BOATLEE_V16RC5"), _decode("BOATLEE_V16RC5")),
+    # --- 2026-08-29 batch. `scan_all_routes.py` over a refreshed corpus found 12 distinct
+    # tables where the 2026-08-27 sweep had called the inventory closed at 9; that verdict
+    # described what had been downloaded, not what exists.
+    #
+    # `boatlee_v14_mel24` is the package `loss-anatomy-2026-08-28.md` §3/§7 specified and
+    # said no table of ours carried: **melon 24 (a flood) AND strawberry 42** in one route.
+    # From boatlee's V14, also published verbatim by anasriaz and romanrozen. A SINGLE
+    # route with no LOW/HIGH companion, so it runs in BOTH arms -- splitting it across a
+    # pair it was not derived for is the handoff-joint failure that measured -$49,900
+    # (CLAUDE.md rule 10, and the reason `boatlee_v16rc5` above is arranged the same way).
+    "boatlee_v14_mel24": _override(_decode("BOATLEE_V14_MEL24_STR42"),
+                                   _decode("BOATLEE_V14_MEL24_STR42")),
+    # evelyn3976's Frontier V156: a genuine coherent LOW+HIGH pair from one notebook
+    # (`_ACTIONS` + `_YARN_SECOND_ACTIONS`), melon 11 / strawberry 41 / carrot 20 -- the
+    # only family in the whole inventory that plants carrot at scale.
+    "frontier_v156": _override(_decode("FRONTIER_V156_LOW"),
+                               _decode("FRONTIER_V156_HIGH")),
+    # kaitofukami v48, adopted WHOLE: six routes behind `v48.fast_route_router`, which is
+    # part of the package and therefore comes with it (rule 10). Pristine -- byte-identical
+    # to the notebook's own asserted sha256 dadee25a9840...; see agent_v48/README.md.
+    "v48": "file:" + os.path.join(REPO, "agent_v48", "main.py"),
 }
 
 # --- the ladder: coherent LOW+HIGH pairs, tagged by melon bucket -------------------
@@ -194,7 +215,15 @@ for _name in sorted(os.listdir(FIELD_OPPONENT_DIR)) if os.path.isdir(FIELD_OPPON
 
 
 def build(name, override, workdir):
-    """Write a build of the shipped agent with its tables swapped; return its path."""
+    """Write a build of the shipped agent with its tables swapped; return its path.
+
+    A `file:` override is a WHOLE FOREIGN AGENT rather than a table swap -- used for
+    adopted packages that carry their own router (v48), where rule 10 says the package is
+    replaced entire, selector included. Such a build is used verbatim: copying it would
+    only create a chance to modify it.
+    """
+    if override and override.startswith("file:"):
+        return override[len("file:"):]
     path = os.path.join(workdir, f"{name}.py")
     shutil.copyfile(SHIPPED, path)
     if override:
@@ -203,15 +232,22 @@ def build(name, override, workdir):
     return path
 
 
+# Foreign adopted packages have their own entry-point name; the check still has to run,
+# it just cannot assume ours. Anything not listed here is expected to be a build of
+# `agent_route/main.py` and must still resolve to its entry point.
+FOREIGN_ENTRY_POINTS = {"v48": "_kaggle_submission_entrypoint"}
+
+
 def verify_entry_point(path, name):
     """Fail loudly if a build's entry point moved -- a silent hijack reads as a result."""
     from kaggle_environments.agent import get_last_callable
     with open(path, encoding="utf-8") as fh:
         source = fh.read()
     fn = get_last_callable(source)
-    if getattr(fn, "__name__", "") != "kaggriculture_e283_agent":
+    expected = FOREIGN_ENTRY_POINTS.get(name, "kaggriculture_e283_agent")
+    if getattr(fn, "__name__", "") != expected:
         raise SystemExit(f"{name}: entry point is {getattr(fn,'__name__','?')!r}, "
-                         f"expected kaggriculture_e283_agent")
+                         f"expected {expected}")
 
 
 def play(agent_path, opponent_path, seed, seat):

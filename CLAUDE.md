@@ -195,7 +195,17 @@ writing any action logic:**
   under** (rule 7).
 
 **Yield caps — `max_yield` means three different things. Do not read it as one rule:**
-- **One-time crops** (wheat/carrot/melon): cap on `yield_units` accumulated via watering.
+- **One-time crops** (wheat/carrot/melon): `max_yield` is **inert**, and watering adds
+  **no** yield.
+  > **⚠ CORRECTED 2026-08-29 against the engine, which wins over this doc.** This line
+  > previously read *"cap on `yield_units` accumulated via watering"*. It is not:
+  > `_new_plant` sets `yield_units = 1` for every non-ongoing crop, and
+  > `_daily_refresh_plants` returns at `if not cd["ongoing"]: continue` — **before any
+  > yield code** — so nothing ever increments it. For wheat/carrot/melon, watering's only
+  > effect is survival (`consecutive_unwatered >= 2` → `WEED`); `max_yield` is used solely
+  > to derive `max_lifespan_step`. The error mattered: it made "an idle hand waters a
+  > one-time crop" look like a yield lever worth ~$17k, and it was measured to be worth
+  > exactly $0 (`docs/analyzes/loss-anatomy-2026-08-28.md` §7).
 - **Ongoing crops** (tomato/strawberry): a **lifetime cap on total scheduled
   productions** — *not* a rate. Verified by simulation: tomato yields **4 units total**
   (not 4/day) and strawberry **4 units total** (not 2/day) — **8 if fertilized**, since

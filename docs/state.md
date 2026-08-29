@@ -3,7 +3,288 @@
 > Overwritten on each update - reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-27
+**Last updated:** 2026-08-29
+
+> ## W-2b DONE: kaitofukami v48 adopted whole, and it BEATS everything we have (2026-08-29)
+>
+> **Analysis:** [`route-inventory-reopened-2026-08-29.md`](analyzes/route-inventory-reopened-2026-08-29.md) sections 9-10
+> · **Package:** [`agent_v48/`](../agent_v48/README.md) -- pristine, `sha256 dadee25a9840...`
+> matching the notebook's own assert. **Nothing submitted; `agent_route/main.py` unchanged.**
+>
+> Pre-bench gates all passed: self-contained (stdlib only), no excluded `_TRACE` source,
+> entry point verified, `DONE` 6/6 smoke, and **mean 0.3 ms/turn / p99 0.9 ms** -- ~7 ms p99
+> even at the assumed 8x Kaggle derate, against a 1 s `actTimeout`.
+>
+> ### 864 episodes, 3 candidates x 12 opponents x 12 seeds x 2 seats, integrity 288/288
+>
+> **melon-LIGHT bucket (the hole we lose live at 19.0%):**
+>
+> | candidate | win @h=0 | margin |
+> |---|---:|---:|
+> | shipped | 27.8% | -$2,060 |
+> | frontier_v156 | 88.9% | +$6,803 |
+> | **v48** | **100.0%** -- 24W-0L on all three opponents | **+$13,637** |
+>
+> **The heavy bucket splits, and the split matters:**
+>
+> | heavy sub-population @h=$20k | shipped | frontier | v48 |
+> |---|---:|---:|---:|
+> | **FIELD\*** -- 5 verbatim replays of REAL live opponents | 81.7% | 80.0% | **80.8%** |
+> | **REF** -- 4 reference-dataset bots, never a live opponent | 56.2% | 51.1% | **41.7%** |
+>
+> v48 - shipped is **-0.9pp +/- 5.6 on FIELD\*** (a tie) and -14.5pp on REF: the whole heavy
+> deficit sits in opponents we have never faced. **This is NOT used as the argument** --
+> picking the flattering sub-population is how 55784274 shipped -- and it does not need to be:
+>
+> ### The gate clears on the conservative reading (all 9 heavy opponents)
+>
+> | field mix | h=$10k | h=$20k | h=$30k |
+> |---|---|---|---|
+> | current band, shipped -> **v48** | 79.5% -> **97.2%** | 60.4% -> **72.0%** | 35.9% -> **47.6%** |
+> | top band, shipped -> **v48** | 53.1% -> **98.6%** | 43.8% -> **86.3%** | 31.8% -> **74.3%** |
+>
+> **v48 beats shipped at every handicap in both mixes (+11.6..+45.5pp).** Against frontier it
+> leads in the light bucket and the top band, leads at h=$10k/$30k in the current band, and is
+> level at the calibrated h=$20k. **Ordering: v48 >= frontier_v156 > shipped.**
+> Health: `alost` **0-2** vs live-replay and light opponents (shipped 23-25); `plost` 103,
+> between shipped's 68 and frontier's 116.
+>
+> ### RECOMMENDATION (awaiting user approval -- no submission will be made without it)
+>
+> **Submit v48; keep `agent_route` in the second active slot.** Not because shipped is strong
+> -- it is the weakest of the three -- but for the *kind* of evidence it carries: everything we
+> know about v48 and frontier is LOCAL, and this project has been burned exactly once by local
+> evidence (55784274: 16W-0L locally, 1279.7 live). Shipped is the only build with a
+> live-validated ~1700, and since rank is `max(slot1, slot2)` holding it costs only
+> convergence speed. Sequence: v48 in, settle ~2 days; if it lands well, frontier next.
+>
+> **Remaining step:** add `agent_route`'s outer entry-point try/except (pure deployment guard,
+> turns an uncaught exception into PASS instead of an episode-wide ERROR), then re-hash,
+> re-verify and package. Not yet applied.
+
+> ## THE LOSSES ARE NARROW, AND THE PRIORITY WAS INVERTED (2026-08-28)
+>
+> **Analysis:** [`loss-anatomy-2026-08-28.md`](analyzes/loss-anatomy-2026-08-28.md) --
+> 268 non-mirror live episodes pooled across the four melon-20 submissions
+> (`55680246`/`55727292`/`55750947`/`55803849`), 148W-117L-3T = 55.2%.
+>
+> ### The one number
+>
+> **Median loss: $3,756 against a ~$91,800 bank -- 4.1%.** 60% of our losses are inside
+> $5,000, 83% inside $10,000. A flat +$2,000 in every game moves the pooled win rate
+> **55.2% -> 70.1%**; +$5,000 -> 82.5%. We are not being out-played by a distance; we are
+> losing photo finishes.
+>
+> ### The priority was pointed at the wrong bucket
+>
+> Split by opponent planting profile, and showing what the first $1,000 buys:
+>
+> | bucket | n | share | win now | +$1k | +$2k | +$5k |
+> |---|---:|---:|---:|---:|---:|---:|
+> | HEAVY (19,37,143) | 95 | 35.4% | 74.7% | **84.2%** | 90.5% | 96.8% |
+> | MIRROR (our own profile) | 46 | 17.2% | 34.8% | **58.7%** | **73.9%** | 84.8% |
+> | scattered | 69 | 25.7% | 72.5% | 73.9% | 75.4% | 82.6% |
+> | LIGHT (12,42,125) | 58 | 21.6% | 19.0% | 20.7% | 27.6% | 56.9% |
+>
+> **Everything opened on 2026-08-27 aimed at melon-LIGHT -- the most expensive bucket to
+> move.** MIRROR+HEAVY are 53% of games and pay +8..+39pp for the first $1,000. And 17% of
+> our games are against *our own planting profile*, where we lose 2:1 on a **$991** mean
+> gap with every physical column matching to within noise.
+>
+> ### Where the money changes hands: days 15-20
+>
+> Net cash gained per interval: MIRROR is flat everywhere (+/-$734); HEAVY is won in
+> d5-d10 (+$9,379, the melon race); **LIGHT is lost entirely in d15-d20 (-$4,832)** and is
+> even elsewhere. Across all 117 losses we lead at day 15 in **70%** of them and trail by
+> day 20. Mechanism, exact from `CROPS`: melon `first_yield_day = 10` one-time, so a tile
+> committed to melon on day 1 frees at ~day 12 and its strawberry income starts **day 22**;
+> LIGHT's 8 extra strawberry tiles start at **day 11-15**. The "RPS cycle" is that one
+> dated trade -- melon acreage buys d5-d10 melon-race revenue and sells d15-d20 strawberry
+> revenue -- and we commit it on day 1, twelve days before the opponent is classifiable.
+>
+> ### Closed by measurement today (RNG-matched, 100% shop-draw integrity)
+>
+> * **W-3 "widen the HIGH selector" -- CLOSED, both directions.** The `dominated`
+>   carve-out reaches **2 of 40 seeds (5%)**; 72% of seeds run LOW simply because
+>   YARN_STORE is not one of the first two shop draws. Forcing HIGH in a no-YARN world:
+>   **0W-4L, -$40,436, `plost` 4 -> 36, `alost` 0 -> 12** (HIGH is a sheep/wool build and
+>   WOOL's only shop sink is YARN_STORE). Forcing LOW in a YARN world costs **$13,830** of
+>   bank. The LOW/HIGH live gap (67.8% vs 51.7%) is a **world** effect, not a table effect.
+> * **Preemption reach -- NO-GO, worth ~$0.** `_PREEMPT_MAX_CLONE_DISTANCE` 6 -> 30 ->
+>   unbounded over 90 episodes: W-L identical at 16-14, margins inside +/-$37.
+>
+> ### Both blockers CLEARED the same day
+>
+> **1. The rule-6 halt was never a contradiction.** `agent_route/README.md`'s
+> "16.7% -> 87.5%" compared `baseline` (rescue hires ON, preemption OFF) against
+> `preempt_no_rescue` (**both** changed at once; `step4-beat-the-field.md` says so
+> outright), and mean margin moved -$882 -> +$915. Preemption's own marginal value on
+> today's build is **+$238 vs `clone` and -$43 vs `heavy_legacy_10c4s`** -- 24 paired
+> episodes each, win rate identical in both cells, health identical, signs disagreeing at
+> noise scale. **The rescue-hire removal carried that result; preemption did not.** And the
+> live/local gap is exactly **$1,906 of mean margin** (local clone +$1,455 / 95.8%; live
+> MIRROR -$991 / 34.8%) -- mirror margins cluster inside +/-$2,500, so a $1,900 shift moves
+> most of the distribution across zero. The bench is playing an opponent ~$1,900 weaker
+> than the live population, which is a calibration fact, not a defect.
+>
+> **2. The instrument now exists:** [`bench_mirror_handicap.py`](research/bench_mirror_handicap.py).
+> It reports `win_rate(h) = share of episodes with margin > h` instead of one win rate. At
+> `h=0` shipped and preempt-off read **95.8% vs 95.8%** -- the saturation that blocked this
+> work. At **`h=$1,000`** the same $238 difference reads **66.7% vs 54.2%**, so the bench
+> discriminates at the ~$250 scale. Calibrated against the live 34.8%: **h\* = $1,906 vs
+> `clone`, $1,707 vs `heavy_legacy_10c4s`** -- two independent opponents inside $200 of each
+> other, and of the margin gap above. **Screen every mirror-facing candidate at h ~ $1,800.**
+>
+> ### Also ruled out, before anyone builds a guard for it
+>
+> Shed empty at game end on 3/3 seeds, **$0** stranded inventory, **1-2 units** lost to shed
+> overflow across a whole season (`probe_leakage.py`). Terminal liquidation is clean.
+>
+> ### FOLLOW-UP 2026-08-29: milk timing measured, and THE GUARD LAYER IS EXHAUSTED
+>
+> Milk pull-forward was the named next candidate. It **has no fuel**, and neither does any
+> other guard-layer lever that could be enumerated. Full write-up:
+> [`loss-anatomy-2026-08-28.md`](analyzes/loss-anatomy-2026-08-28.md) section 7.
+>
+> | lever | measured budget | verdict |
+> |---|---|---|
+> | premium sell pull-forward | shed holds **4-30 units at dawn** on MILK/STRAWBERRY/WOOL and daily sales track it -- the route sells everything on sight | **no fuel** |
+> | idle unit -> WATER | watering adds **no** yield to one-time crops (engine); ongoing already 92.4% covered | **$0** |
+> | idle unit -> CARE | 12 uncared animal-days at the last hour | **~$0** |
+> | idle unit -> HARVEST | 291 turns, but premature harvest is a trap and the endgame shed sits at the 100 cap | rejected on mechanism |
+> | idle unit -> COLLECT_FERTILIZER | 21 turns; fertilizer realises ~$3 late | rejected |
+> | fertilizer x2 bonus capture | **244 of 264** strawberry production-days already fertilized AND watered; **zero** lost | **no fuel** |
+> | silent no-ops (rule 3's metric) | **0.3%** -- 34 of 12,494 unit-actions, both seats | **no fuel** |
+>
+> **Within rule 10 there is no $1,000 left.** The route runs at 86.9% of its own schedule's
+> engine-exact bound, 0.3% no-ops, 92.4% CARE, full fertilizer capture, zero stranded stock.
+> The remaining gap is in the **schedule**, which is what rule 10 protects.
+>
+> ### Two corrections made today, both mine to make
+>
+> * **A CLAUDE.md claim was wrong against the engine and is now fixed in place.**
+>   "One-time crops: cap on `yield_units` accumulated via watering" -- not so: `_new_plant`
+>   sets `yield_units = 1` and `_daily_refresh_plants` returns at
+>   `if not cd["ongoing"]: continue`, before any yield code. Watering wheat/carrot/melon
+>   affects **survival only**. That error made an idle-hand watering guard look worth ~$17k.
+> * **My own idle-budget probe read the wrong state.** `probe_idle_standing.py` reported
+>   WATER 37 / CARE 21 / HARVEST 291 from `env.steps`; at **agent-call time** the tile under
+>   an idle unit is watered-PLANT 484x, None 76, empty PASTURE 68, LOCKED 19, and unwatered
+>   plants or uncared animals **zero**. Caught by `bench_field.warn_if_could_not_vary`
+>   flagging the built candidate as byte-identical -- rule 6 working as designed.
+>
+> ### W-1 RAN: the inventory was NOT closed (9 -> 23 tables), but the gate still rejects
+>
+> **Analysis:** [`route-inventory-reopened-2026-08-29.md`](analyzes/route-inventory-reopened-2026-08-29.md)
+>
+> The 2026-08-27 "24 notebooks, 9 distinct tables, closed" verdict described **what had been
+> downloaded**, not what exists. A refreshed competition listing (33 sources pulled) plus
+> **four scanner defects fixed** took it to **85 tables found, 23 distinct**:
+>
+> | defect | what it hid |
+> |---|---|
+> | globbed `*.ipynb` only | script-type kernels -- 5 of 33 sources |
+> | payload split into hundreds of short quoted chunks | **all four kaitofukami notebooks** (v48, 126 votes) |
+> | an extra `(` between `b85decode(` and the literal | same family |
+> | decoded blob is a JSON map of route name -> table | `_V48_ROUTES`, the routes themselves |
+>
+> **kaitofukami runs SIX routes behind a router** where we run two behind a day-7 latch --
+> an architectural difference, profiled but not benched.
+>
+> ### The specified target exists, and is a clear NO-GO
+>
+> `boatlee_v14_mel24` (melon 24 / strawberry 42) -- the melon-flood-plus-strawberry-42
+> package the loss anatomy said no table carried. 144 episodes, integrity 48/48:
+> **0W-8L against BOTH melon-light opponents** (-$12,753 / -$12,638) and less than half the
+> shipped heavy margin (+$12,893 vs +$29,420). Rule 9's shape again -- **a profile is not a
+> package**, and matching the acreage does not inherit the result.
+>
+> ### `frontier_v156` -- the strongest candidate ever benched here, and still REJECTED
+>
+> evelyn3976's Frontier V156 pair (melon 11 / strawberry 41 / **carrot 20**). 216 episodes,
+> integrity 108/108: **melon-LIGHT 83.3% vs shipped's 44.4% (+38.9pp)**, +$4.8k-$7.1k margin
+> where shipped is negative, and zero heavy games lost in 72 episodes.
+>
+> `bench_field` **suppressed** the composition-weighted headline (no informative heavy
+> opponent -- all six lose by $17k-$38k). So `bench_mirror_handicap.py` was extended to the
+> heavy bucket with `--target-rate 0.747`: calibrated **h\* = $17,205-$32,188, median
+> $18,300**. At that handicap:
+>
+> | field mix | h=$10k | **h=$20k** | h=$30k |
+> |---|---|---|---|
+> | current band (72% heavy) | frontier +4.9pp | **shipped -1.5pp** | shipped -4.7pp |
+> | top band (37% heavy) | frontier +22.2pp | **frontier +19.1pp** | frontier +17.5pp |
+>
+> The two mixes **disagree in sign** at the calibrated handicap. The pre-committed kill
+> condition ("must beat shipped at BOTH mixes") therefore **rejects it**. The heavy
+> regression is monotonic in opponent strength (-5.6 / -13.9 / -18.1pp) and its mean margin
+> slip is **-$3,531** -- just beyond the -$2,132..-$2,965 band that took 55784274 from 62.0%
+> to 41.0% live.
+>
+> **What the reject says:** `frontier_v156` is a **top-band build** -- a wash in the band we
+> are in, much better above ~1700. That is the same bind as melon-12, a different corner of
+> the same RPS triangle. It does not escape the ceiling.
+>
+> ### W-2a REVERSED THE REJECT: frontier_v156 CLEARS the gate -- GO
+>
+> The -13.9pp heavy regression that drove the reject was measured on **6 seeds x 6
+> opponents**. Re-measured at **12 seeds x 12 opponents = 576 episodes**, integrity 288/288:
+>
+> | heavy bucket, frontier - shipped @ h=$20k | gap | +/- sem |
+> |---|---:|---:|
+> | 6 seeds x 6 opponents *(the run that drove the reject)* | **-13.9pp** | 5.8 |
+> | 12 seeds x the SAME 6 opponents | -6.9pp | 4.7 |
+> | 12 seeds x 9 opponents | **-3.2pp** | 5.0 |
+>
+> It halves on more seeds and shrinks again on more opponents. **-3.2 +/- 5.0pp is not
+> separable from zero**, 4 of 9 opponents favour frontier, and the heavy margin gap is
+> -$1,087 on ~$27,600 (-3.9%). Meanwhile the light bucket got BIGGER:
+>
+> | bucket | shipped | frontier_v156 | delta |
+> |---|---:|---:|---:|
+> | LIGHT win rate (3 opponents, n=24 each) | 27.8% | **88.9%** | **+61.1pp** |
+> | LIGHT mean margin | -$2,060 | **+$6,803** | **+$8,863** |
+> | HEAVY win rate @ h=$20k (9 opponents) | 70.4% | 67.1% | -3.2pp |
+>
+> Calibrated h\* = $15,541-$24,184 (median ~$20,500), so h=$20k is the justified column.
+> Composition-weighted, **frontier wins BOTH mixes at every handicap**: current band
+> +13.7 / +11.9 / +4.1pp, top band +37.8 / +37.0 / +33.2pp. **The pre-committed gate is met.**
+>
+> ### What went wrong, so it is not repeated
+>
+> Not a bad inference from good data -- a confident inference from **six seeds**. The bench
+> had already printed the warning (`composition-weighted headline: SUPPRESSED`) and I
+> reconstructed one by hand instead of reading the suppression as "this run cannot answer the
+> question yet". **A gate scored on a hand-assembled weighting needs its sample size checked
+> before the verdict is written.**
+>
+> ### RECOMMENDATION: submit frontier_v156, keep shipped in the second slot
+>
+> `docs/spec.md` section 4 makes this close to free, which the earlier "protect and stop"
+> mis-priced: **5 submissions/day**; **only the latest 2 are active -- in matchmaking AND
+> final evaluation -- and the leaderboard displays the best-scoring one**; "financial risk:
+> none". Holding both means our rank is `max(shipped, frontier)`: downside is bounded to
+> rating noise and slower convergence, not to rank.
+>
+> That two-slot rule is also the correct form of "blend them". An in-agent step-0 mixture is a
+> **linear** interpolation between two pure strategies and can never beat the better one; two
+> active submissions are scored on the **max**. The nonlinearity is in the slot mechanic, not
+> the agent. Hand-blending shipped with frontier is impossible anyway -- they diverge at
+> **day 1** (melon 20 vs 11), so there is no shared prefix to put a selector inside.
+>
+> Live is also the only instrument that can rank the heavy bucket: every local heavy opponent
+> loses 24W-0L at h=0.
+>
+> ### Still open
+>
+> * **W-2b: port kaitofukami v48's SIX-route package with its router**
+>   (`v48.fast_route_router`, 5,490 bytes, reads `unlocked_shops`; YARN_STORE x7,
+>   FARMERS_MARKET x5, PET_CAFE x2). Its routes diverge at steps 88 / 120 / 153 / 185 / 216 --
+>   **five staged decisions** against our one at step 168. frontier_v156 is a 2-route build
+>   from that family's profiles, i.e. what we benched is a fragment of a larger system.
+> * The heavy regression is **not shown to be zero**, only not detectable at n=9.
+> * The light opponents are family-provenance; what supports them is that they reproduce a
+>   known live result (we lose that bucket live at 19.0%, locally at 27.8%).
 
 > ## THREE IMPROVEMENT LINES OPENED AND ALL THREE MEASURED SHUT (2026-08-27)
 >

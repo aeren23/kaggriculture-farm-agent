@@ -1,0 +1,5 @@
+# Adopted agent packages are byte-exact artifacts: their provenance is a sha256 recorded
+# in the source notebook's own assert (agent_v48/README.md section 1). Any line-ending
+# translation would silently break that hash on checkout, so git must not touch them.
+agent_v48/main.py -text
+docs/research/route_tables/*.b85 -text
