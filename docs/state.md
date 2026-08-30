@@ -3,7 +3,76 @@
 > Overwritten on each update - reflects current status only, not history.
 > For historical record, see `docs/project_log.md`.
 
-**Last updated:** 2026-08-29
+**Last updated:** 2026-08-31
+
+> ## THE BENCH MEASURES A DIFFERENT GAME (2026-08-31)
+>
+> **Analysis:** [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
+> · **Scripts:** [`research/field_scan_2026-08-31/`](research/field_scan_2026-08-31/README.md)
+> · **Submitted 2026-08-29:** `agent_v48` (pristine). `agent_route` held in slot 2.
+>
+> ### The one number
+>
+> The shipped build sells **3,943 units live and 3,969 local** -- 0.7% apart, product by
+> product -- and banks **$85,345 live against $105,824 local**. Nothing is lost in
+> production, logistics or execution. **The entire $15.6k inflow gap is realized price.**
+>
+> | product | LIVE min | LOCAL min | LIVE end | LOCAL end |
+> |---|---:|---:|---:|---:|
+> | strawberry | **1** | **120** | 52 | 188 |
+> | wool | **1** | **96** | 82 | 237 |
+> | milk | **1** | 6 | 1 | 75 |
+> | wheat | 25 | 25 | 42 | 48 |
+> | carrot | 35 | 35 | 56 | 42 |
+>
+> WHEAT and CARROT -- the goods that cannot crash -- read **identically** in both regimes.
+> That is the internal control: the instrument works, the **contention** is missing.
+>
+> ### No local opponent reproduces live, and our most "realistic" ones are the worst
+>
+> | opponent | our final | straw min | wool min | milk min |
+> |---|---:|---:|---:|---:|
+> | mirror (`agent_route`) | 105,824 | 120 | 178 | 6 |
+> | `agent_v48` | 137,146 | 112 | 158 | 108 |
+> | `field_*` (verbatim live replays) | **132k-145k** | 110-120 | 166 | 136-160 |
+> | **LIVE** | **85,345** | **1** | **1** | **1** |
+>
+> Against the opponents built from real live replays we bank **1.67x** the live figure. A
+> recorded stream replayed into a different world under-produces, so it under-floods the
+> shared market. **The more faithful the opponent's provenance, the less faithful the
+> market it creates.** This explains bench saturation, the need for a handicap curve, and
+> 55784274's 16W-0L local / 1279.7 live.
+>
+> ### What this does and does not invalidate
+>
+> **Undetermined, not wrong** -- any conclusion whose sign depends on the realized price of
+> STRAWBERRY / WOOL / MILK / MELON: the strawberry-portfolio work, P-2, P-3, W-3's melon
+> analysis, melon-20 vs melon-12, and **the 864-episode v48 evaluation**.
+> **Unaffected** -- WHEAT, CARROT, crew, plant/animal health, no-op rates: identical in
+> both regimes.
+>
+> ### The field, measured (and what it says about adoption)
+>
+> Top-10 cut **~2,820**, #1 is **3,023**. We are **rank 1,784 at 1,439**. In a common
+> recent window, v48's route family reads median **1,865 / max 2,372**; ours reads
+> 1,790 / 1,910. **v48 is a real but bounded upgrade and cannot reach top-10.**
+> "Be more reactive" is refuted: median first divergence is turn **136 in every rating
+> band** (an engine information horizon), and the current top-3 all open with a **single
+> fixed day**, exactly as we do -- while running **three different portfolios**
+> (melon 11/13/18, carrot 0/7/18). There is no single top recipe to copy.
+>
+> ### NEXT -- in this order, and the first one gates the rest
+>
+> 1. **Build the contested-market bench.** Inject a calibrated exogenous supply schedule
+>    into the shared market until local `price_min`/`price_end` reproduce the live
+>    distribution. **Acceptance gate: reproduce our own live $85,345 from our own shipped
+>    build.** An instrument that cannot reproduce a known answer cannot be trusted on an
+>    unknown one. Touches no recorded route, so rule 10 does not apply.
+> 2. **Re-decide the portfolio in the correct regime.** Premium acreage has only ever been
+>    priced where premium cannot crash. Rule 10 still binds: the answer tells us which
+>    package to source, not which cells to edit.
+> 3. **Re-run the endgame levers (P-2, P-3).** Both were measured in the uncontested
+>    market, so both are undetermined rather than closed.
 
 > ## W-2b DONE: kaitofukami v48 adopted whole, and it BEATS everything we have (2026-08-29)
 >
