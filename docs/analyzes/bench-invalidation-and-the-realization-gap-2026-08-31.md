@@ -1,5 +1,69 @@
 # The bench measures a different game: the price-realization gap
 
+> # !! SECTIONS 0 and 4-9 ARE RETRACTED (2026-08-31, same day)
+>
+> **Every local measurement in this document was run under a bare `python` that resolves to
+> kaggle-environments 1.32.4, not the pinned live 1.32.7 in `.venv`.** `bench_field.py` has
+> always guarded that; the code written for this analysis did not. The guard now exists in
+> `contested_market.py` and raises at import.
+>
+> The premium products' *price parameters* are identical across those versions, which is why
+> the error was not obvious -- but 1.32.4 defaults `townCenterSellInterval` to 12 rather than
+> 24, **doubling MELON's only sink**, and predates the shop-unlock-with-replacement change
+> that drives YARN_STORE and therefore WOOL.
+>
+> ### What the numbers actually are, on 1.32.7
+>
+> | | claimed here (1.32.4) | actual (1.32.7) |
+> |---|---|---|
+> | our bank, local mirror | $105,824 | **$78,594** |
+> | vs live $85,345 | bench overstates 24% | bench **understates 7.9%** |
+> | strawberry floor, local | 120 | **11** (live 1) |
+> | milk floor, local | 6 | **1** (live 1) |
+> | melon floor, local | 1 | **1** (live 1) |
+> | baseline price MAE | 84.1 | **26.2** |
+> | `field_*` overstatement | 1.67x | **1.18-1.29x** |
+>
+> **The headline thesis -- "the local market cannot crash premium goods" -- is false on the
+> correct engine.** Strawberry, milk and melon all essentially match live. Only **WOOL** is
+> genuinely uncontested locally (81 against a live 1).
+>
+> ### What is unaffected
+>
+> **Sections 1, 2 and 3 stand in full.** They are computed from the live episode dataset and
+> live replays and contain no local run: the leaderboard position, the route-family rating
+> analysis (v48's family median 1,865 / max 2,372 against a 2,820 top-10 cut), the
+> action-stream hash validation (32/32 matches), the top-3 profiles, and the finding that the
+> top is no more reactive than we are. **The conclusion that adopting v48 cannot reach top-10
+> is unchanged.**
+>
+> One measurement from the retracted half also survives, because it reads the same on both
+> engines: **our own SELL volume is constant** -- 3,943 live, 3,971 mirror, 3,960 against
+> v48, and identical product by product (wheat 1,138, melon 120, strawberry 254, carrot 15).
+> A recorded route produces what it produces; only the price environment varies.
+>
+> ### What replaces the thesis
+>
+> The bench's real defect is **opponent strength, not market mechanics**. On 1.32.7:
+>
+> | opponent | our bank | **their bank** |
+> |---|---:|---:|
+> | mirror (`agent_route`) | 78,594 | 91,189 |
+> | `agent_v48` | 91,434 | 86,912 |
+> | `field_*` (five, recorded from live opponents) | 100-110k | **72-77k** |
+> | **LIVE (n=60)** | **85,345** | **~91,800** |
+>
+> The `field_*` opponents bank ~20% below the live field, which inflates our own bank by
+> 18-29%. **Live sits between the mirror and v48**, and the mixture weight is
+> over-determined rather than fitted: 0.526 from the final bank, 0.524 from gross inflow --
+> two independent quantities agreeing to 0.002. An equal-weight two-opponent panel therefore
+> reproduces the live economy with no free parameter, which is what
+> `docs/research/bench_opponent_panel.py` now does. The contested-market shim is **withdrawn**;
+> applying it on 1.32.7 makes the fit worse (curve MAE 6,551 -> 11,647), exactly as it should
+> once the gap it closed turns out to be an artefact.
+
+---
+
 **Date:** 2026-08-31 · **Agent:** Claude Code
 **Data:** `georgymamarin/kaggriculture-episodes` refreshed 2026-08-29 (66,132 public
 episodes, 131,145 seat-rows, 6,775 teams); `docs/web-search/top5_replays/` (71 replays of

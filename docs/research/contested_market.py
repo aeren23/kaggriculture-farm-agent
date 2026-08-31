@@ -1,8 +1,32 @@
 #!/usr/bin/env python3
 """Exogenous supply shim: make the local shared market as contested as the live one.
 
-Why this exists
----------------
+!! WITHDRAWN 2026-08-31 -- DO NOT USE FOR DECISIONS. The premise below is wrong.
+==============================================================================
+The gap this module was built to close was measured under a bare `python` that resolves
+to kaggle-environments **1.32.4**, not the pinned live **1.32.7**. Re-measured on 1.32.7,
+the shipped build against a mirror reads final **$78,594 against a live $85,345** -- the
+local bench *understates* our bank by 7.9% rather than overstating it by 24% -- and the
+baseline prices read STRAWBERRY **11/51**, MILK **1/1**, MELON **1/31** against live
+1/52, 1/1, 1/28. The market is already contested on the correct engine; only WOOL is not
+(81 against a live 1). Applying the fitted schedule on 1.32.7 makes the fit *worse*
+(curve MAE 6,551 -> 11,647), which is exactly what should happen once the gap turns out
+to be an artefact.
+
+What actually differs from live on 1.32.7 is **opponent strength, not market mechanics**:
+the `field_*` opponents bank $72k-$77k where live opponents bank ~$91,800, and against
+them our bank reads $100k-$110k. The mirror reproduces the live *opponent* bank to within
+$600 and `agent_v48` reproduces the live *price vector* almost exactly. The fix is an
+opponent panel, not a supply shim.
+
+The machinery here is sound and both of its controls passed -- an empty schedule
+reproduces the unpatched engine byte-for-byte, and never-injected goods show zero drift --
+so it is kept rather than deleted, in case a genuine contention question ever needs it.
+The engine gate below now makes the original mistake impossible.
+See `docs/analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md` section 0.
+
+Why this exists (the withdrawn rationale, kept for the record)
+--------------------------------------------------------------
 `docs/analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md` measured that our
 shipped build sells the *same units of the same goods* live and local -- 3,943 vs 3,969,
 0.7% apart, product by product -- and banks **$85,345 live against $105,824 local**. The
@@ -42,6 +66,22 @@ import contextlib
 from dataclasses import dataclass
 
 from kaggle_environments.envs.kaggriculture import kaggriculture as kg
+
+# --- engine version gate -------------------------------------------------------------
+# This module calibrates against LIVE market prices, so it is only meaningful on the live
+# engine. `bench_field.py` carries the same check; this one exists because the first
+# calibration pass was run under a bare `python` that resolves to kaggle-environments
+# **1.32.4**, not the pinned 1.32.7 in `.venv`. The premium products' price parameters
+# happen to be identical across those versions, but 1.32.4 defaults
+# `townCenterSellInterval` to 12 rather than 24 -- doubling MELON's only sink -- and
+# predates the shop-unlock-with-replacement change that drives YARN_STORE, and therefore
+# WOOL. A calibration fitted there does not transfer. Failing at import is the only place
+# that reliably stops it, since every consumer of this module inherits the check.
+if not hasattr(kg, "HINGE_GAIN"):
+    raise SystemExit(
+        "contested_market: engine is NOT 1.32.7 (no HINGE_GAIN). "
+        "Run with .venv/Scripts/python.exe -- a bare `python` may resolve to 1.32.4."
+    )
 
 # Products the engine prices. Imported rather than re-listed so a package upgrade that
 # adds a product cannot silently leave this module validating against a stale set.

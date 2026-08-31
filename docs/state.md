@@ -5,6 +5,77 @@
 
 **Last updated:** 2026-08-31
 
+> ## THE 2026-08-31 BENCH THESIS WAS AN ENGINE-VERSION ARTEFACT -- RETRACTED AND REPLACED
+>
+> **Analysis:** [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
+> (sections 0 and 4-9 retracted in place; **1-3 stand**)
+> · **Plan:** [`step11-contested-market.md`](plans/step11-contested-market.md)
+> · **Instrument:** [`bench_opponent_panel.py`](research/bench_opponent_panel.py)
+>
+> Every local measurement taken on 2026-08-31 ran under a bare `python` resolving to
+> kaggle-environments **1.32.4**, not the pinned live **1.32.7**. `bench_field.py` had always
+> guarded this; the new code did not. `contested_market.py` now **raises at import** if
+> `HINGE_GAIN` is absent, so it cannot recur.
+>
+> | | claimed (1.32.4) | actual (1.32.7) |
+> |---|---|---|
+> | our bank, local mirror | $105,824 | **$78,594** |
+> | vs live $85,345 | overstates 24% | **understates 7.9%** |
+> | strawberry / milk / melon floor, local | 120 / 6 / 1 | **11 / 1 / 1** (live 1 / 1 / 1) |
+> | baseline price MAE | 84.1 | **26.2** |
+> | `field_*` overstatement | 1.67x | **1.18-1.29x** |
+>
+> **"The local market cannot crash premium goods" is false on the correct engine.** Only
+> **WOOL** is genuinely uncontested locally (81 against a live 1). The contested-market shim
+> is **withdrawn** -- on 1.32.7 it makes the fit worse (curve MAE 6,551 -> 11,647).
+>
+> ### What replaces it: the defect is opponent STRENGTH, not market mechanics
+>
+> | opponent | our bank | **their bank** |
+> |---|---:|---:|
+> | mirror (`agent_route`) | 78,594 | 91,189 |
+> | `agent_v48` | 91,434 | 86,912 |
+> | `field_*` (five, recorded from live opponents) | 100-110k | **72-77k** |
+> | **LIVE (n=60)** | **85,345** | **~91,800** |
+>
+> The `field_*` set banks ~20% below the live field and inflates our own bank 18-29%. **Live
+> sits between the mirror and v48**, and the mixture weight is over-determined rather than
+> fitted: **0.526** from the final bank, **0.524** from gross inflow -- two independent
+> quantities agreeing to 0.002.
+>
+> ### W-1b: the equal-weight opponent panel, no free parameter
+>
+> | arm | d10 | d15 | d20 | d25 | final | opp | curve MAE |
+> |---|---:|---:|---:|---:|---:|---:|---:|
+> | mirror | 14,712 | 19,503 | 33,466 | 63,942 | 78,594 | 91,189 | 6,551 |
+> | v48 | 15,174 | 21,872 | 50,460 | 74,676 | 91,434 | 94,901 | 3,255 |
+> | **PANEL** | 15,126 | 19,734 | 43,770 | 71,533 | **83,996** | 94,901 | **2,204** |
+> | LIVE | 15,809 | 24,052 | 47,336 | 70,431 | 85,345 | 91,800 | - |
+>
+> Final within **1.6%** of live, opponent bank within **3.4%** -- and the opponent bank is
+> out of sample, since the mixture was set by our own bank and inflow. **Residual: day 15
+> reads 18% low and both arms are low there**, so no mid-season claim should lean on it.
+> **Caveat:** scoring `agent_v48` against this panel is partly self-play; drop that arm for
+> that comparison.
+>
+> ### Unaffected, and still the strategic picture
+>
+> Sections 1-3 of the analysis contain no local run. Top-10 cut **~2,820**, #1 **3,023**, we
+> are **rank 1,784 at 1,439**. v48's route family reads median **1,865 / max 2,372** against
+> ours at 1,790 / 1,910 -- **a real upgrade that cannot reach top-10**. The top three run
+> **three different portfolios** and are **no more reactive than we are** (median first
+> divergence turn 136 in every band; all three open with a single fixed day). Our own SELL
+> volume is constant across every regime (3,943 live / 3,971 mirror / 3,960 v48), so the
+> opponent choice decides the answer.
+>
+> ### NEXT
+>
+> 1. **W-2 re-decide the portfolio** on the panel, not the `field_*` set. Rule 10 binds: the
+>    answer names which whole package to source, never which cells to edit.
+> 2. **W-4 re-score the v48 adoption** with the v48 arm dropped.
+> 3. **The WOOL residual** is the one genuine market gap left (local 81 against a live 1) and
+>    is worth one focused look before any wool-bearing package is judged.
+
 > ## STEP 11 W-1 DONE: THE INSTRUMENT NOW REPRODUCES LIVE (2026-08-31)
 >
 > **Plan:** [`step11-contested-market.md`](plans/step11-contested-market.md)

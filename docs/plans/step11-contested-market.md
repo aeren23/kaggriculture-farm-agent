@@ -1,5 +1,24 @@
 # Step 11 — Fix the instrument, then re-decide in the correct regime
 
+> ## !! W-1 WITHDRAWN 2026-08-31 — the premise was an engine-version artefact
+>
+> The whole justification below was measured under a bare `python` resolving to
+> kaggle-environments **1.32.4**, not the pinned live **1.32.7**. On the correct engine
+> the shipped build against a mirror reads final **$78,594 against a live $85,345** — the
+> bench **understates** our bank by 7.9%, it does not overstate it by 24% — and baseline
+> prices read STRAWBERRY **11/51**, MILK **1/1**, MELON **1/31** against live 1/52, 1/1,
+> 1/28. The market is already contested; only **WOOL** is not (81 against a live 1).
+> Applying the fitted shim on 1.32.7 makes the fit *worse* (curve MAE 6,551 → 11,647).
+>
+> **What is actually wrong with the bench is opponent strength, not market mechanics.**
+> The `field_*` opponents bank **$72k–$77k** where live opponents bank **~$91,800**, and
+> against them our bank reads **$100k–$110k** (1.18–1.29× live, not 1.67×). The mirror
+> reproduces the live *opponent* bank to within **$600**; `agent_v48` reproduces the live
+> *price vector* almost exactly. That points at an opponent panel, which is W-1b.
+>
+> `contested_market.py` keeps its machinery (both controls passed) and now **raises at
+> import** if the engine is not 1.32.7, so the original mistake cannot recur.
+
 **Opened:** 2026-08-31 · **Basis:**
 [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](../analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
 
@@ -21,7 +40,8 @@ build or adopt would be scored on the same broken instrument, which is how 55784
 
 | work | state | gate |
 |---|---|---|
-| **W-1** build + calibrate the contested-market shim | **DONE 2026-08-31 — gate passed** | curve MAE $919, price MAE 1.8 |
+| **W-1** build + calibrate the contested-market shim | **WITHDRAWN 2026-08-31 — wrong engine** | premise refuted on 1.32.7 |
+| **W-1b** rebuild the opponent panel to reproduce live | **open, replaces W-1** | reproduce live bank AND opponent bank |
 | **W-2** re-decide the portfolio in the correct regime | **unblocked** | two configurations, rule 7 |
 | **W-3** re-run the endgame levers (P-2, P-3) | **unblocked** | undetermined, not closed |
 | **W-4** re-score the v48 adoption | **unblocked** | it was decided on the broken bench |
