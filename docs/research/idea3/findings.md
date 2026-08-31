@@ -109,3 +109,45 @@ gives that result a mechanism rather than only a scoreline.
 
 **No further production work is proposed here.** The measured recommendation is the one
 already on the table: keep v48, and put `agent_frontier` in the second slot.
+
+---
+
+## 6. Cutting the second melon wave: NO-GO, and the reason is rule 9 — my error
+
+§4 argued that 20 melon tiles against a ~70-unit sink wastes half our melon. The table shows
+the 20 arrive in two waves — **12 on day 0** (turns 8-20) and **8 on days 6-7** (turns
+162-190, seeds bought days 5-6) — so the second wave was the surgical target. The user
+waived rule 10 for this.
+
+**The edit was mechanically clean.** Hands move by relative steps and `PLANT` does not move
+a hand, so replacing `["PLANT","MELON"]` with `["PASS"]` leaves the whole later choreography
+byte-identical. A preflight confirmed the tables actually changed (melon 20 → 12), and
+health was untouched in every arm.
+
+| arm | our bank | opp bank | margin | W-L-T | plost | alost |
+|---|---:|---:|---:|---|---:|---:|
+| baseline | 84,498 | 92,571 | 0 | 9-15-8 | 1 | 0 |
+| `cut_wave2` (plants + seeds) | 80,906 | 91,753 | **−6,164** | **1-31-0** | 1 | 0 |
+| `cut_plants_only` (seeds wasted) | 75,154 | 77,845 | −9,126 | 1-31-0 | 1 | 0 |
+
+Paired by episode: **−$1,870** and **−$3,962**. 8 seeds × 96 episodes, both seats, panel.
+
+**This is not the rule-10 failure mode.** `plost` and `alost` are identical across all three
+arms, so no dependent term broke. The edit did exactly what it was designed to do and the
+result is simply that the second melon wave **pays**.
+
+> **My reasoning was rule 9's error, and CLAUDE.md names it as the mistake this project has
+> made most.** I read melon's ~70 units as a *season cap*. It is a **standing oversupply
+> threshold**: the town drains melon continuously — 1/day, 2 after day 10, 4 after day 20 —
+> so by the time the second wave lands on days 16-19 the market has already cleared much of
+> the first. The second wave is not arriving into a saturated market.
+
+CLAUDE.md's warning reads: *"Read the right-hand column as a standing oversupply threshold,
+never as a season cap… Misreading this column has now caused four wrong conclusions."* **This
+is the fifth**, and it was made after reading the warning.
+
+**What this settles:** the route's melon-20 is not loose change lying on the floor. Its terms
+are jointly solved, which is the substance of rule 10 rather than its letter. The melon
+difference between us and the top three is real as an observation, but it is not a defect
+that can be corrected by removing plantings — the correct package plants melon 11 *and*
+everything else that goes with it, which is what `agent_v48` and `agent_frontier` already do.
