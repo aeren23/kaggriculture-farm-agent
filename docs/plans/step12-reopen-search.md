@@ -140,3 +140,33 @@ than a clean win on disjoint seeds counts.
 It does not touch `agent_frontier` or `agent_v48`, which stay in the two submission slots
 throughout. Search is an additive line: if it produces nothing, the live position is
 unchanged.
+
+---
+
+# CLOSED 2026-09-01 — the line stops at W-1/W-2, with the cause identified
+
+Full evidence:
+[`docs/analyzes/ga-w2-the-schedule-is-incoherent-2026-09-01.md`](../analyzes/ga-w2-the-schedule-is-incoherent-2026-09-01.md).
+
+| workstream | status | outcome |
+|---|---|---|
+| W-0 attribution | **done** | banks ~$38.5k → the table above routes to "W-1 first" |
+| W-1 executor | **done, and the diagnosis it produced was wrong** | financing repaired; agent did not improve |
+| W-2 search hygiene | **done — and it answered a bigger question than it asked** | the fitness signal is measuring schedule self-collision |
+| W-3 tomato prior | **not run, and no longer needed** | W-2 answers the same worry from a stronger direction |
+
+**W-1's cash-crater diagnosis was correct as an observation and wrong as a cause.** Sells were
+repaired off hour 0 (+44%), the seed channel rebuilt (`BUY_SEED` 18 → 97), and land bought on
+the genome's own unlock days (6 / 11 instead of 15 / 17). Strawberry plantings went **4 → 5**.
+Money, seeds and land were each removed as constraints and the farm still did not appear.
+
+**W-2's finding:** of 517 scheduled plantings, **274 (53%) target a tile still holding a
+standing crop the schedule itself planted**, 169 (33%) sit in a locked quadrant, and only
+**54 (10%)** are plantable on their scheduled day. `compile_spec` sizes the `HIRE` curve from a
+workload model but never clamps the planting schedule against tile occupancy. So GA fitness
+largely measures how badly a genome collides with itself.
+
+**Recommendation, taken:** stop here rather than spend the remaining month before the
+2026-09-30 deadline making `compile_spec` lifetime-aware (~2 weeks, payoff bounded but
+unknown). `agent_v48` and `agent_frontier` are both live; this line was never a submission
+path and is now a recorded negative result with a mechanism.

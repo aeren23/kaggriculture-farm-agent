@@ -1668,3 +1668,57 @@
 * **Files Affected:** created `agent_frontier/submission.tar.gz` (gitignored); edited `agent_frontier/README.md` (status banner), `docs/state.md` (new top banner), `docs/project_log.md`.
 * **Details/Decisions:** Bundle built as `tar -czf submission.tar.gz main.py` from within `agent_frontier/`, matching the archive layout used for the prior `agent_route` submission (`main.py` at the archive root). **23,109 bytes.** Verified three ways: extracted copy's sha256 (`2436d0c27891d0dab8a08f44f4e4b6fafdfedac904f34eeaf540b2dc11797222`) matches both the staged git blob and the working copy exactly; `env.run()` from a neutral working directory (neither the repo root nor the extraction directory) reaches `DONE` against both `random` ($149,979) and `starter` ($187,858); archive size 0.022 MiB against the 100 MiB limit. **The decision to submit is the user's**, recorded explicitly in `agent_frontier/README.md` and `docs/state.md`: `agent_frontier` goes into the second slot, `agent_v48` stays in the first, and this is a floor -- the user's own words were that this is not "kullanmaya devam" as-is but a baseline to develop from, with top-10 still the stated goal. `docs/state.md`'s banner was rewritten to also fold in the last several sessions of work that had not yet been reflected there: the production-arc closure (five probes, all lost, none a rule-10 dependent-term break) and the adoption-ceiling correction (family fingerprinted to `agent_frontier`'s opening holds ranks #4/#5 on the live board, not capped near 2,372 as previously reported).
 * **Issues & Resolutions:** None -- packaging followed the same three-part validation discipline established for `agent_route`'s and (informally) `agent_v48`'s bundles, and every check passed on the first attempt.
+
+---
+
+## 2026-09-01 — Island-GA line closed: the schedule, not the money, is the ceiling
+
+**Agent:** Claude Code · **Trigger:** task completion + significant finding
+**Scope:** `docs/research/ga_w1_rebuild_market.py`, `docs/research/ga_w2_schedule_coherence.py`,
+`docs/analyzes/ga-w2-the-schedule-is-incoherent-2026-09-01.md`, `docs/plans/step12-reopen-search.md`
+
+**What was approved.** The user approved two items: (3) finishing the opponent model as a
+CV-defensible report, and (2) the parked compiler-financing work on the island-GA line.
+
+**(3) is delivered** — published as an artifact, "The Computable Opponent", covering the three
+validated components (99% day-8 classification, +36–67% supply forecast, 44/48 price-path
+cells), the negative results with the common-value explanation, and four findings withdrawn by
+their own instrumentation.
+
+**(2) is closed with a negative result and a mechanism.** Financing was repaired in three
+stages at the `compile_spec` output seam, none of them touching `scratch/ext/`:
+
+| arm | bank | land bought | plantings | strawberry |
+|---|---:|---|---:|---:|
+| stock | 38,532 | d15, d17 | 88 | 4 |
+| spread + late sells | 55,504 | d15, d17 | 80 | 4 |
+| + seed channel rebuilt (18 → 97 orders) | 51,790 | d15, d17 | 81 | 4 |
+| + end-of-day land retry (w=6) | 45,470 | **d6, d11, d14** | 90 | 5 |
+| full market-channel rebuild | 8,506 | d0, d14, d20 | 115 | 16 |
+
+Land now opens on the genome's own scheduled days and strawberry moves 4 → 5. Money, seeds and
+land were each removed as constraints; the farm did not appear.
+
+**The cause.** Of 517 scheduled plantings, classified at hour 0 of their own scheduled day:
+**274 (53%) target a tile still occupied by a standing crop the schedule itself planted**, 169
+(33%) sit in a locked quadrant, 20 (4%) lack seed, and **54 (10%)** are plantable. 80 executed.
+`compile_spec` never clamps the planting schedule against tile occupancy, so **GA fitness
+largely measures how badly a genome collides with itself** — a search-signal defect, and the
+same worry W-3 was written to test, reached from a stronger direction. W-3 is therefore retired
+unrun.
+
+**Decision.** Stop the line. Making the compiler lifetime-aware is ~2 weeks against a
+2026-09-30 deadline, with a payoff that is now bounded and legible but still unknown. W-1's
+"the executor is a 4–6× multiplier" reading is retired: the executor dispatches a wish list.
+
+**Errors made and caught this session.** (a) A blind `SELL WHEAT` ladder sold the herd's feed —
+the compiler subtracts `herd_by_day[d] + 1` from its own wheat sells for that reason; the shed
+read all-zero by day 14. Protecting wheat then moved the bank $549, so the hypothesis was wrong
+*and* immaterial. (b) Animals were counted on `kind == "ANIMAL"` tiles; they live on `PASTURE`,
+and the shed is `private["shed"]`, absent from the player-visible farm — both reads returned a
+silent zero, the same defect class as four earlier ones here. (c) Unconditional `BUY_LAND`
+retries were written as if they meant "retry until success"; the executor has an animal ledger
+that prevents exactly this for `BUY_ANIMAL` (`executor.py:80-88`) and no equivalent for land, so
+the ladder bought SE for $4,000 the genome never wanted. (d) Rule 6 caught a cumulative-count
+bug in the final probe — 6 executed plantings against a known 80, because the count read only
+the last frame; fixed before the number was used.
