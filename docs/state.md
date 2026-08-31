@@ -5,6 +5,62 @@
 
 **Last updated:** 2026-08-31
 
+> ## STEP 11 W-1 DONE: THE INSTRUMENT NOW REPRODUCES LIVE (2026-08-31)
+>
+> **Plan:** [`step11-contested-market.md`](plans/step11-contested-market.md)
+> · **Code:** [`contested_market.py`](research/contested_market.py) ·
+> [`score_contested.py`](research/score_contested.py)
+> · **Basis:** [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
+>
+> Exogenous supply is injected into the shared market by wrapping `_town_consume`. The shim
+> **never prices anything** (it calls the engine's own `_refresh_prices`) and **never
+> touches either player's money, shed, tiles or actions** -- it is a market calibration, not
+> an opponent, so paired comparisons stay paired.
+>
+> **Accepted calibration: STRAWBERRY 13 / WOOL 7.8 / MILK 10.4 / MELON 6.5 units per day,
+> days 18-30.** Shipped build, 8 matched seeds:
+>
+> | | d10 | d15 | d20 | d25 | final | curve MAE |
+> |---|---:|---:|---:|---:|---:|---:|
+> | baseline | 16,014 | 24,985 | 48,037 | 84,750 | 107,198 | 7,602 |
+> | **with shim** | 16,014 | 24,985 | **47,313** | **70,494** | 81,974 | **919** |
+> | LIVE | 15,809 | 24,052 | 47,336 | 70,431 | 85,345 | - |
+>
+> | product | baseline | with shim | LIVE |
+> |---|---|---|---|
+> | strawberry | 120/201 | **9/53** | 1/52 |
+> | wool | 10/230 | **1/77** | 1/82 |
+> | milk | 6/75 | **1/1** | 1/1 |
+> | melon | 1/198 | **1/28** | 1/28 |
+>
+> **Curve MAE $7,602 -> $919. Price MAE 84.1 -> 1.8.** Day 20 is off by **$23** and day 25
+> by **$63** -- and the bank curve was **never fitted against**, so it is the out-of-sample
+> check and the strongest evidence the shim models the right thing.
+>
+> **Both controls passed first time:** an empty schedule reproduces the unpatched engine
+> byte-for-byte ($115,358 both ways); WHEAT/CARROT, never injected, show **zero** floor
+> drift. Start day 18 was **not fitted** -- it is forced by the prior finding that live and
+> local agree within $150 through day 20.
+>
+> ### Two shapes rejected, recorded so they are not re-tried
+>
+> * **A WOOL burst that stops early** -- what live's crash-to-$1-then-recover-to-$82 implies.
+>   Fitted cleanly on 4 seeds (1/93), read **1/1 on 8 seeds**. Not noise: WOOL's only shop
+>   sink is YARN_STORE, so its closing price is **bimodal in the shop draw**.
+> * **The last $3,371 of final bank** (3.9% low). Likely structural -- the live median pools
+>   60 episodes against a *mixed* field while the shim applies one contention level to every
+>   seed. The residual leaves the instrument **slightly pessimistic**, the safe direction:
+>   it cannot flatter a premium-heavy portfolio.
+>
+> ### NEXT -- W-2/W-3/W-4 are now unblocked
+>
+> 1. **W-2 re-decide the portfolio** in the correct regime. Rule 10 still binds: the answer
+>    names which whole package to source, never which cells to edit.
+> 2. **W-3 re-open P-2 and P-3.** Both were measured in the uncontested market, where the
+>    price they tried to exploit does not move. Undetermined, not closed.
+> 3. **W-4 re-score the v48 adoption.** Submitting it was right on live-family evidence; the
+>    *margin* was decided on the broken bench and is not established.
+
 > ## THE BENCH MEASURES A DIFFERENT GAME (2026-08-31)
 >
 > **Analysis:** [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)

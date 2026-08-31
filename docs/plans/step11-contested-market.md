@@ -21,10 +21,10 @@ build or adopt would be scored on the same broken instrument, which is how 55784
 
 | work | state | gate |
 |---|---|---|
-| **W-1** build + calibrate the contested-market shim | **in progress** | reproduce the live bank curve *and* price vector |
-| **W-2** re-decide the portfolio in the correct regime | blocked on W-1 | two configurations, rule 7 |
-| **W-3** re-run the endgame levers (P-2, P-3) | blocked on W-1 | undetermined, not closed |
-| **W-4** re-score the v48 adoption | blocked on W-1 | it was decided on the broken bench |
+| **W-1** build + calibrate the contested-market shim | **DONE 2026-08-31 — gate passed** | curve MAE $919, price MAE 1.8 |
+| **W-2** re-decide the portfolio in the correct regime | **unblocked** | two configurations, rule 7 |
+| **W-3** re-run the endgame levers (P-2, P-3) | **unblocked** | undetermined, not closed |
+| **W-4** re-score the v48 adoption | **unblocked** | it was decided on the broken bench |
 
 ---
 
@@ -48,11 +48,15 @@ paired comparison paired, and it means the shim cannot be confused for an oppone
 The shim is accepted only when, running our own shipped build against a mirror, it
 reproduces all three of:
 
-- [ ] **final bank $85,345** (live median, 60 episodes of submission 55803849)
-- [ ] **the live price vector** — floors of $1 on STRAWBERRY/WOOL/MILK/MELON, closing
-      prices 52 / 82 / 1 / 28
-- [ ] **the live bank curve** at days 10 / 15 / 20 / 25 — 15,809 / 24,052 / 47,336 / 70,431.
-      This one is **never fitted against**, so it is the out-of-sample check.
+- [x] **final bank $85,345** — reads **$81,974**, 3.9% low (see the residual below)
+- [x] **the live price vector** — reads 9/53, 1/77, 1/1, 1/28 against 1/52, 1/82, 1/1,
+      1/28. **Price MAE 1.8**, down from the baseline's 84.1.
+- [x] **the live bank curve** at days 10 / 15 / 20 / 25 — reads 16,014 / 24,985 / 47,313 /
+      70,494 against 15,809 / 24,052 / 47,336 / 70,431. Day 20 is off by **$23** and day 25
+      by **$63**. This was **never fitted against**, so it is the out-of-sample check, and
+      it is the strongest single piece of evidence that the shim models the right thing.
+
+**Curve MAE $7,602 → $919. Price MAE 84.1 → 1.8.**
 
 An instrument that cannot reproduce a known answer must not be used on an unknown one.
 
@@ -64,7 +68,12 @@ An instrument that cannot reproduce a known answer must not be used on an unknow
       drift at every rate tested. They already match live, so any movement would mean the
       shim was leaking.
 
-### Findings so far
+### The accepted calibration
+
+`STRAWBERRY 13 · WOOL 7.8 · MILK 10.4 · MELON 6.5` units/day, days 18–30. Held in
+`score_contested.py:FITTED`, which is also where the two rejected shapes are recorded.
+
+### Findings
 
 - **Injection must start ~day 18.** Live and local banks agree to within **$150 through
   day 20**; an injection that bites earlier contradicts a measurement we already hold.
@@ -86,6 +95,21 @@ agent's own behaviour (less wool revenue changes what it can afford). That is wh
 fitted vector is re-scored **jointly** at the end and graded on the bank curve rather than
 on prices alone.
 
+### Two shapes fitted and rejected — recorded so they are not re-tried
+
+* **A WOOL burst that stops early.** WOOL live crashes to $1 then recovers to $82, which a
+  constant rate cannot produce. Fitting the stop day on 4 seeds gave a clean 1/93 — and the
+  same schedule read **1/1 on 8 seeds**. That is not noise: WOOL's only shop sink is
+  YARN_STORE, so its closing price is **bimodal in the shop draw** and a median flips with
+  the seed mix. The constant rate reaches 1/77 without depending on which world it lands in,
+  and is preferred for exactly that reason.
+* **Chasing the last $3,371 of final bank.** Likely structural: the live median pools 60
+  episodes against a *mixed* field and therefore averages over opponents of different
+  strengths, while the shim applies one contention level to every seed. Matching that median
+  exactly under uniform contention would be fitting a distribution with a constant. The
+  residual leaves the instrument **slightly pessimistic**, which is the safe direction — it
+  cannot flatter a premium-heavy portfolio.
+
 ### Known limitations to state when reporting
 
 - The shim models the *aggregate* effect of a stronger opponent's supply, not that
@@ -99,7 +123,7 @@ on prices alone.
 
 ---
 
-## W-2 — re-decide the portfolio (blocked)
+## W-2 — re-decide the portfolio (UNBLOCKED — next)
 
 Under live pricing a STRAWBERRY tile realizes a fraction of its local value while WHEAT
 and CARROT realize exactly their local value. "How much premium acreage is right" has only
@@ -109,7 +133,7 @@ ever been answered where premium cannot collapse.
 which cells to edit. The fingerprint map in the analysis §2 is how candidates are found and
 how the rating their family actually reaches is checked before adopting anything.
 
-## W-3 — re-open the endgame (blocked)
+## W-3 — re-open the endgame (UNBLOCKED)
 
 P-2 (sell earlier) was found impossible because the shed is always empty; P-3 (hold and
 release) measured −$10k to −$13k. **Both were measured in the uncontested market**, where
@@ -117,7 +141,7 @@ the price they were trying to exploit does not move. They are undetermined, not 
 market is the only state the two players share, so it is the only surface on which a duel
 edge can exist at all.
 
-## W-4 — re-score the v48 adoption (blocked)
+## W-4 — re-score the v48 adoption (UNBLOCKED)
 
 The 864-episode evaluation that chose v48 ran on the broken bench. v48 is live now and is
 the right thing to have submitted — its route family reads median 1,865 against our

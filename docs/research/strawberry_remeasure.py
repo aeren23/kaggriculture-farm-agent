@@ -111,13 +111,25 @@ def play(build, opponent_path, seed, seat):
     theirs = opponent_callable(opponent_path)
     us, them = seat, 1 - seat
     while not env.done:
-        obs = dict(env.state[0].observation)
+        # BUG FOUND 2026-08-27: this used to read env.state[0].observation for OUR
+        # agent regardless of seat. When us=1 that hands our agent player 0's farm
+        # view -- it believes it IS farm 0 while the engine applies its actions to
+        # farm 1, a total seat mismatch. Banked $0 in every affected episode
+        # (tomato_planted=0, herd=0), silently invalidating half of every sample
+        # this harness produced (every seat=1 episode). Caught by an exact-repeat
+        # pattern in paired deltas (-3,+7,-10 twice), not by an exception -- the
+        # code ran without error the whole time.
+        obs = dict(env.state[us].observation)
+        shared = env.state[0].observation
+        for key, value in shared.items():
+            if obs.get(key) is None and key != "player":
+                obs[key] = value
         try:
             a_us = ours(obs, env.configuration)
         except Exception:
             a_us = dict(PASS_ACT)
         obs_them = dict(env.state[them].observation)
-        for key, value in env.state[0].observation.items():
+        for key, value in shared.items():
             if obs_them.get(key) is None and key != "player":
                 obs_them[key] = value
         try:
