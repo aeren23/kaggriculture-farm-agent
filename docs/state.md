@@ -5,6 +5,99 @@
 
 **Last updated:** 2026-08-31
 
+> ## DECISION: `agent_frontier` INTO THE SECOND SLOT -- A FLOOR, NOT THE DESTINATION (2026-08-31)
+>
+> **Packaged:** [`agent_frontier/submission.tar.gz`](../agent_frontier/README.md) -- 23,109
+> bytes, `main.py` at the archive root, contained-file sha256
+> `2436d0c27891d0dab8a08f44f4e4b6fafdfedac904f34eeaf540b2dc11797222`. Verified three ways:
+> extracted copy byte-identical, neutral-directory `env.run()` reaches `DONE` vs `random`
+> and `starter`, archive 0.022 MiB against the 100 MiB limit. **Not yet submitted --
+> submission itself is the user's action, per this project's standing risk protocol.**
+>
+> ### Why: the adoption-ceiling reading was wrong, and the correction is decisive
+>
+> **Analysis:** [`adoption-ceiling-was-wrong-2026-08-31.md`](analyzes/adoption-ceiling-was-wrong-2026-08-31.md)
+>
+> The earlier "v48/frontier families cap near 2,372, adoption cannot reach top-10" claim
+> used `rating_after` restricted to submissions with >=10 rated episodes -- a subset that
+> **tops out at 2,421** and structurally under-covers the top band (per-submission crawl
+> priority). Joining the fingerprint to teams' actual `ladder_score` instead:
+>
+> | h100 family | teams in top 100 | best board score | ranks held |
+> |---|---:|---:|---|
+> | `agent_frontier`'s opening | 6 | **2,862** | **#4, #5** |
+> | `agent_route`'s opening (shipped) | 2 | 2,832 | #7 |
+> | `agent_v48`'s opening (live now) | 29 | 2,808 | #12 |
+>
+> Top-10 cut is ~2,820. **Three of the five most common openings in the top 100 are
+> packages we already hold or ran.** This is circumstantial rather than proof of identical
+> code (family members diverge post-turn-100, but `agent_v48` diverges from itself across
+> seeds too -- the package is world-reactive, so divergence across teams in different
+> worlds is what identical copies would also look like). One detail sharpens it:
+> **`NIklitaCheporev` runs our own shipped `agent_route` opening and sits at #7 (2,832)**
+> where we scored 1,439 with that same build -- so the opening is not the differentiator,
+> the post-turn-100 behaviour is, and we hold `agent_v48`/`agent_frontier` **whole**, not
+> merely their openings.
+>
+> ### The production arc is closed, independently, and does not change this decision
+>
+> **Analysis:** [`the-schedule-is-the-constraint.md`](../docs/research/idea3/the-schedule-is-the-constraint.md)
+>
+> Five separate production-side edits were benched after the user waived rule 10 for
+> serious investigation. All five lost, none broke a dependent term (health identical to
+> baseline in every arm), so none is the classic rule-10 failure:
+>
+> | probe | paired margin |
+> |---|---:|
+> | hold strawberry, sell later | -$284 |
+> | cut the second melon wave | -$1,870 |
+> | divert the late strawberry wave to another crop | **-$24,000** |
+> | buy the 4th quadrant | -$3,987 (= the list price) |
+> | 4th quadrant + idle-hand planting | -$4,889 |
+>
+> The late-strawberry-swap result generalises: **our supply of a contested good earns us
+> revenue AND suppresses the opponent's revenue in the same good**, so reducing it loses
+> both halves. And production cannot be profitably increased either -- land, seeds and idle
+> hands are available at the 4th quadrant, but no hand is ever sent to walk there, because
+> that is choreography, which the recorded route's schedule does not carry. **The schedule
+> is squeezed from both sides.** This confirms rule 10 from five independent directions
+> rather than taking it on authority -- worth what it cost, since two of the five refuted
+> specific arguments made for editing the route.
+>
+> ### What survives, unaffected by any of the above
+>
+> The opponent model built this session is real and touches none of the closed levers:
+>
+> | piece | result | horizon |
+> |---|---|---|
+> | opponent's melon bucket, from cumulative plantings ([idea 4](../docs/research/idea4/findings.md)) | **99%** accurate | day 8 |
+> | opponent's remaining supply, from their visible board ([idea 1](../docs/research/idea1/findings.md)) | **+36..+67%** vs "assume average" | day 10-12 |
+> | price path vs persistence ([idea 2](../docs/research/idea2/findings.md)) | positive in **44/48** cells; strawberry **78%** | day 10-12 |
+>
+> All deterministic (board scan + engine's own tables/`market_price`), costing microseconds.
+> What is missing is not the model -- it is an action inside the guard layer worth attaching
+> to it, since every liquidation-side lever tried so far has been closed by the mechanism
+> above (withholding a shared good helps the opponent as much as it helps us).
+>
+> ### The decision, stated so it cannot be misread later
+>
+> **`agent_frontier` is adopted whole and unmodified -- this is a floor, not the
+> destination.** The user's explicit direction: continue serious development on top of it
+> rather than treating adoption as final. Top-10 remains the goal. The immediate next
+> question is where a genuine edge can still be built now that the liquidation-side and
+> production-side levers on the CURRENT route are exhausted -- candidates include a
+> different route family entirely (one whose schedule was built to leave room for
+> opponent-reactive planting), or resuming the search line (`island-GA`) with the
+> live-calibrated opponent panel as its fitness function instead of the stock executor that
+> made it saturate before.
+>
+> ### NEXT
+>
+> 1. User submits `agent_frontier/submission.tar.gz` into the second slot (this session
+>    does not submit, per the standing risk protocol).
+> 2. Decide which of the two development lines to open next: a new route family search, or
+>    reopening `island-GA` search against the calibrated panel.
+
 > ## THE GRAFT: ITS INPUT SIDE WORKS, ITS OUTPUT SIDE IS CLOSED ON MECHANISM (2026-08-31)
 >
 > **Brainstorm + user decisions:** [`brain-storm/2026-08-31-beyond-adoption.md`](brain-storm/2026-08-31-beyond-adoption.md)

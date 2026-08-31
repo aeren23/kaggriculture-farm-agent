@@ -1,8 +1,25 @@
 # `agent_frontier/` — evelyn3976 Frontier V156, adopted whole and unmodified
 
-**Status: CANDIDATE, gates passed, not submitted.** The live submission is `agent_v48`
-with `agent_route` in the second slot. Nothing here reaches the submission path without an
-explicit user decision.
+**Status: APPROVED FOR THE SECOND SLOT (2026-08-31), packaged, not yet submitted.**
+`agent_v48` stays in slot 1. Rank is `max(slot1, slot2)`, so this is a bet with the
+downside bounded to convergence speed, not rank. Reasoning:
+`docs/analyzes/adoption-ceiling-was-wrong-2026-08-31.md` — the family fingerprinted to
+this package's opening holds ranks **#4 and #5** on the live board (best 2,862, top-10
+cut ~2,820), which supersedes the earlier "capped near 2,372" reading (that reading used
+a corpus subset that under-covers the top band).
+
+**This is explicitly a floor, not the destination.** The user's direction after this
+submission: keep working the opponent-model line (idea1/idea2/idea4 — day-8
+classification, day-12 supply forecast, price-path forecasting) toward an action that
+survives contact with the market, rather than treating this package as final. Top-10
+remains the goal; adoption buys time and a baseline, not the answer.
+
+Packaged: `submission.tar.gz` (23,109 bytes, `main.py` at the archive root, sha256 of the
+contained file `2436d0c27891d0dab8a08f44f4e4b6fafdfedac904f34eeaf540b2dc11797222` — matches
+§1). Verified three ways: extracted copy byte-identical to the source, `env.run()` from a
+neutral working directory (neither the repo root nor the extraction directory) reaches
+`DONE` against both `random` and `starter`, and archive size is 0.022 MiB against the 100
+MiB limit.
 
 ---
 
