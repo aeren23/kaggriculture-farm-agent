@@ -15,7 +15,7 @@ bench — opponent panel, both seats, health beside margin.
 | cut melon wave 2 ([findings §6](findings.md)) | plant less melon | **−$1,870** | clean |
 | divert late strawberry ([supply-is-a-weapon](supply-is-a-weapon.md)) | change the crop | **−$24k** | clean |
 | **buy the 4th quadrant** | more land | **−$3,987** | clean |
-| **4th quadrant + idle-hand planting** | more land, use it | **−$4,889** | clean |
+| **4th quadrant + idle-hand planting** | more land, use it | **−$21,986** | **plost 1 → 21, alost 0 → 8** |
 | throughput gap ([findings §0](findings.md)) | — | **no gap exists** | — |
 
 **Not one of these is a rule-10 dependent-term break.** `plost` and `alost` are identical to
@@ -29,14 +29,33 @@ baseline in every arm. Each edit did exactly what it was designed to do, and eac
 Adding HIGH's third parcel to LOW costs **−$3,987 against a list price of $4,000**. That is
 the whole effect: the land is bought and **returns nothing**.
 
-Adding an idle-hand planter on top costs a further ~$900, and `plost` stays at **1** — so it
-is not rule 3's same-day-watering trap. The extra loss is exactly the wasted seed orders
-(40 orders × 2 wheat × $10 = $800). **The guard planted almost nothing.**
+> **CORRECTED 2026-08-31.** This section first reported the planter arm at **−$4,889** with
+> `plost` unchanged, and concluded "the guard planted almost nothing because the route never
+> sends a hand to the new land". **That was a null test, not a measurement.** The guard read a
+> unit's position as `unit.get("position")`, but `farm["farmer"]` is a plain `[x, y]` list, so
+> every call raised and the guard's own `except Exception` returned the base action — it never
+> fired once. Found while instrumenting the island-GA executor
+> ([`ga-w1-executor-diagnosis-2026-08-31.md`](../../analyzes/ga-w1-executor-diagnosis-2026-08-31.md) §4).
 
-The mechanism is simple once stated: **the route never sends a hand to the new land.** An
-idle hand can only plant where it is standing, and it is standing among the occupied tiles of
-quadrants 1–3. It also explains HIGH's own behaviour — it pays $4,000 and plants two more
-tiles, because its choreography barely reaches there either.
+Re-run with the position read corrected, the planter **does** fire, and it fails in exactly
+the way this bench's header predicted:
+
+| arm | our bank | opp bank | paired margin | plost | alost |
+|---|---:|---:|---:|---:|---:|
+| baseline | 84,498 | 92,571 | — | 1 | 0 |
+| `land4` | 83,536 | 87,396 | **−$3,987** | 1 | 0 |
+| `land4_plant` | 66,217 | 92,368 | **−$21,986** | **21** | **8** |
+
+**`plost` 1 → 21 and `alost` 0 → 8.** A new planting starts at `consecutive_unwatered = 1`,
+the crew is already ~96% utilised, and the script moves that hand on the next turn — so the
+tile WEEDs at the next day boundary. The guard manufactures weeds rather than tiles, and the
+collateral reaches the herd.
+
+The conclusion is unchanged and its mechanism is now the right one: **the limit is not
+reachability, it is watering capacity.** A hand can reach the new land and plant on it; what
+does not exist is a hand free to come back and water it. That is the same mechanism that
+killed the strawberry expansion in `simulation-results-strawberry-portfolio.md`, and it is a
+property of the schedule rather than of the guard layer.
 
 ## 2. The conclusion
 
