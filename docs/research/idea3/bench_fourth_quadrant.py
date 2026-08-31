@@ -72,6 +72,7 @@ for _fq_t in range(300, 620, 8):
 #: insertion order, and rebinding an existing name does not move it, so without this alias
 #: the harness would silently run the unwrapped agent.
 PLANT_GUARD = """
+_FQ_PLANTED = [0]
 _FQ_BASE = kaggriculture_e283_agent
 
 
@@ -92,12 +93,16 @@ def kaggriculture_e283_agent(obs):
         tiles = farm.get("tiles") or []
         acts = dict(action)
         hands = list(acts.get("hands") or [])
+        # A unit IS its [x, y] position: `farm["farmer"]` is `[4, 4]`, not a dict with a
+        # "position" key. The first version called `.get("position")` on that list, which
+        # raises, and the guard's own `except Exception` swallowed it -- so the planter
+        # never fired even once and the arm measured "4th quadrant + wasted seeds" rather
+        # than "4th quadrant + idle-hand planting". Corrected 2026-08-31.
         units = [("farmer", farm.get("farmer"))]
         units += [(i, h) for i, h in enumerate(farm.get("hands") or [])]
-        for key, unit in units:
+        for key, pos in units:
             if budget <= 0:
                 break
-            pos = (unit or {}).get("position")
             if not isinstance(pos, (list, tuple)) or len(pos) < 2:
                 continue
             x, y = int(pos[0]), int(pos[1])
@@ -109,9 +114,11 @@ def kaggriculture_e283_agent(obs):
                 if (acts.get("farmer") or ["PASS"])[0] == "PASS":
                     acts["farmer"] = ["PLANT", "WHEAT"]
                     budget -= 1
+                    _FQ_PLANTED[0] += 1
             elif key < len(hands) and (hands[key] or ["PASS"])[0] == "PASS":
                 hands[key] = ["PLANT", "WHEAT"]
                 budget -= 1
+                _FQ_PLANTED[0] += 1
         acts["hands"] = hands
         return acts
     except Exception:
