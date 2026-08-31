@@ -44,6 +44,63 @@ CROP_PRODUCT = {"STRAWBERRY": "STRAWBERRY", "MELON": "MELON"}
 ANIMAL_PRODUCT = {a: spec["product"] for a, spec in kg.ANIMALS.items()}
 
 
+def project_by_day(farm, day):
+    """Same projection as `project_from_board`, but broken out by the day units arrive.
+
+    Production is attributed to the day the crop or animal yields. Turning that into
+    *market* supply assumes the holder sells on harvest, which is what the recorded routes
+    measurably do -- their shed is empty at every hour of every day (`w3-p2-timing-lever`).
+    """
+    out = defaultdict(lambda: defaultdict(int))
+    for row in farm.get("tiles") or []:
+        for cell in row:
+            if not isinstance(cell, dict):
+                continue
+            kind = cell.get("kind")
+            if kind == "PLANT":
+                crop = cell.get("crop")
+                product = CROP_PRODUCT.get(crop)
+                if product is None:
+                    continue
+                spec = kg.CROPS[crop]
+                planted = cell.get("planted_day", 0) or 0
+                held = int(cell.get("yield_units", 0) or 0)
+                if held:
+                    out[product][day + 1] += held
+                if spec["ongoing"]:
+                    raw_life = int(cell.get("max_lifespan_step", -1) or -1)
+                    lifespan_day = SEASON_DAYS if raw_life < 0 else raw_life // TURNS_PER_DAY
+                    first = planted + spec["first_yield_day"]
+                    step = max(1, spec["interval"])
+                    used = 0 if day < first else (day - first) // step + 1
+                    budget = max(0, spec["max_yield"] - used)
+                    produced = 0
+                    d = max(first, day + 1)
+                    while d <= min(lifespan_day, SEASON_DAYS) and produced < budget:
+                        out[product][d] += 1
+                        produced += 1
+                        d += step
+                else:
+                    ready = planted + spec["first_yield_day"]
+                    if ready > day:
+                        out[product][ready] += 1
+            elif kind in ("PASTURE", "COOP"):
+                animal = cell.get("animal")
+                product = ANIMAL_PRODUCT.get(animal)
+                if product is None or product not in TRACKED:
+                    continue
+                spec = kg.ANIMALS[animal]
+                placed = cell.get("placed_day", 0) or 0
+                first = placed + spec["first_yield_day"]
+                step = max(1, spec["interval"])
+                per_production = 1 + int(cell.get("pending_care_bonus", 0) or 0)
+                d = max(first, day + 1)
+                while d <= SEASON_DAYS:
+                    out[product][d] += per_production
+                    d += step
+    return out
+
+
 def project_from_board(farm, day):
     """Units of each tracked product the STANDING board will still yield after `day`.
 
