@@ -5,6 +5,78 @@
 
 **Last updated:** 2026-08-31
 
+> ## THE GRAFT: ITS INPUT SIDE WORKS, ITS OUTPUT SIDE IS CLOSED ON MECHANISM (2026-08-31)
+>
+> **Brainstorm + user decisions:** [`brain-storm/2026-08-31-beyond-adoption.md`](brain-storm/2026-08-31-beyond-adoption.md)
+> · **Idea 4:** [`research/idea4/findings.md`](research/idea4/findings.md)
+> · **Idea 1:** [`research/idea1/findings.md`](research/idea1/findings.md)
+> · **Idea 2:** [`research/idea2/findings.md`](research/idea2/findings.md) +
+> [`hold-policy-nogo.md`](research/idea2/hold-policy-nogo.md)
+>
+> The approved architecture was **Graft**: production from an adopted route, our own
+> opponent-aware liquidation layer on top. The input side was built and validated. The
+> output side then closed, twice, for structural reasons rather than tuning ones.
+>
+> ### What works, and is new
+>
+> | piece | result | horizon |
+> |---|---|---|
+> | opponent melon bucket, from cumulative plantings | **99%** accurate | **day 8** |
+> | opponent remaining supply, from their visible board | **+36..+67%** vs "assume average" | day 10-12 |
+> | price path, vs a persistence baseline | positive in **44 of 48** cells; strawberry **78%** | day 10-12 |
+>
+> All of it is **deterministic** -- a board scan plus the engine's own tables and its own
+> `market_price`, not a learned model, costing microseconds. Both farms are visible every
+> turn, and PLANT tiles carry `crop`/`planted_day`/`yield_units`, PASTURE tiles carry
+> `animal`/`placed_day`/`pending_care_bonus`.
+>
+> ### Why the output side is closed
+>
+> The smallest policy -- defer a strawberry sell when the forecast predicts a rise -- raises
+> **our** bank $830 and **theirs** $534, for a margin of **-$284**. The forecast is right
+> (93% directional at +3d); the trade is still wrong:
+>
+> > **In a shared market, improving your own realised price by withholding cannot produce
+> > margin, because the price you improve is the one your opponent also receives.**
+>
+> The one variant that could have produced margin -- hold a good they are *not* producing --
+> was measured before being built, and is self-defeating: against a mirror our supply share
+> is **exactly 0.50** on every product; against v48 only **melon** separates (p50 0.75), and
+> melon is falling **~28% over three days** in exactly those windows. **Supply share and
+> price appreciation are anti-correlated, structurally: your share is high because you are
+> the one glutting that good.**
+>
+> The remaining shape -- sell *ahead* of the flood -- stays blocked by P-2 (the shed is empty
+> at every hour, so we cannot sell before we harvest). Unblocking it means touching
+> production, which is outside the Graft's guard-layer contract and inside rule 10.
+>
+> ### A trap that will bite the next behaviour-wrapping override
+>
+> `get_last_callable` returns the last callable **by insertion order in the module
+> namespace**, and rebinding an existing name does not move it. An override that defines any
+> new name *before* redefining the entry point leaves the **original** as the last callable,
+> so the harness silently runs the unwrapped agent. **`verify_entry_point` cannot detect
+> this** -- it compares `__name__`, and a wrapper shares its base's name. Fix: bind a
+> trailing alias (`_HOLD_ENTRY = ...`). `bench_hold.py` also now **preflights** the policy on
+> a real observation so a raising guard cannot impersonate the baseline.
+>
+> ### NEXT -- a scope decision for the user, not a task
+>
+> **Idea 3 (throughput) is the only untested item left, and it is the one axis the current
+> top three agree on** while their portfolios disagree completely (melon 11/13/18, carrot
+> 0/7/18):
+>
+> | | top-3 | us |
+> |---|---|---|
+> | hires / season | 289-303 | 277 |
+> | first land day | 5 | 6 |
+> | tiles planted | 199 | 187 |
+>
+> But hires and land purchases are **market orders inside the recorded route**, so this is
+> production, not guard layer. It sits outside the Graft contract that was approved and
+> touches rule 10. **Whether to open it is a decision, and no work should start before it is
+> taken.**
+
 > ## W-5 DONE: frontier adopted WHOLE, gates passed, ordering confirmed (2026-08-31)
 >
 > **Package:** [`agent_frontier/`](../agent_frontier/README.md) -- pristine,
