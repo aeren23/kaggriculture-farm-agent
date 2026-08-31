@@ -3,3 +3,4 @@
 # translation would silently break that hash on checkout, so git must not touch them.
 agent_v48/main.py -text
 docs/research/route_tables/*.b85 -text
+agent_frontier/main.py -text

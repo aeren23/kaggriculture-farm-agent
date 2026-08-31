@@ -45,7 +45,7 @@ build or adopt would be scored on the same broken instrument, which is how 55784
 | **W-2** re-decide the portfolio in the correct regime | **DONE 2026-08-31** | frontier > v48 > agent_route locally; live cannot separate the top two |
 | **W-3** re-run the endgame levers (P-2, P-3) | **unblocked** | undetermined, not closed |
 | **W-4** re-score the v48 adoption | **DONE, folded into W-2** | v48 beats agent_route +5,076 (19-5-0) |
-| **W-5** extract frontier_v156 as a WHOLE package | **open** | rule 10: we run its tables in our executor |
+| **W-5** extract frontier_v156 as a WHOLE package | **DONE 2026-08-31** | `agent_frontier/`, all gates passed |
 
 ---
 

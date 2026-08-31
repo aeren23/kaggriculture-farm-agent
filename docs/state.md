@@ -5,6 +5,45 @@
 
 **Last updated:** 2026-08-31
 
+> ## W-5 DONE: frontier adopted WHOLE, gates passed, ordering confirmed (2026-08-31)
+>
+> **Package:** [`agent_frontier/`](../agent_frontier/README.md) -- pristine,
+> `sha256 2436d0c27891d0da...`, 36,355 bytes. **Not submitted.**
+>
+> W-2 ranked `frontier_v156` as evelyn3976's two tables running inside **our** executor. The
+> whole package carries layers ours does not (`_front_run`, `_repay`, `_town_demand_now`,
+> `_v6_route_selector`, `_enforce_three_land_boundary`), so that was a different agent.
+> Re-run as the real package, 12 seeds x 2 seats per duel:
+>
+> | | table swap | **whole package** |
+> |---|---:|---:|
+> | margin vs `v48` | +10,712 (24-0-0) | **+10,014 (23-1-0)** |
+> | margin vs `agent_route` | +4,731 (21-3-0) | **+4,444 (22-2-0)** |
+> | our bank vs `agent_route` | 72,892 | **103,530** |
+> | opponent bank | 66,220 | **98,220** |
+>
+> **Margins agree; economies do not.** The table swap wins by suppressing the opponent, the
+> whole package by out-earning while leaving them healthy. Rule 10 bit on absolute economics
+> and, unusually, **not** on the ordering -- so **W-2's frontier > v48 > agent_route stands**,
+> now confirmed on an independent implementation, and its caveat is discharged.
+>
+> **Gates:** compiles, stdlib-only, no excluded sources, entry point `agent`, own crash
+> guard, `DONE` vs both opponents, and **mean 0.15 ms/turn, p99 0.31 ms** (~2 ms at the 8x
+> derate against a 1 s budget).
+>
+> **Live record still cannot separate frontier from v48**: frontier's family is 54
+> submissions all from 27-28 Aug (teams at board ranks 22/127/196/277), only one with enough
+> episodes -- 71 eps, median 1,591, **last-5 1,712 and climbing**, i.e. unconverged. v48's
+> family: 15 submissions at median 1,865 / max 2,372.
+>
+> ### RECOMMENDATION (user decision -- nothing submitted)
+>
+> **Put `agent_frontier` in the second slot, displacing `agent_route`; keep `v48`.** Rank
+> becomes `max(v48, frontier)`; both beat `agent_route` on the corrected bench and v48's live
+> family median already beats agent_route's, so the floor surrendered is the weakest of the
+> three. Downside is bounded to convergence speed, not rank, and it converts a local-vs-live
+> disagreement into the only evidence that can settle it.
+
 > ## THE 2026-08-31 BENCH THESIS WAS AN ENGINE-VERSION ARTEFACT -- RETRACTED AND REPLACED
 >
 > **Analysis:** [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
