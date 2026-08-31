@@ -1,0 +1,125 @@
+# Step 11 — Fix the instrument, then re-decide in the correct regime
+
+**Opened:** 2026-08-31 · **Basis:**
+[`bench-invalidation-and-the-realization-gap-2026-08-31.md`](../analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
+
+This step exists because the measuring instrument, not the agent, is the binding
+constraint. The shipped build sells the same units live and local (3,943 vs 3,969, 0.7%
+apart, product by product) and banks **$85,345 live against $105,824 local**; against the
+`field_*` opponents built from verbatim live replays it banks **$142.7k–$145.5k**, a
+**1.67×** overstatement. Live, STRAWBERRY / WOOL / MILK / MELON all reach the $1 floor and
+locally they never do. WHEAT and CARROT — the goods that cannot crash — read identically
+in both, which is the control that says the engine is fine and the *contention* is absent.
+
+**No agent work is authorised before W-1 passes its gate.** Every candidate we could
+build or adopt would be scored on the same broken instrument, which is how 55784274 went
+16W–0L locally and 1279.7 live.
+
+---
+
+## Status board
+
+| work | state | gate |
+|---|---|---|
+| **W-1** build + calibrate the contested-market shim | **in progress** | reproduce the live bank curve *and* price vector |
+| **W-2** re-decide the portfolio in the correct regime | blocked on W-1 | two configurations, rule 7 |
+| **W-3** re-run the endgame levers (P-2, P-3) | blocked on W-1 | undetermined, not closed |
+| **W-4** re-score the v48 adoption | blocked on W-1 | it was decided on the broken bench |
+
+---
+
+## W-1 — the contested-market shim
+
+**Code:** [`contested_market.py`](../research/contested_market.py) ·
+[`bench_contested.py`](../research/bench_contested.py) ·
+[`calibrate_contested.py`](../research/calibrate_contested.py)
+
+### Design
+
+Exogenous supply is added to the shared market by wrapping `_town_consume` — the one place
+the interpreter already touches market inventory and re-derives prices from it. The shim
+**never computes a price** (it calls the engine's own `_refresh_prices`) and **never
+touches either player's money, shed, tiles or actions**. It models one thing only: *the
+difference between our local sparring partner and a real live opponent*. That keeps a
+paired comparison paired, and it means the shim cannot be confused for an opponent.
+
+### The gate — deliberately not a win rate
+
+The shim is accepted only when, running our own shipped build against a mirror, it
+reproduces all three of:
+
+- [ ] **final bank $85,345** (live median, 60 episodes of submission 55803849)
+- [ ] **the live price vector** — floors of $1 on STRAWBERRY/WOOL/MILK/MELON, closing
+      prices 52 / 82 / 1 / 28
+- [ ] **the live bank curve** at days 10 / 15 / 20 / 25 — 15,809 / 24,052 / 47,336 / 70,431.
+      This one is **never fitted against**, so it is the out-of-sample check.
+
+An instrument that cannot reproduce a known answer must not be used on an unknown one.
+
+### Controls, both passing on first measurement
+
+- [x] **zero-injection** — a shim with an empty schedule reproduces the unpatched engine
+      **byte-for-byte** ($115,358 both ways). The machinery does not itself move the game.
+- [x] **uncrashable goods** — WHEAT and CARROT are never injected and show **zero** floor
+      drift at every rate tested. They already match live, so any movement would mean the
+      shim was leaking.
+
+### Findings so far
+
+- **Injection must start ~day 18.** Live and local banks agree to within **$150 through
+  day 20**; an injection that bites earlier contradicts a measurement we already hold.
+  This is a constraint the calibration did not have to guess.
+- **The response is violently non-linear.** A uniform 20 units/day from day 0 across the
+  four contested goods takes the bank from $115,358 to **$851** — the agent cannot fund
+  itself once premium prices vanish. Useful as a bound, useless as a calibration.
+- **Uniform rates find the scale but not the shape.** At 8 units/day from day 18 the bank
+  reaches $92,820 (live $85,345, price MAE 24.2), but WOOL barely moves (floor 88 against
+  a live 1) while MELON overshoots to the floor and stays there (end 1 against a live 28).
+  Each good has its own curve steepness and its own live oversupply, so each needs its own
+  rate — hence per-product coordinate descent.
+
+### Why per-product descent is close to exact
+
+`market_price` reads a single inventory slot, so a unit of WOOL cannot move the STRAWBERRY
+price. The products are separable at the pricing layer; coupling enters only through the
+agent's own behaviour (less wool revenue changes what it can afford). That is why the
+fitted vector is re-scored **jointly** at the end and graded on the bank curve rather than
+on prices alone.
+
+### Known limitations to state when reporting
+
+- The shim models the *aggregate* effect of a stronger opponent's supply, not that
+  opponent's decisions. It cannot answer questions about opponent reactivity.
+- It is fitted on our own shipped build. Applying it unchanged to a different candidate
+  assumes the candidate's own supply is similar; where it is not (a build with far less
+  strawberry), the shim over-states contention and the fit must be re-checked.
+- Live medians pool 60 episodes across a mixed opponent field. The shim reproduces the
+  *median* market, not the spread; variance questions need a distribution of schedules,
+  not one.
+
+---
+
+## W-2 — re-decide the portfolio (blocked)
+
+Under live pricing a STRAWBERRY tile realizes a fraction of its local value while WHEAT
+and CARROT realize exactly their local value. "How much premium acreage is right" has only
+ever been answered where premium cannot collapse.
+
+**Rule 10 still binds.** The re-decision tells us *which whole package to source*, never
+which cells to edit. The fingerprint map in the analysis §2 is how candidates are found and
+how the rating their family actually reaches is checked before adopting anything.
+
+## W-3 — re-open the endgame (blocked)
+
+P-2 (sell earlier) was found impossible because the shed is always empty; P-3 (hold and
+release) measured −$10k to −$13k. **Both were measured in the uncontested market**, where
+the price they were trying to exploit does not move. They are undetermined, not closed. The
+market is the only state the two players share, so it is the only surface on which a duel
+edge can exist at all.
+
+## W-4 — re-score the v48 adoption (blocked)
+
+The 864-episode evaluation that chose v48 ran on the broken bench. v48 is live now and is
+the right thing to have submitted — its route family reads median 1,865 against our
+1,790 — but the *margin* by which it was preferred is not established, and the comparison
+should be re-run once W-1 passes.
