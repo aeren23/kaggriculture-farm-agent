@@ -73,3 +73,59 @@ three different reasons that are indistinguishable in the output:
 
 The `hold_never` control (identical machinery, a rise factor no price can reach) reproduced
 baseline episode-for-episode in every run, which is what made the other three diagnosable.
+
+---
+
+## 4. The asymmetry follow-up is also closed, and on mechanism
+
+§2 proposed the one version of withholding that could produce margin: hold a good the
+opponent is **not** producing, so the price rise accrues to us. `asymmetry.py` measured the
+precondition first — our share of projected supply over the hold window — before any policy
+was built.
+
+**Share of projected supply, days 10-26, 6 seeds:**
+
+| opponent | product | p50 share | windows above 0.7 |
+|---|---|---:|---:|
+| mirror | strawberry / milk / wool | **0.50** | **0%** |
+| mirror | melon | 0.50 | 6% |
+| v48 | strawberry | 0.38 | 1% |
+| v48 | **melon** | **0.75** | **53%** |
+| v48 | milk / wool | 0.52 | 0-7% |
+
+Against a mirror the share is **exactly 0.50 everywhere** — by construction, and it means
+there is no asymmetry to exploit at all against mirror-like opponents. Against v48 only
+**melon** separates, because we are melon-20 and v48 is melon-11.
+
+**And that is precisely where holding loses:**
+
+| | share ≤0.5 → realised ratio | share >0.7 → realised ratio |
+|---|---:|---:|
+| v48 · melon | 0.728 | **0.699** (n=39) |
+| mirror · strawberry | **1.505** | — (never occurs) |
+| mirror · milk | 1.488 | — (never occurs) |
+
+Where we dominate supply the price ratio is *worse*, and **both figures are below 1.0** —
+melon falls about 28% over three days in that window. Where the price genuinely rises
+(strawberry, milk against a mirror at 1.49-1.51) our share is exactly 0.50, which is the
+pure common-value case §1 already showed yields no margin.
+
+> **Supply share and price appreciation are anti-correlated, and structurally so: your share
+> is high precisely because you are the one glutting that good. The good you uniquely
+> produce is the good you are crashing.**
+
+So "hold what they do not produce" is self-defeating. **The withholding line is closed** —
+not by one measurement, but by the mechanism, in both of its available shapes.
+
+## 5. What is left
+
+Of the two shapes in §2, the first — **sell ahead of the flood** — remains blocked by P-2's
+finding that the shed is empty at every hour, so we cannot sell before we harvest. Moving
+that requires touching production, which is rule 10 territory and outside the Graft's
+guard-layer contract.
+
+That leaves **Idea 3 from the brainstorm — throughput — untested, and it is the one axis the
+current top three actually agree on**: hires 289-303 against our 277, first land day 5
+against our 6, tiles planted 199 against our 187, while their portfolios disagree completely
+(melon 11/13/18, carrot 0/7/18). It is perpendicular to the melon-versus-strawberry argument
+the field is having, and nothing in this session has touched it.
