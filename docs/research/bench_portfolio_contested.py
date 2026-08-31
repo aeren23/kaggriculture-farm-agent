@@ -1,24 +1,30 @@
 #!/usr/bin/env python3
-"""W-2: rank whole route packages in the regime where premium goods can actually crash.
+"""W-2: rank whole route packages against the calibrated opponent panel.
 
-Every portfolio decision this project has made was scored in a market where STRAWBERRY,
-WOOL, MILK and MELON never fall below $120 / $96 / $6 / $1, while live they all reach the
-$1 floor. `contested_market.py` closes that gap: the calibrated shim reproduces the live
-price vector to a MAE of 1.8 and the live bank curve -- which it is never fitted against --
-to $23 at day 20 and $63 at day 25.
+This file previously scored candidates under the contested-market shim. That shim was
+**withdrawn** on 2026-08-31: the gap it was built to close was an artefact of running under
+kaggle-environments 1.32.4 instead of the pinned live 1.32.7. See
+`docs/analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md` section 0.
 
-Two design choices that are not incidental
-------------------------------------------
-**Fixed opponent, never a mirror.** The shim models *the opponent's* extra supply. Against
-a mirror, swapping our candidate changes supply on both seats, so total market supply moves
-by twice the build difference -- while live it moves by once. Every candidate therefore
-plays the same fixed opponent (the shipped `agent_route`), which also makes
-`shipped vs shipped + shim` exactly the calibration point the shim was accepted on.
+What survived the retraction is the reason this bench is still needed: the `field_*`
+opponents that every prior portfolio decision was scored against **bank $72k-$77k where
+live opponents bank ~$91,800**, which inflates our own bank by 18-29%. The replacement is
+the two-opponent panel from `bench_opponent_panel.py`, which reproduces the live final bank
+to 1.6% and the live opponent bank to 3.4%.
 
-**Both regimes, always.** Development rule 7: a result under one configuration is a
-hypothesis. Each candidate is scored with the shim ON and OFF. If the ordering differs
-between the two, that disagreement is the finding -- it is the whole reason this bench
-exists -- and it must be reported rather than resolved in favour of the flattering number.
+Why margin, and why the self-play rows are marked rather than dropped
+---------------------------------------------------------------------
+Every candidate plays the **same two fixed opponents**, so the comparison is like for like.
+Two of the candidates are themselves panel members, which makes one of their two arms a
+self-mirror -- and a self-mirror is the harshest matchup we measured (two identical builds
+saturate the same goods maximally: `agent_route` banks 78,594 against itself and 91,434
+against v48). Dropping those rows would change the comparison basis for two candidates
+only, so they are kept and **flagged**; the per-arm table below is printed precisely so the
+asymmetry is visible instead of buried in a pooled number.
+
+**Margin is the headline, not bank.** The rating pays for wins, both players share one
+market, and margin against a fixed opponent is directly comparable across candidates in a
+way that absolute bank is not.
 
 Rule 10 is respected throughout: candidates are whole packages swapped entire (via
 `bench_field.CANDIDATES`), never hand-retargeted cells.
@@ -32,68 +38,71 @@ import sys
 import tempfile
 
 from kaggle_environments import make
+from kaggle_environments.envs.kaggriculture import kaggriculture as kg
+
+if not hasattr(kg, "HINGE_GAIN"):
+    raise SystemExit(
+        "engine is NOT 1.32.7 (no HINGE_GAIN). Run with .venv/Scripts/python.exe -- "
+        "a bare `python` may resolve to 1.32.4, which is how the withdrawn shim arose."
+    )
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bench_field as BF  # noqa: E402
-from contested_market import (  # noqa: E402
-    SupplyBurst,
-    SupplySchedule,
-    observe_market,
-    supply_shim,
-)
-from score_contested import FITTED  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OPPONENT = os.path.join(REPO, "agent_route", "main.py")
 
-PREMIUM = ("STRAWBERRY", "WOOL", "MILK", "MELON")
-DEFAULT_SEEDS = (7000, 7003, 11, 16, 42, 3, 101, 555)
+#: The panel, from `bench_opponent_panel.py`. Fixed for every candidate.
+PANEL = (
+    ("mirror", os.path.join(REPO, "agent_route", "main.py")),
+    ("v48", os.path.join(REPO, "agent_v48", "main.py")),
+)
 
-#: Whole packages, with the acreage each carries. Ordered premium-light to premium-heavy,
-#: because that is the axis the contested regime is expected to reorder.
+#: Which candidate is which panel member, so self-play arms can be marked.
+SELF_ARM = {"gen_new": "mirror", "v48": "v48"}
+
+DEFAULT_SEEDS = (7000, 7003, 11, 16, 42, 3)
+
+#: Whole packages, ordered premium-light to premium-heavy.
 DEFAULT_CANDIDATES = (
-    "gen_new",            # the shipped build itself: melon 20 / strawberry 34
+    "gen_new",            # the shipped build: melon 20 / strawberry 34
     "v48",                # melon 11 / strawberry 32-41, six routes behind its own router
     "frontier_v156",      # melon 11 / strawberry 41 / carrot 20
     "boatlee_v14_mel24",  # melon 24 / strawberry 42 -- the premium-heaviest we hold
 )
 
 
-def schedule():
-    return SupplySchedule(
-        SupplyBurst(product, start, end, rate)
-        for product, (start, end, rate) in FITTED.items() if rate > 0
-    )
+def play(candidate_path, opponent_path, seed, candidate_seat):
+    """One episode with the candidate in `candidate_seat`; returns (ours, theirs).
+
+    Both seats are always played. The first pass of this bench ran seat 0 only and the
+    self-play arms came back 2-4 and 1-5 -- with identical binaries on both sides that is
+    not noise, it is a seat asymmetry (the two seats open in different quadrants). Scoring
+    a candidate in one seat only would charge it for that asymmetry.
+    """
+    order = ([candidate_path, opponent_path] if candidate_seat == 0
+             else [opponent_path, candidate_path])
+    env = make("kaggriculture", configuration={"seed": seed}, debug=False)
+    env.run(order)
+    ours = env.steps[-1][candidate_seat]["reward"] or 0.0
+    theirs = env.steps[-1][1 - candidate_seat]["reward"] or 0.0
+    return (ours, theirs)
 
 
-def play(candidate_path, seed, sched):
-    """One candidate-vs-fixed-opponent episode; returns our bank, theirs, and the market."""
-    def go():
-        env = make("kaggriculture", configuration={"seed": seed}, debug=False)
-        env.run([candidate_path, OPPONENT])
-        return (env.steps[-1][0]["reward"] or 0.0,
-                env.steps[-1][1]["reward"] or 0.0,
-                observe_market(env.steps))
-
-    if sched is None:
-        return go()
-    with supply_shim(sched):
-        return go()
-
-
-def score(candidate_path, seeds, sched):
-    rows = [play(candidate_path, s, sched) for s in seeds]
-    ours = [a for a, _, _ in rows]
-    theirs = [b for _, b, _ in rows]
-    margins = [a - b for a, b, _ in rows]
+def arm_summary(rows):
+    margins = [a - b for a, b in rows]
+    # Ties are counted separately, not folded into losses. With both seats played, a
+    # self-mirror produces exact ties on every seed where the two orders cancel; the first
+    # version of this counter reported those arms as 4-8 and 1-11 when their margin was
+    # exactly 0, which reads as a rout and is the opposite of what happened.
     return {
-        "bank": st.median(ours),
-        "opp": st.median(theirs),
+        "bank": st.median([a for a, _ in rows]),
+        "opp": st.median([b for _, b in rows]),
         "margin": st.median(margins),
         "wins": sum(1 for m in margins if m > 0),
+        "losses": sum(1 for m in margins if m < 0),
+        "ties": sum(1 for m in margins if m == 0),
         "n": len(margins),
-        "end": {p: st.median([m["end"][p] for _, _, m in rows]) for p in PREMIUM},
     }
 
 
@@ -103,51 +112,52 @@ def main():
     parser.add_argument("--candidates", nargs="+", default=list(DEFAULT_CANDIDATES))
     args = parser.parse_args()
 
-    sched = schedule()
-    print("shim:", ", ".join(f"{p} {r:g}/d d{a}-{b}" for p, (a, b, r) in FITTED.items()))
-    print(f"opponent (fixed): {os.path.relpath(OPPONENT, REPO)}")
-    print(f"seeds: {args.seeds}\n")
+    print(f"panel   : {', '.join(n for n, _ in PANEL)}  (fixed for every candidate)")
+    print(f"seeds   : {args.seeds}")
+    print(f"episodes: {len(args.candidates)} x {len(PANEL)} x {len(args.seeds)} "
+          f"= {len(args.candidates) * len(PANEL) * len(args.seeds)}\n")
 
-    workdir = tempfile.mkdtemp(prefix="w2_contested_")
+    workdir = tempfile.mkdtemp(prefix="w2_panel_")
     results = {}
     for name in args.candidates:
         if name not in BF.CANDIDATES:
             raise SystemExit(f"unknown candidate {name!r}; have {sorted(BF.CANDIDATES)}")
         path = BF.build(name, BF.CANDIDATES[name], workdir)
         BF.verify_entry_point(path, name)
-        off = score(path, args.seeds, None)
-        on = score(path, args.seeds, sched)
-        results[name] = (off, on)
+        per_arm, pooled = {}, []
+        for arm_name, arm_path in PANEL:
+            rows = [play(path, arm_path, s, seat)
+                    for s in args.seeds for seat in (0, 1)]
+            per_arm[arm_name] = arm_summary(rows)
+            pooled.extend(rows)
+        results[name] = (per_arm, arm_summary(pooled))
         print(f"  scored {name}")
 
-    for label, index in (("UNCONTESTED  (the regime every prior decision used)", 0),
-                         ("CONTESTED    (calibrated to live)", 1)):
-        print(f"\n=== {label} ===")
-        head = (f"{'candidate':<20}{'our bank':>11}{'opp bank':>11}{'margin':>11}"
-                f"{'W-L':>8}   " + "".join(f"{p[:5]:>7}" for p in PREMIUM) + "  end $")
-        print(head)
-        print("-" * len(head))
-        ranked = sorted(results.items(), key=lambda kv: -kv[1][index]["margin"])
-        for name, pair in ranked:
-            r = pair[index]
-            print(f"{name:<20}{r['bank']:>11,.0f}{r['opp']:>11,.0f}{r['margin']:>+11,.0f}"
-                  f"{f'{r['wins']}-{r['n']-r['wins']}':>8}   "
-                  + "".join(f"{r['end'][p]:>7.0f}" for p in PREMIUM))
-
-    print("\n=== DOES THE REGIME REORDER THEM? ===")
-    off_rank = [n for n, _ in sorted(results.items(), key=lambda kv: -kv[1][0]["margin"])]
-    on_rank = [n for n, _ in sorted(results.items(), key=lambda kv: -kv[1][1]["margin"])]
-    print(f"  uncontested: {' > '.join(off_rank)}")
-    print(f"  contested  : {' > '.join(on_rank)}")
-    print("  ORDER CHANGES" if off_rank != on_rank else "  order is unchanged")
-
-    print(f"\n{'candidate':<20}{'margin OFF':>13}{'margin ON':>13}{'shift':>13}")
+    print("\n=== PER ARM (a * marks a self-play arm: candidate IS that panel member) ===")
+    head = f"{'candidate':<20}{'arm':<9}{'our bank':>11}{'opp bank':>11}{'margin':>11}{'W-L-T':>10}"
+    print(head)
+    print("-" * len(head))
     for name in args.candidates:
-        off, on = results[name]
-        print(f"{name:<20}{off['margin']:>+13,.0f}{on['margin']:>+13,.0f}"
-              f"{on['margin'] - off['margin']:>+13,.0f}")
-    print("\nA candidate whose margin falls further than the others under contention was "
-          "being paid by the bench for premium acreage the live market will not pay for.")
+        per_arm, _ = results[name]
+        for arm_name, _ in PANEL:
+            r = per_arm[arm_name]
+            mark = "*" if SELF_ARM.get(name) == arm_name else " "
+            print(f"{name:<20}{arm_name + mark:<9}{r['bank']:>11,.0f}{r['opp']:>11,.0f}"
+                  f"{r['margin']:>+11,.0f}{f'{r["wins"]}-{r["losses"]}-{r["ties"]}':>10}")
+
+    print("\n=== POOLED OVER THE PANEL, ranked by margin ===")
+    head = f"{'candidate':<20}{'our bank':>11}{'opp bank':>11}{'margin':>11}{'W-L':>8}   note"
+    print(head)
+    print("-" * len(head))
+    for name, (_, p) in sorted(results.items(), key=lambda kv: -kv[1][1]["margin"]):
+        note = "one arm is self-play" if name in SELF_ARM else ""
+        print(f"{name:<20}{p['bank']:>11,.0f}{p['opp']:>11,.0f}{p['margin']:>+11,.0f}"
+              f"{f'{p["wins"]}-{p["losses"]}-{p["ties"]}':>10}   {note}")
+
+    print("\nLIVE reference for the shipped build: bank $85,345, opponent ~$91,800 "
+          "(margin about -$6,500).")
+    print("Read the per-arm table before the pooled one: two candidates carry a self-mirror "
+          "arm and\ntwo do not, and a self-mirror is the harshest matchup measured.")
     return 0
 
 
