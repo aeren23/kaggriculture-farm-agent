@@ -22,11 +22,27 @@ today, not from a local bench.
 
 **Our own agent is our best live result, and both adopted packages are worse than it.**
 
-Two caveats, stated so the table is not over-read. 1727.1 is **frozen** — that submission's last
-sampled episode is 2026-08-25, while `agent_v48` was still playing on 09-03 — so it was earned
-against an earlier, weaker field. And `agent_frontier` is **five days old**; 1315.1 may be an
-unconverged rating rather than a verdict. The rock-paper-scissors reading is plausible for the
-frontier/v48 pair specifically; it does **not** explain the gap to 2830.
+One caveat stands: 1727.1 is **frozen** — that submission's last sampled episode is 2026-08-25,
+while `agent_v48` was still playing on 09-03 — so it was earned against an earlier, weaker field.
+
+> **A second caveat was drafted here and then measured away, on 2026-09-05.** It read
+> "`agent_frontier` is five days old; 1315.1 may be an unconverged rating rather than a verdict."
+> **That is wrong, and the user's original reading was right.** Calibrated against 528
+> submissions with ≥40 sampled episodes
+> (`field_scan_2026-09-05/episode_arrival_rate.py`, `rating_convergence.py`):
+>
+> * every submission starts at exactly **600** — median, p10 and p90 all 600;
+> * **49 sampled episodes land in the first 3 hours**, 71 by hour 6, 95 by hour 24;
+> * a rating is within **−130** of its converged value by episode 20 and **+3** by episode 40.
+>
+> So a submission converges in **2–3 hours**, not days. At five days old, `agent_frontier`'s
+> 1315.1 is a settled number. It really is worse than `agent_v48`.
+>
+> **The reading rule this buys us:** a fresh submission can be read at **+6 hours** (median gap
+> to converged **+36**), but the p90 gap at that age is still **+485** — so read it as a range,
+> and never act on a single early number. Residual wander once converged is ~**60** points
+> (median spread across a submission's last 20 episodes), which makes 1727.1 vs 1544.1 a real
+> difference and 1727.1 vs 1667.7 not one.
 
 ## 1. Adoption is finished, and the reason is measurable
 
@@ -147,12 +163,23 @@ Both live slots currently run adopted packages that score below our own build. R
 `agent_route` + 1.32.7 lineage so our best code produces a **moving** number instead of a
 frozen one from a weaker field.
 
-* **Do:** rebuild `agent_route` at current HEAD, run the pre-submission checklist, hand over the
-  bundle. *(The user submits — never this agent.)*
-* **Gate:** bundle passes the checklist; local no-op count near zero.
-* **Read at:** +5 days, once it has episodes. If it lands near 1,700 in today's stronger field,
-  it is the base for everything after. If it lands near 1,400, the field moved and Phase 1's
-  autopsy targets that instead.
+* **Do:** ~~rebuild `agent_route` at current HEAD~~ — **not HEAD.** HEAD is `1ee703f`, which
+  scored **1442.9**. The 1727.1 build is `396c62f` ("Adopt preemption + no-rescue"), and the two
+  differ by +149/−16 lines: the 08-26 "revert to melon-20 tables" commit reverted the tables but
+  kept the W-5 ripeness signal added in `ca43157`, whose own submission scored 1667.7. Submit the
+  exact source behind the best live score — `git show 396c62f:agent_route/main.py`,
+  sha256 `22940852ef7a1ddc…`.
+* **Status: DONE 2026-09-05.** Bundle at `build/p0_submission.tar.gz` (40,635 bytes, one
+  `main.py` at the root, matching the format of every prior submission). Checklist, 5 seeds each
+  against `random` and `starter`: 5/5 clean, 5/5 beat starter, median bank vs starter
+  **$179,598** against a $25,000 gate, worst episode **10.6 ms/step** through `env.run()` against
+  a 1,000 ms live budget, 720/720 turns every episode, 0.086 MiB against a 100 MiB limit. The
+  extracted bundle was re-run and reproduces the pre-bundle banks byte-for-byte.
+  *(The user submits — never this agent.)*
+* **Read at: +6 hours, as a range.** By then a submission has ~71 episodes and a median gap of
+  **+36** to its converged rating — but a p90 gap of **+485**, so a single flattering number
+  means nothing. Converged wander is ~60 points, so treat anything inside ±60 of 1727 as "the
+  same build performing the same way", and only a move beyond that as information.
 
 ## Phase 1 — Autopsy our own worst live games (2–3 days)
 
