@@ -1,0 +1,263 @@
+# Step 13 — The floor is the game
+
+**Written 2026-09-05.** 25 days to the 2026-09-30 code deadline. Supersedes the adoption
+track. Every number below is from the live board or the 169,652-episode public corpus pulled
+today, not from a local bench.
+
+---
+
+## 0. Where we actually stand
+
+    rank 1560 / 7736      score 1544.1 (agent_v48, active)
+    top-10 cutoff 2830.7  top-100 cutoff 2591.1  leader 3051.6
+
+| submission | date | live score |
+|---|---|---:|
+| 55727292 — **our own `agent_route` + 1.32.7 sync** | 08-23 | **1727.1** |
+| 55680246 — `agent_route` (first) | 08-22 | 1680.2 |
+| 55750947 — W-5 ripeness front-run | 08-24 | 1667.7 |
+| 55868012 — `agent_v48` (adopted) | 08-29 | 1544.1 |
+| 55803849 — melon-20 revert | 08-26 | 1442.9 |
+| 55923346 — `agent_frontier` (adopted) | 08-31 | 1315.1 |
+
+**Our own agent is our best live result, and both adopted packages are worse than it.**
+
+Two caveats, stated so the table is not over-read. 1727.1 is **frozen** — that submission's last
+sampled episode is 2026-08-25, while `agent_v48` was still playing on 09-03 — so it was earned
+against an earlier, weaker field. And `agent_frontier` is **five days old**; 1315.1 may be an
+unconverged rating rather than a verdict. The rock-paper-scissors reading is plausible for the
+frontier/v48 pair specifically; it does **not** explain the gap to 2830.
+
+## 1. Adoption is finished, and the reason is measurable
+
+`top100_families.py` clustered the top-100 on `stream_h100` — identical actions to **turn 100,
+day 4** — and reported that our packages hold ranks #4/#5. Re-run at every available cut:
+
+| cut | distinct families in top-100 | do any of our four fingerprints appear? |
+|---|---:|---|
+| t24 | 43 | no |
+| **t100 (day 4)** | 54 | **yes — `agent_route` 9 teams, `agent_v48` 6, `agent_frontier` 1; best 2,893** |
+| t200 (day 8) | 71 | **no** |
+| t400 (day 16) | 90 | **no** |
+| t719 (final) | 92 | **no** |
+
+**We share the top's first four days and nothing after.** By day 8 our action stream has
+diverged from every single top-100 team. And the top-100 is **92 distinct routes among the 94
+teams sampled** — it is not a field of clones, and there is no package left to copy.
+
+> This corrects [`adoption-ceiling-was-wrong-2026-08-31.md`](../analyzes/adoption-ceiling-was-wrong-2026-08-31.md),
+> which read a day-4 prefix match as a route match. The correction is in our favour: it explains
+> why adoption plateaued at ~1,550 while our own build reached 1,727.
+
+## 2. The portfolio question is solved, universally, and is not the gap
+
+Median board by live rating band, from `episode_features.csv` (n = 169,652 seat-rows):
+
+| band | n | tiles | STRAW | MELON | WHEAT | CARROT | crew | land day | median bank |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| top-10 (>2830) | 328 | 198 | 37 | 19 | 133 | 5 | 14 | 6 | 88,285 |
+| top-100 (>2591) | 5,022 | 192 | 37 | 19 | 133 | 6 | 13 | 6 | 88,434 |
+| 2000–2591 | 35,526 | 194 | 37 | 19 | 134 | 5 | 14 | 6 | 87,119 |
+| 1500–2000 | 42,460 | 198 | 38 | 18 | 134 | 5 | 14 | 6 | 86,404 |
+| 1000–1500 | 62,797 | 187 | 37 | 18 | 127 | 5 | 14 | 6 | 85,193 |
+| **us** (10 sampled episodes) | 10 | 187 | 34 | — | 132 | — | 12 | — | **86,978** |
+
+A team rated 1,500 farms the same board as a team rated 2,900 and banks within 3%. **Stop
+spending days on portfolio.** Our own median bank is competitive with the top-10's.
+
+## 3. What does separate the field
+
+Worst and best bank decile across the whole corpus:
+
+| | worst decile | best decile |
+|---|---:|---:|
+| final bank | 39,583 | 137,042 |
+| tiles planted | 174 | 186 |
+| strawberry planted | 37 | 41 |
+| peak crew | 12 | 14 |
+| **strawberry price floor reached** | **$1** | **$120** |
+| **milk price floor reached** | **$1** | **$160** |
+| melon price ceiling | 272 | 272 |
+
+Correlation of final bank with, across 169,652 episodes:
+
+    price_milk_min        +0.391      <-- strongest single predictor
+    peak_crew             +0.303
+    price_strawberry_min  +0.264
+    plants_strawberry     +0.178
+    first_land_day        +0.141
+    tiles_planted         +0.047      <-- essentially nothing
+
+**A 3.5x difference in bank sits on a 7% difference in board.** What actually differs is
+whether strawberry and milk bottomed at $1. Games are lost by selling into a floor, not by
+farming less.
+
+This is structurally forced, and CLAUDE.md's own table says why: strawberry's standing-
+oversupply threshold is **62 units** and milk's is **76** — the two smallest of any good the
+field farms. Both players plant ~37 strawberry and run a herd. Two boards of identical
+production empty into one market with 62 units of headroom.
+
+## 4. Our specific profile: widest distribution in the field
+
+| group | bank p10 | median | p90 | sd |
+|---|---:|---:|---:|---:|
+| top-10 | 55,762 | 88,285 | 127,611 | 26,708 |
+| 1000–1500 | 52,308 | 85,193 | 124,996 | 28,139 |
+| **us** | **49,775** | 86,978 | **145,759** | **29,001** |
+
+Our best games beat the top-10's best (145,759 vs 127,611). Our worst games are the worst in
+the table. **Elo is lost in the p10.** CLAUDE.md's stated goal — "optimized for reliable win
+rate, not maximum score … reducing variance beats chasing the leaderboard top" — is exactly
+right, and we have been optimising the wrong end of our own distribution.
+
+`n = 10` for our row. Directional, not conclusive; Phase 1 exists to make it conclusive.
+
+Health is clean and is not a confound: **11 of 11 sampled episodes ran the full 719 turns on
+engine 1.32.7**, no timeouts, no crashes.
+
+## 5. The thesis
+
+> This is not a farming competition. It is a **market-timing competition on a solved farm.**
+> Both players plant the same board into a market with 62 units of strawberry headroom and 76
+> of milk. Whoever sells second sells into $1. Rating is decided in the tail.
+
+We already built the one instrument that speaks to this and pointed it at the wrong lever:
+
+* the opponent's melon bucket is **99% classifiable at day 8**;
+* their remaining premium supply is **computable from their visible board**, beating "assume
+  average" by **36–67%** from day 12;
+* the resulting price path beats persistence in **44 of 48** cells.
+
+Every action we then tested was a **volume** change — plant less melon (−$1,870), divert late
+strawberry (−$24k), hold stock (−$284) — and all lost, correctly: in a shared market our supply
+both earns for us and suppresses the opponent, so cutting it loses both halves. **The lever is
+not how much we produce or how long we hold. It is the order in which the two boards hit the
+market.** That is what the forecast predicts and what we never used it for.
+
+---
+
+# The plan
+
+Five phases, each with a gate that can fail and stop the next one. Sequential — a later phase
+built on an uncalibrated bench is how the last three weeks were spent.
+
+## Phase 0 — Put our own agent back on the board (1 day)
+
+Both live slots currently run adopted packages that score below our own build. Re-submit the
+`agent_route` + 1.32.7 lineage so our best code produces a **moving** number instead of a
+frozen one from a weaker field.
+
+* **Do:** rebuild `agent_route` at current HEAD, run the pre-submission checklist, hand over the
+  bundle. *(The user submits — never this agent.)*
+* **Gate:** bundle passes the checklist; local no-op count near zero.
+* **Read at:** +5 days, once it has episodes. If it lands near 1,700 in today's stronger field,
+  it is the base for everything after. If it lands near 1,400, the field moved and Phase 1's
+  autopsy targets that instead.
+
+## Phase 1 — Autopsy our own worst live games (2–3 days)
+
+We have never looked at a bad game of ours turn by turn. The corpus gives us the episode ids
+and the replay CDN gives us the full stream.
+
+* **Do:** pull our lowest-bank live episodes from
+  `https://www.kaggleusercontent.com/episodes/{id}.json`; reconstruct the market inventory and
+  price for strawberry, milk, wool and melon on every turn; mark each floor event ($1 touch)
+  and attribute it — **our sell volume, the opponent's, or cumulative season glut.**
+* **Gate:** we can name the mechanism for at least **3** of our worst games, in one sentence
+  each, with the turn number. If floor events do not appear in our bad games, the thesis in §5
+  is wrong for *us* and this plan stops here rather than proceeding on a field-wide statistic.
+* **Why first:** §3 is a field-wide correlation. §4's `n = 10` is not enough to assume it is
+  *our* mechanism. This is the cheapest possible test and it can kill the plan.
+
+## Phase 2 — A bench that reproduces the tail (2–3 days)
+
+Our benches are known to overstate — the recorded figure is up to **1.67×**, because no local
+opponent floods the shared market. `bench_opponent_panel.py` reproduces the live **median** to
+1.6%, which is the wrong statistic: §4 says the money is in p10.
+
+* **Do:** extend the panel until it reproduces our live **p10 (49,775), median (86,978) and sd
+  (29,001)** together, by giving panel opponents the field's real production schedule (37
+  strawberry / 19 melon / 133 wheat / crew 14 / land day 6 — §2) rather than a weakened mirror.
+* **Gate:** bench p10 within **10%** of live p10, and bench sd within 20% of live sd, on ≥64
+  episodes. Rule 6 applies in both directions — a bench that is suspiciously kind is the failure
+  mode we have already paid for twice.
+* **Note:** this gate is the single most important line in the plan. Everything after it is
+  measured on this bench.
+
+## Phase 3 — Floor avoidance (1 week) — the core work
+
+Whatever Phase 1 names, fixed. The candidate mechanisms, in the order the data suggests:
+
+1. **Our own sell batching.** If we dump into our own crash, the fix is order splitting, and it
+   is cheap — the engine's price is a deterministic function of inventory that we can read every
+   turn, so the agent can compute the exact realized price of the *next* unit before selling it.
+   A marginal-revenue stop ("stop selling this good when the next unit clears below X") is a
+   guard-layer change, which §5's history says is the only layer that has ever been safe to
+   touch.
+2. **Endgame liquidation ordering.** Unsold inventory scores zero, so both players are forced to
+   dump. If our p10 games are day-28–30 dumps into a floor, selling the steep goods earlier is
+   worth more than the inventory it leaves behind. This is the *opposite* of the hold policy we
+   measured at −$284, and it is testable on the same harness.
+3. **Herd sizing against milk headroom.** `price_milk_min` is the strongest predictor in the
+   whole corpus. Milk's threshold is 76 units and the field runs a herd into it from both sides.
+
+* **Gate:** bench p10 improves by **≥$4,000** with median not worse by more than $1,000, under
+  **two** configurations (development rule 7). Ship on that; do not ship on a median gain.
+
+## Phase 4 — Opponent-conditioned sell ordering (1 week, only if Phase 3 leaves headroom)
+
+This is where the opponent model finally does work. From day 8 we know their bucket at 99%; from
+day 12 we forecast their remaining premium supply 36–67% better than an average assumption. That
+forecast names **the day their strawberry and milk will land**.
+
+* **Do:** shift our own liquidation of the steep goods to clear **before** the forecast landing
+  day, sized by the forecast rather than by a fixed schedule. Not a hold, not a volume change —
+  a reordering.
+* **Gate:** the same p10 gate as Phase 3, and it must beat a **forecast-blind** version of the
+  same reordering. If a fixed calendar shift captures the whole gain, the model is not earning
+  its place and we ship the simpler thing.
+* **Why this is the original contribution:** §1 says there is no package to copy and 92 of the
+  top's 94 routes are distinct. Nobody can adopt this, because it is built on an instrument we
+  measured ourselves.
+
+## Phase 5 — Ship and monitor (remaining days)
+
+* Submit, then read the live p10 rather than the score for the first three days — the score is a
+  lagging Elo and will mislead early, exactly as `agent_frontier`'s 1315.1 currently does.
+* Keep one slot on the best-known build at all times. Never run two experiments live at once
+  without a fingerprint to tell their episodes apart.
+
+---
+
+## What we stop doing, explicitly
+
+* **Adopting packages.** §1: we hold day 4 of the top and nothing else, and the top is 92
+  distinct routes. There is nothing left to take.
+* **Portfolio tuning.** §2: identical from rank 1,500 to rank 1.
+* **The island-GA line.** Closed 2026-09-01 —
+  [`ga-w2-the-schedule-is-incoherent-2026-09-01.md`](../analyzes/ga-w2-the-schedule-is-incoherent-2026-09-01.md).
+* **Optimising the median.** §4: our median is already top-10 class. Our p10 is not.
+
+## Honest odds
+
+Top-10 needs **+1,286 rating points in 25 days**, and no single change in this project's history
+has been worth more than a few hundred. The plan's realistic target is the **top-100 band
+(2,591)**, reached by turning our own distribution from the widest in the field into a narrow
+one at the same median. Top-10 stays on the table only if Phase 4's reordering is worth
+substantially more than any lever we have measured so far — which is possible precisely because
+no one else has the instrument, and unproven because we have never once traded on it.
+
+Phase 1 can kill the whole thesis in three days. That is the point of running it first.
+
+---
+
+## Reproduce every number above
+
+    .venv/Scripts/kaggle.exe competitions leaderboard -c kaggriculture --download
+    .venv/Scripts/kaggle.exe competitions submissions -c kaggriculture
+    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/live_standing.py
+    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/family_by_cut.py
+    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/band_profiles.py
+    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/decile_split.py
+
+Corpus snapshot: `data/external/episodes_0901/`, pulled 2026-09-05, 169,652 seat-rows.
