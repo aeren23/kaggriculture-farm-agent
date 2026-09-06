@@ -288,3 +288,57 @@ Phase 1 can kill the whole thesis in three days. That is the point of running it
     .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/decile_split.py
 
 Corpus snapshot: `data/external/episodes_0901/`, pulled 2026-09-05, 169,652 seat-rows.
+
+---
+
+# Progress log
+
+## P0 — CLOSED 2026-09-05, and its gate returned the answer it was built to detect
+
+Submitted as **56035225**, the exact source behind our best live score (`396c62f`,
+sha256 `22940852ef7a1ddc…`). Live after two days: **1330.7**.
+
+The gate read: *"near 1,700 → the base for everything after; near 1,400 → the field moved and
+Phase 1 targets that instead."* It landed at 1330.7, and the standing on 2026-09-07 is:
+
+    agent_v48   (adopted)  1548.4
+    frontier    (adopted)  1348.0
+    agent_route (ours)     1330.7
+
+**§0's headline was wrong and is corrected here.** "Our own agent is our best live result" rested
+on 1727.1, which was never converged: that submission's sampled ratings ran
+**1820 → 1796 → 1782 → 1746**, monotonically declining, and it stopped playing on 08-25 with the
+score frozen mid-fall at 1727.1. Re-run today under identical conditions the same code converges
+at **1330.7**. Ladder drift explains at most ~126 points of the difference
+(`ladder_drift.py`: daily median 1842 on 08-23, 1968 on 09-05) — the rest was the frozen number
+never being real.
+
+This does not reopen adoption (§1 stands: we match zero top-100 teams past day 4, and the top is
+92 distinct routes). It does mean **`agent_v48` is our strongest current base**, and that the
+Phase 3/4 work — being guard-layer selling logic — sits on top of whichever base we choose.
+
+## P1 — CLOSED 2026-09-07. The thesis survives; the cause is a fourth mechanism.
+
+Full evidence:
+[`p1-the-shop-draw-is-the-variance-2026-09-07.md`](../analyzes/p1-the-shop-draw-is-the-variance-2026-09-07.md).
+
+**Gate met:** the mechanism is named for all seven of our live episodes, with turn numbers.
+Seven of seven floor at least two goods; our realized price for the same good swings
+$7 → $252 (milk) and $15 → $218 (strawberry).
+
+**The cause is none of the three the plan listed.** Market inventory caps at exactly CLAUDE.md's
+own standing-oversupply thresholds (+62 strawberry, +76 milk, +59 wool → $1), and two episodes
+with **byte-identical sell schedules from both players** end at $1 and $183. What differs is the
+**town's shop draw** — `YARN_STORE` is wool's only buyer; strawberry has four, milk three —
+which is exogenous but **visible in `obs["town"]["unlocked_shops"]` from day 1**.
+
+Confirmed on 40 self-play episodes, both seats identical, so the draw is the only variable:
+bank correlates **+0.661** with the strawberry-buyer count at day 10, a **$46,661** swing between
+a 0-buyer and a 3-buyer draw. The strongest predictor in the whole 169,652-episode corpus was
++0.391.
+
+**Plan changes:** Phase 3 candidate 1 (sell batching) retired — we already sell in 3–6 unit
+orders across 37–97 turns. Candidate 2 (endgame ordering) weakened — a quiet day is worth $3–4.
+**Phase 3 is redirected to draw-conditioned selling and allocation.** Phase 2's bench gate gains
+a requirement: the panel must reproduce the *draw distribution*, since a bench on one shop draw
+cannot measure a draw-conditioned policy at all.
