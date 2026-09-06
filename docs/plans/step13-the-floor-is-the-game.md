@@ -342,3 +342,66 @@ orders across 37–97 turns. Candidate 2 (endgame ordering) weakened — a quiet
 **Phase 3 is redirected to draw-conditioned selling and allocation.** Phase 2's bench gate gains
 a requirement: the panel must reproduce the *draw distribution*, since a bench on one shop draw
 cannot measure a draw-conditioned policy at all.
+
+## P2 — CLOSED 2026-09-07. Gate passes, and it explains the 1.67x memory.
+
+`p2_calibrated_bench.py`, 120 episodes. Self-play reproduces the live tail:
+
+| arm | p10 | median | sd | vs live |
+|---|---:|---:|---:|---|
+| `agent_route` self-play (n=48) | 54,355 | 89,4xx | 25,0xx | p10 **+9.2%**, sd −13.7% |
+| `agent_v48` self-play (n=48) | 48,466 | 82,185 | 27,414 | p10 **−2.6%**, sd −5.5% |
+| `agent_route` vs `pass` (n=24) | 114,009 | 160,582 | 29,926 | median **+85%** |
+| live (n=11) | 49,775 | 86,978 | 29,001 | — |
+
+Gate: p10 within 10% and sd within 20% — **both self-play arms pass**. The draw distribution is
+reproduced as well, so a draw-conditioned policy can be measured per bucket.
+
+**The `pass` arm overstates the self-play median by 1.80x.** That is the recorded "benches
+overstate up to 1.67x" note, now reproduced *and attributed*: the inflation is the missing
+opponent, not the harness. One player cannot glut a shared market.
+
+## P3a — NO-GO 2026-09-07. Withholding is unilateral disarmament.
+
+Full evidence:
+[`p2-p3-the-draw-sets-the-bank-not-the-margin-2026-09-07.md`](../analyzes/p2-p3-the-draw-sets-the-bank-not-the-margin-2026-09-07.md).
+
+The headroom guard clamps our SELL orders to the room left under each good's threshold, releasing
+at the endgame and when the shed nears capacity. 24 paired seeds, unguarded base as opponent:
+
+    BASE (self-play)   p10 56,899   median 89,858       --     4-3-17
+    p3_route           p10 52,033   median 79,630   -9,920     0-24-0
+      poor draw (n=9)   median -5,186    p10 -18,075
+      rich draw (n=15)  median -13,662   p10 -37,937
+
+**Zero wins in twenty-four games, losing in both draw buckets.** The headroom we decline to use
+is headroom the opponent fills at the good price, and our withheld units pile into a 100-item
+shed whose overflow is discarded nightly.
+
+**Two prior measurements made the ceiling knowable before the run, and they were taken first:**
+our shed is empty most days (peak 30 strawberry / 10 milk), so there is nothing to pull forward —
+only $1,536–$2,484 of strawberry idles at a healthy price all season; and units sold at $1 are
+worth $1, so P1's "239 units at the floor" is a symptom worth ~$239, not a cost.
+
+## Where the margin actually goes — the finding that outlives P3a
+
+Step 13 said "Elo is lost in the p10". P1 found the p10 is the draw. **The market is shared, so
+a poor draw is poor for both players** — `corr(draw, our bank) = +0.691` but
+`corr(draw, our margin) = +0.443` (n=7). A low-bank game is not a lost game.
+
+In our worst live game (104638592, a 1-buyer town, −$19,288) the opponent did **not** out-earn
+us: our estimated gross is *higher* (≈87,500 vs ≈85,400), and the season's hire bill differs by
+only $2,243 against a mean crew of 9.4 vs 9.6. What differs is **when the money arrived**:
+
+    day    ours    theirs
+      9   1,474    2,348
+     12   8,754   20,522     <- the gap opens here and never closes
+     29  41,503   60,791
+
+Gross through day 12: ours 26,552, theirs 38,101 — **60% of the final gap, nine days before
+strawberry touches the floor.** They sell milk from day 8 and we start on day 12; we produce
+*more* milk over the season (335 vs 270 units) and realize **$33/unit against their $60**. Our
+shed is empty before day 12, so we are not withholding — **our herd comes online later.**
+
+That is a schedule property, not a selling policy, and it is the same shape as the island-GA
+diagnosis ("the executor barely trades") reached from live data instead of simulation.
