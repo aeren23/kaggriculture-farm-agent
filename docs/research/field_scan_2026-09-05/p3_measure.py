@@ -41,6 +41,7 @@ DEMAND = {"BAKERY": ["EGG", "WHEAT"],
           "YARN_STORE": ["WOOL"]}
 SEED0 = 4000
 DRAW_DAY = 10
+BUCKET_BY = os.environ.get("P3_BUCKET", "strawberry")
 
 
 def quantile(v, p):
@@ -57,10 +58,18 @@ def play(left, right, seed):
     at = min(DRAW_DAY * 24 + 23, len(steps) - 1)
     shops = (steps[at][0]["observation"].get("town") or {}).get("unlocked_shops") or []
     straw = sum(1 for s in shops if "STRAWBERRY" in DEMAND.get(s, []))
+    final = (steps[-1][0]["observation"].get("town") or {}).get("unlocked_shops") or []
+    if BUCKET_BY == "wool":
+        # YARN_STORE is wool's only buyer; the bucket that matters for a yarn route is
+        # whether the town ever opens one at all, not how early
+        return (float(env.state[0].reward or 0), float(env.state[1].reward or 0),
+                sum(1 for s in final if s == "YARN_STORE"))
     return (float(env.state[0].reward or 0), float(env.state[1].reward or 0), straw)
 
 
 def bucket(n):
+    if BUCKET_BY == "wool":
+        return "no YARN_STORE" if n == 0 else "YARN_STORE x%d" % n
     return "poor draw (0-1 buyers)" if n <= 1 else "rich draw (2+ buyers)"
 
 

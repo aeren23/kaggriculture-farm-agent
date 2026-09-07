@@ -458,3 +458,56 @@ project already measured at ~2 weeks when the island-GA line was closed.
 > one turn the swap must reach — day 0 hour 1 — is exactly the turn whose 10-order queue is
 > already full. A substitution needs no room; checking for room first silently disabled it. Same
 > defect class as four earlier ones in this project.
+
+## P5 — the one rule-10-legal lever, checked and found already correct
+
+`v48_route_profiles.py` re-read for animals rather than melon shows the six recorded routes are
+**not** interchangeable, and they differ on exactly P1's axis:
+
+    default / farm_fast   134 wheat  20 carrot  41 straw   11 COW    4 SHEEP
+    yarn_fast             132 wheat  12 carrot  32 straw    6 COW   10 SHEEP
+    yarn_second           128 wheat  12 carrot  39 straw    6 COW   10 SHEEP
+    yarn_third            133 wheat  12 carrot  34 straw    9 COW    6 SHEEP
+
+`yarn` is YARN_STORE, wool's only buyer — worth $231–249 a unit where it unlocks and **$1** where
+it does not. **v48 already carries a draw-conditioned allocation lever**, and changing which whole
+recorded table runs is the one edit rule 10 permits: the tables stay byte-identical, only the
+decision function moves.
+
+Its rule, decoded from the bundled `v48.fast_route_router`:
+
+    shops[0] == YARN_STORE     step >= 88   -> yarn_fast
+    shops[0] == FARMERS_MARKET step >= 120  -> farm_fast
+    shops[1] == YARN_STORE     step >= 153  -> yarn_second
+    shops[2] == YARN_STORE     step >= 216  -> yarn_third (two whitelisted prefixes only)
+    otherwise                               -> default
+
+Forced-route arms, 20 paired seeds, bucketed by whether the town ever opens a YARN_STORE:
+
+| arm | p10 | median | vs base | W-L-T |
+|---|---:|---:|---:|---|
+| BASE (stock v48) | 50,835 | 86,148 | — | 2-2-16 |
+| `p5_default` — never switch | 53,059 | 79,571 | **+$0** | 8-8-4 |
+| `p5_yarn_fast` — always switch | 58,308 | 82,321 | −$3,440 | 2-18-0 |
+
+    p5_default    no YARN_STORE (n=10)   +$0        <- the router chose default anyway
+                  YARN_STORE x1 (n=8)    +$0        <- and here too
+                  YARN_STORE x2 (n=2)    -$19,912   <- here it switched, and it was right
+    p5_yarn_fast  YARN_STORE x1 (n=8)    -$6,904    <- switching here would have lost
+
+**The router fires in 2 of 20 towns and is worth ~$20,000 when it does; switching
+indiscriminately loses $3,440 and 18 of 20 games.** Its selectivity is correct and our opponent
+model has nothing to add to it. **No gap — the question is closed, not exploited.**
+
+## Which build should be live: settled
+
+`agent_route` vs `agent_v48`, 20 paired seeds on the calibrated bench:
+
+    p0_agent_route   p10 51,424   median 75,361   -$690   2-18-0
+
+**v48 wins 18–2.** The bank difference is only −$690, but the games go to v48 — which reproduces
+the ladder ordering (1548.4 vs 1330.7) on an instrument that was gated before it was trusted.
+`agent_route` is *better banked in poor draws* (+$8,092 median) and still loses, one more instance
+of bank being the wrong gate.
+
+**`agent_v48` is our strongest build, confirmed independently by the ladder and by head-to-head.**
