@@ -405,3 +405,56 @@ shed is empty before day 12, so we are not withholding — **our herd comes onli
 
 That is a schedule property, not a selling policy, and it is the same shape as the island-GA
 diagnosis ("the executor barely trades") reached from live data instead of simulation.
+
+## P4 — NO-GO 2026-09-07, and the diagnosis it was built on was mis-attributed
+
+**The correction first, because it invalidates the premise.** The four replays the day-8-to-12
+diagnosis rests on — 104638592, 102603296, 105195389, 104680933 — are all **`agent_v48`**
+episodes, not `agent_route`. Checked against `episodes.csv`, our three `agent_route` episodes are
+98047936 (73,898), 99411753 (71,654) and 98068507 (**145,759**, our best game).
+
+Run side by side on the same seed, the two builds open completely differently:
+
+    agent_route  d0: BUY_ANIMAL COW 2, SHEEP 2, HIRE 5, SELL WHEAT 3   first MILK sale: day 8
+                 COW on pasture d2..d12:  2  3  3  4  4  6  6  8  8 10 10
+
+    agent_v48    d0: BUY_ANIMAL SHEEP 4, HIRE 2   (no cows)            first MILK sale: day 12
+                 COW on pasture d2..d12:  0  0  1  1  2  6  8  9 11 11 11
+
+**The "$2,000 on four sheep, first cow on day 4, milk from day 12" opening is `agent_v48`'s.
+`agent_route` already does the thing the winning opponent did** — two cows on day 0, milk from
+day 8. The mechanism found in §"Where the margin actually goes" is real, and it is a gap between
+*v48* and its opponents, which our own route already closes.
+
+**And it does not explain the ladder anyway.** `agent_route` converged at 1330.7 and `agent_v48`
+at 1548.4 despite the worse opening, so whatever separates them on the ladder is not this.
+
+### The arms, measured anyway, 16 paired seeds
+
+| arm | p10 | median | vs base | W-L-T |
+|---|---:|---:|---:|---|
+| BASE (self-play) | 56,899 | 91,314 | — | 1-3-12 |
+| `p4_feed` (+20 wheat, days 0-1) | 56,899 | 91,314 | **+$0** | 1-3-12 |
+| `p4_sell` (SELL WHEAT from day 0) | 54,698 | 96,174 | **+$274** | **0-16-0** |
+| `p4_swap2` (2 day-0 SHEEP → COW) | 16,048 | 36,246 | **−$56,304** | **0-16-0** |
+
+* **`feed` never fired** — byte-identical to base, 12 ties of 16. The cash gate blocks it, which
+  is the finding: **the guard layer cannot reach the opening at all.** The route commits the
+  entire $3,000 at day 0 hour 1 and then holds **$106 / $23 / $169 / $10** at the target hour on
+  days 0–3. No appended purchase can ever afford a $400 cow.
+* **`sell` gained $274 of bank and lost all sixteen games.** A textbook demonstration of why bank
+  is the wrong gate: our early wheat sales lifted our own bank a little and the opponent's more.
+* **`swap` is rule 10's ninth confirmation.** Converting two day-0 SHEEP purchases into COW
+  purchases — same `PASTURE` structure, $500 → $400 — made the herd *smaller* (8 cows by day 10
+  → 4) and cost 62% of the bank, worse in both draw buckets. The damage landed on the herd, which
+  the edit never touched.
+
+**Conclusion: the opening is a route-package property and is not reachable additively.** Rule 10's
+escape hatch — replace the package, don't edit a term — is the only door, and it is the door this
+project already measured at ~2 weeks when the island-GA line was closed.
+
+> **A build bug worth recording.** The first swap arm measured byte-identical to base and read as
+> "no effect". It was "never ran": the `room <= 0` early return fired before the swap, and the
+> one turn the swap must reach — day 0 hour 1 — is exactly the turn whose 10-order queue is
+> already full. A substitution needs no room; checking for room first silently disabled it. Same
+> defect class as four earlier ones in this project.
