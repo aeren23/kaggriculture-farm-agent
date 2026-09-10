@@ -33,3 +33,4 @@ docs/web-search/top5_replays/*/replays_raw/
 # Our integration lives in docs/research/ga_*.py and is tracked there.
 scratch/ext/kaggliculture-island-ga/
 build/verify/
+scratch/candidates/
