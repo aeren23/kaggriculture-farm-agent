@@ -148,8 +148,8 @@ online, which is a schedule property, not a selling policy.
 
 ## 4. Reproduce
 
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p2_calibrated_bench.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p3_build_headroom_guard.py \
+    .venv/Scripts/python.exe tools/bench/calibrated_bench.py
+    .venv/Scripts/python.exe tools/candidates/headroom_guard.py \
         build/p0_agent_route/main.py build/p3_route 8 28
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p3_measure.py \
+    .venv/Scripts/python.exe tools/bench/paired_measure.py \
         build/p0_agent_route/main.py build/p3_route/main.py --seeds 24

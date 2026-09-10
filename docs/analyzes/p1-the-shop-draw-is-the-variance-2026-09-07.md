@@ -159,11 +159,11 @@ measurement.
 
 ## 8. Reproduce
 
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p1_floor_autopsy.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p1_market_inventory.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p1_floor_recovery.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p1_shop_draw_live.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p1_shop_draw_selfplay.py
+    .venv/Scripts/python.exe tools/replay/floor_autopsy.py
+    .venv/Scripts/python.exe tools/replay/market_inventory.py
+    .venv/Scripts/python.exe tools/replay/floor_recovery.py
+    .venv/Scripts/python.exe tools/replay/shop_draw_live.py
+    .venv/Scripts/python.exe tools/bench/shop_draw_selfplay.py
 
 Replays cached in `data/external/our_replays/` (7 episodes, ~31 MB each), re-pullable from
 `https://www.kaggleusercontent.com/episodes/{id}.json`.

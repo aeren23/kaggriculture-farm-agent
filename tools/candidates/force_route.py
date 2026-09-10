@@ -38,8 +38,8 @@ ROUTES = ("default", "farm_fast", "yarn_fast", "yarn_second", "yarn_third", "bak
 FORCE = '''
 
 # ---------------------------------------------------------------------------
-# P5 route forcing -- appended by docs/research/field_scan_2026-09-05/
-# p5_force_route.py. It rebinds the router's decision function and touches no
+# Route forcing -- appended by tools/candidates/force_route.py.
+# It rebinds the router's decision function and touches no
 # recorded table: every route still runs byte-identical to the package.
 # ---------------------------------------------------------------------------
 _P5_FORCED = %(route)r

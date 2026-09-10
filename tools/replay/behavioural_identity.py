@@ -30,8 +30,8 @@ import os
 import sys
 from collections import Counter
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
 from kaggle_environments.agent import get_last_callable    # noqa: E402

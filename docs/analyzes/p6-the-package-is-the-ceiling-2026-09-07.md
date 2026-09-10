@@ -43,7 +43,7 @@ imposes, both found by reading the first three turns instead of trusting the tot
 * the recorded `action` at index `t` is the action taken from the observation at `t-1`, so the
   comparison is `ours(obs[t])` against `theirs[t+1]`.
 
-`docs/research/field_scan_2026-09-05/p6_behavioural_identity.py`.
+`tools/replay/behavioural_identity.py`.
 
 ## 2. A 2,489-rated agent is functionally our agent
 
@@ -116,7 +116,7 @@ reaches it — this session measured nine separate levers and every one lost.
 
 ## 5. Reproduce
 
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p6_behavioural_identity.py
+    .venv/Scripts/python.exe tools/replay/behavioural_identity.py
 
 Replays cached under `data/external/our_replays/` (`top_*.json`, `hi_*.json`), re-pullable from
 `https://www.kaggleusercontent.com/episodes/{id}.json`.

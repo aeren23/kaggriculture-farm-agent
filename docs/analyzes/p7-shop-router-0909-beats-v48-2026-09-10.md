@@ -101,5 +101,5 @@ days.
 ## 6. Reproduce
 
     .venv/Scripts/kaggle.exe kernels pull yhay81/shop-router-0909 -p scratch/candidates/...
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/p3_measure.py \
+    .venv/Scripts/python.exe tools/bench/paired_measure.py \
         agent_v48/main.py scratch/candidates/shop_router_0909_build/main.py --seeds 24

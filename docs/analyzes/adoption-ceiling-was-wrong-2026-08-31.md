@@ -1,6 +1,6 @@
 # The adoption ceiling I reported was wrong: we hold the #4/#5 family
 
-**Date:** 2026-08-31 · **Script:** [`../research/field_scan_2026-08-31/top100_families.py`](../research/field_scan_2026-08-31/top100_families.py)
+**Date:** 2026-08-31 · **Script:** [`tools/corpus/top100_families.py`](../../tools/corpus/top100_families.py) (moved from `docs/research/field_scan_2026-08-31/` on 2026-09-10)
 **Supersedes** the "v48's family reads median 1,865 / max 2,372 … it is not a path to top-10"
 finding in [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](bench-invalidation-and-the-realization-gap-2026-08-31.md) §2.
 

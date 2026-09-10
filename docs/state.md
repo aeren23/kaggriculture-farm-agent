@@ -339,7 +339,7 @@
 > ## THE BENCH MEASURES A DIFFERENT GAME (2026-08-31)
 >
 > **Analysis:** [`bench-invalidation-and-the-realization-gap-2026-08-31.md`](analyzes/bench-invalidation-and-the-realization-gap-2026-08-31.md)
-> · **Scripts:** [`research/field_scan_2026-08-31/`](research/field_scan_2026-08-31/README.md)
+> · **Scripts:** moved to [`tools/corpus/`](../tools/README.md) on 2026-09-10 (was `research/field_scan_2026-08-31/`)
 > · **Submitted 2026-08-29:** `agent_v48` (pristine). `agent_route` held in slot 2.
 >
 > ### The one number

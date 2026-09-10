@@ -21,8 +21,8 @@ import statistics as st
 import sys
 from collections import defaultdict
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
 from kaggle_environments import make                      # noqa: E402

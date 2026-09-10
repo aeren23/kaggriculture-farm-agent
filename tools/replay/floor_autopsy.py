@@ -26,9 +26,9 @@ import os
 import sys
 from collections import defaultdict
 
-# this file sits at docs/research/field_scan_2026-09-05/, so the repo root is four levels up
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))))
+# this file sits at tools/replay/, so the repo root is three levels up
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
 REPLAYS = os.path.join(REPO, "data", "external", "our_replays")
 
 OUR_NAME = "Ali Eren"          # substring match; TeamNames carries the full display name

@@ -23,7 +23,7 @@ import sys
 from collections import Counter, defaultdict
 
 D = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))))), "data", "external", "episodes_fresh")
+    os.path.abspath(__file__)))), "data", "external", "episodes_fresh")
 
 #: Fingerprints of packages we can run, measured locally (5 seeds each).
 OURS = {

@@ -33,8 +33,8 @@ import sys
 GUARD = '''
 
 # ---------------------------------------------------------------------------
-# P3a headroom guard -- appended by docs/research/field_scan_2026-09-05/
-# p3_build_headroom_guard.py. Additive only: it clamps our own SELL quantities
+# Headroom guard -- appended by tools/candidates/headroom_guard.py.
+# Additive only: it clamps our own SELL quantities
 # to the market headroom under each good's standing-oversupply threshold, and
 # releases unconditionally at the endgame or when our shed is nearly full.
 # ---------------------------------------------------------------------------

@@ -29,7 +29,7 @@ while `agent_v48` was still playing on 09-03 — so it was earned against an ear
 > "`agent_frontier` is five days old; 1315.1 may be an unconverged rating rather than a verdict."
 > **That is wrong, and the user's original reading was right.** Calibrated against 528
 > submissions with ≥40 sampled episodes
-> (`field_scan_2026-09-05/episode_arrival_rate.py`, `rating_convergence.py`):
+> (`tools/corpus/episode_arrival_rate.py`, `rating_convergence.py`):
 >
 > * every submission starts at exactly **600** — median, p10 and p90 all 600;
 > * **49 sampled episodes land in the first 3 hours**, 71 by hour 6, 95 by hour 24;
@@ -282,10 +282,10 @@ Phase 1 can kill the whole thesis in three days. That is the point of running it
 
     .venv/Scripts/kaggle.exe competitions leaderboard -c kaggriculture --download
     .venv/Scripts/kaggle.exe competitions submissions -c kaggriculture
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/live_standing.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/family_by_cut.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/band_profiles.py
-    .venv/Scripts/python.exe docs/research/field_scan_2026-09-05/decile_split.py
+    .venv/Scripts/python.exe tools/corpus/live_standing.py
+    .venv/Scripts/python.exe tools/corpus/family_by_cut.py
+    .venv/Scripts/python.exe tools/corpus/band_profiles.py
+    .venv/Scripts/python.exe tools/corpus/decile_split.py
 
 Corpus snapshot: `data/external/episodes_0901/`, pulled 2026-09-05, 169,652 seat-rows.
 
@@ -345,7 +345,7 @@ cannot measure a draw-conditioned policy at all.
 
 ## P2 — CLOSED 2026-09-07. Gate passes, and it explains the 1.67x memory.
 
-`p2_calibrated_bench.py`, 120 episodes. Self-play reproduces the live tail:
+`tools/bench/calibrated_bench.py`, 120 episodes. Self-play reproduces the live tail:
 
 | arm | p10 | median | sd | vs live |
 |---|---:|---:|---:|---|

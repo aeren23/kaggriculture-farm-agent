@@ -35,8 +35,8 @@ import sys
 GUARD = '''
 
 # ---------------------------------------------------------------------------
-# P4 opening guard -- appended by docs/research/field_scan_2026-09-05/
-# p4_build_opening_guard.py. ADDITIVE ONLY: it appends into spare room in the
+# Opening guard -- appended by tools/candidates/opening_guard.py.
+# ADDITIVE ONLY: it appends into spare room in the
 # 10-order market queue and never removes or rewrites a recorded order.
 # ---------------------------------------------------------------------------
 _P4_BASE_ENTRY = %(base)s
