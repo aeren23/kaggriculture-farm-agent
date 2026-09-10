@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Rebuild a public Kaggriculture notebook into a runnable agent directory.
+
+Every candidate this project has adopted follows the same shape: `%%writefile` cells that emit
+the runtime files, plus a cell holding a base64/gzip payload of the recorded route data. This
+turns a pulled `.ipynb` into a directory the bench can run, and reports any hash declarations the
+notebook makes about its own files so integrity can be checked rather than assumed.
+
+Two mechanics that have already cost time here:
+
+* `Path.write_text` in the notebook produces LF on Kaggle's Linux workers; on Windows the same
+  call writes CRLF and every declared sha256 then mismatches. Files are written with
+  `newline=""` so the bytes match what the author hashed.
+* the payload cell often expects a `WORK` global (the notebook's working directory), so it is
+  provided rather than left to raise.
+
+    python p8_build_candidate.py <notebook.ipynb> <output dir>
+"""
+import base64
+import gzip
+import hashlib
+import json
+import os
+import re
+import sys
+
+
+def cells(path):
+    nb = json.load(open(path, encoding="utf-8"))
+    return [(c.get("cell_type"), "".join(c.get("source") or [])) for c in nb.get("cells", [])]
+
+
+def build(path, out):
+    os.makedirs(out, exist_ok=True)
+    written = []
+    payload_cells = []
+    declared = {}
+
+    for kind, src in cells(path):
+        if kind != "code":
+            continue
+        m = re.match(r"%%writefile\s+(\S+)\s*\n(.*)", src, re.S)
+        if m:
+            name = m.group(1)
+            with open(os.path.join(out, name), "w", encoding="utf-8", newline="") as fh:
+                fh.write(m.group(2))
+            written.append(name)
+            continue
+        if "expected_hashes" in src:
+            found = re.search(r"expected_hashes\s*=\s*(\{[^}]*\})", src, re.S)
+            if found:
+                try:
+                    declared = json.loads(found.group(1).replace("'", '"'))
+                except Exception:
+                    pass
+        # a third packaging shape: the whole agent as one `AGENT_SOURCE = '...'` literal
+        if re.match(r"\s*AGENT_SOURCE\s*=", src):
+            ns = {"__name__": "__main__"}
+            for mod in ("hashlib", "base64", "gzip", "zlib", "lzma", "json", "os", "re"):
+                ns[mod] = __import__(mod)
+            from pathlib import Path
+            ns["Path"] = Path
+            try:
+                exec(compile(src, "agent_source", "exec"), ns)
+            except Exception as exc:
+                print("   AGENT_SOURCE cell raised (%s: %s)" % (type(exc).__name__, exc))
+            body = ns.get("AGENT_SOURCE")
+            if isinstance(body, str):
+                with open(os.path.join(out, "main.py"), "w",
+                          encoding="utf-8", newline="") as fh:
+                    fh.write(body)
+                written.append("main.py")
+            continue
+
+        if "base64" in src and ("gzip" in src or "zlib" in src):
+            payload_cells.append(src)
+
+    for src in payload_cells:
+        cwd = os.getcwd()
+        os.chdir(out)
+        try:
+            from pathlib import Path
+            exec(compile(src, "payload", "exec"), {"__name__": "__main__", "WORK": Path(".")})
+        except Exception as exc:
+            print("   payload cell skipped (%s: %s)" % (type(exc).__name__, exc))
+        finally:
+            os.chdir(cwd)
+
+    produced = sorted(os.listdir(out))
+    print("   wrote %d writefile targets, ran %d payload cells" % (len(written), len(payload_cells)))
+    print("   files: %s" % produced)
+    if declared:
+        allok = True
+        for name, want in declared.items():
+            p = os.path.join(out, name)
+            if not os.path.exists(p):
+                print("   %-16s MISSING" % name)
+                allok = False
+                continue
+            got = hashlib.sha256(open(p, "rb").read()).hexdigest()
+            allok = allok and got == want
+            print("   %-16s %-7s %s" % (name, "MATCH" if got == want else "DIFFER", got[:16]))
+        print("   integrity: %s" % ("all declared hashes match"
+                                    if allok else "MISMATCH -- do not ship"))
+    else:
+        print("   (notebook declares no hashes for its own files)")
+    return produced
+
+
+def main():
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__.strip().splitlines()[-1])
+    print("building %s" % sys.argv[1])
+    build(sys.argv[1], sys.argv[2])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
