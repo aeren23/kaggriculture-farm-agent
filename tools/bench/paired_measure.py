@@ -16,8 +16,10 @@ opponent does not.
 
     python p3_measure.py <base main.py> <variant main.py> [variant main.py ...] [--seeds N]
 """
+import json
 import os
 import statistics as st
+import subprocess
 import sys
 from collections import defaultdict
 
@@ -67,13 +69,56 @@ def play(left, right, seed):
     return (float(env.state[0].reward or 0), float(env.state[1].reward or 0), straw)
 
 
+def run_arm_isolated(left, right, n, label):
+    """Run one arm's whole seed set in its own process, and return its rows.
+
+    **Arms must not share a process.** Measured 2026-09-12: single-arm runs of these
+    packages are stable at 8-11 s an episode across 16 seeds, but a four-arm run in one
+    process produced a single episode that took **2,173 seconds**, and a two-arm run one
+    that took **4,061**. The cause was not found — it is not `sys.modules` growth (775
+    entries, flat across 8 episodes) and not a module-name collision (the packages load
+    their siblings under hashed names) — so rather than keep guessing, arms are isolated,
+    which removes the whole class of interaction regardless of mechanism.
+
+    A crashed or hung arm therefore costs that arm, not the run.
+    """
+    cmd = [sys.executable, os.path.abspath(__file__), "--worker", left, right, str(n)]
+    try:
+        proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=3600)
+    except subprocess.TimeoutExpired:
+        print("   %-28s TIMED OUT after 3600 s -- arm dropped" % label, file=sys.stderr)
+        return []
+    for line in proc.stdout.splitlines():
+        if line.startswith("@@"):
+            rows = json.loads(line[2:])
+            print("   %-28s %d/%d seeds" % (label, len(rows), n), file=sys.stderr)
+            return [tuple(r) for r in rows]
+    print("   %-28s FAILED: %s" % (label, (proc.stderr or "").strip().splitlines()[-1:]),
+          file=sys.stderr)
+    return []
+
+
 def bucket(n):
     if BUCKET_BY == "wool":
         return "no YARN_STORE" if n == 0 else "YARN_STORE x%d" % n
     return "poor draw (0-1 buyers)" if n <= 1 else "rich draw (2+ buyers)"
 
 
+def worker_main(left, right, n):
+    """One arm, one process: play every seed and emit the rows as JSON on a marker line."""
+    rows = []
+    for i in range(n):
+        seed = SEED0 + i
+        ours, theirs, draw = play(left, right, seed)
+        rows.append([seed, ours, theirs, draw])
+    print("@@" + json.dumps(rows))
+    return 0
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--worker":
+        return worker_main(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+
     # `--seeds N` consumes its VALUE too -- stripping only the flag left "24" behind as a
     # positional and the harness tried to load it as an agent file
     argv = sys.argv[1:]
@@ -97,15 +142,9 @@ def main():
     print("seeds   : %d, paired; opponent is the unguarded base in every arm\n" % n)
 
     results = defaultdict(list)
-    for i in range(n):
-        seed = SEED0 + i
-        b_ours, b_theirs, straw = play(base, base, seed)
-        results["BASE"].append((seed, b_ours, b_theirs, straw))
-        for v in variants:
-            v_ours, v_theirs, _ = play(v, base, seed)
-            results[v].append((seed, v_ours, v_theirs, straw))
-        if (i + 1) % 6 == 0:
-            print("   ... %d/%d seeds" % (i + 1, n), file=sys.stderr)
+    for name in ["BASE"] + variants:
+        left = base if name == "BASE" else name
+        results[name] = run_arm_isolated(left, base, n, name)
 
     base_by_seed = {s: o for s, o, _, _ in results["BASE"]}
 
@@ -114,6 +153,12 @@ def main():
     print("-" * len(head))
     for name in ["BASE"] + variants:
         rows = results[name]
+        if not rows:
+            # an arm that crashed or timed out is reported as such, not silently
+            # averaged into nothing -- an empty arm used to raise from statistics.median
+            print("%-34s%8s   arm produced no episodes (crashed or timed out)"
+                  % (os.path.basename(os.path.dirname(name)), "-"))
+            continue
         banks = [o for _, o, _, _ in rows]
         delta = st.median([o - base_by_seed[s] for s, o, _, _ in rows])
         w = sum(1 for _, o, t, _ in rows if o > t)
