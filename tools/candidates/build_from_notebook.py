@@ -72,6 +72,29 @@ def build(path, out):
                 written.append("main.py")
             continue
 
+        # a fourth shape: `SETTINGS = {...}` written out to settings.json, which the
+        # package's own main.py then reads at import. Three candidates in a row
+        # (rescue, two-coins, most-powerfull-route) needed this written by hand because
+        # the cell is neither a %%writefile nor a compressed payload; without it the
+        # agent raises at load and banks exactly its starting money, which reads as a
+        # working-but-useless build rather than a missing file.
+        if re.match(r"\s*SETTINGS\s*=", src):
+            ns = {"json": __import__("json")}
+            from pathlib import Path
+            ns["WORK"] = Path(out)
+            try:
+                exec(compile(src, "settings", "exec"), ns)
+            except Exception as exc:
+                print("   SETTINGS cell raised (%s: %s)" % (type(exc).__name__, exc))
+            settings = ns.get("SETTINGS")
+            target = os.path.join(out, "settings.json")
+            if isinstance(settings, dict) and not os.path.exists(target):
+                with open(target, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(json.dumps(settings, indent=2, sort_keys=True,
+                                        ensure_ascii=False, allow_nan=False) + "\n")
+                written.append("settings.json")
+            continue
+
         if "base64" in src and ("gzip" in src or "zlib" in src):
             payload_cells.append(src)
 
