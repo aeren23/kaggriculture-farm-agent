@@ -30,6 +30,81 @@ def cells(path):
     return [(c.get("cell_type"), "".join(c.get("source") or [])) for c in nb.get("cells", [])]
 
 
+#: a base64 blob long enough to be a payload rather than a hash or a short constant
+_B64_BLOB = re.compile(r"['\"]([A-Za-z0-9+/=\s]{2000,})['\"]")
+
+
+def extract_archive(src, out, written):
+    """If a cell carries a base64'd tar (optionally gzipped), extract its members.
+
+    Returns True when something was extracted. Directory structure is preserved — one
+    package ships its modules in an `e776_pkg/` subdirectory and flattening it to
+    basenames leaves `main.py` raising `ModuleNotFoundError` at load, which then scores
+    as a maximally-different board rather than a broken build. Paths that would escape
+    `out` (absolute, or containing `..`) are refused: the archive comes from an
+    untrusted notebook.
+    """
+    import io
+    import tarfile
+
+    candidates = [re.sub(r"\s+", "", m.group(1)) for m in _B64_BLOB.finditer(src)]
+
+    # Split literals joined by implicit concatenation inside parentheses --
+    #     ARCHIVE_B64 = (
+    #         'H4sIAAA...'
+    #         '...more...'
+    #     )
+    # Taking only the first chunk yields a truncated stream that gzip rejects. This
+    # project has already been bitten by exactly this shape once (`_V48_ROUTES`), so
+    # every run of adjacent short literals is joined and tried as one blob too.
+    for assign in re.finditer(r"=\s*\((.*?)\)", src, re.S):
+        chunks = re.findall(r"['\"]([A-Za-z0-9+/=\s]*)['\"]", assign.group(1))
+        joined = re.sub(r"\s+", "", "".join(chunks))
+        if len(joined) >= 2000:
+            candidates.append(joined)
+
+    for blob in candidates:
+        try:
+            raw = base64.b64decode(blob)
+        except Exception:
+            continue
+        if raw[:2] == b"\x1f\x8b":
+            try:
+                raw = gzip.decompress(raw)
+            except Exception:
+                continue
+        try:
+            archive = tarfile.open(fileobj=io.BytesIO(raw))
+            members = archive.getmembers()
+        except Exception:
+            continue
+        got = 0
+        out_root = os.path.abspath(out)
+        for member in members:
+            if not member.isfile():
+                continue
+            name = member.name.lstrip("./")
+            if not name or os.path.isabs(member.name) or ".." in name.split("/"):
+                print("   refused archive member outside the output dir: %r" % member.name)
+                continue
+            target = os.path.abspath(os.path.join(out_root, name))
+            if os.path.commonpath([out_root, target]) != out_root:
+                print("   refused archive member outside the output dir: %r" % member.name)
+                continue
+            handle = archive.extractfile(member)
+            if handle is None:
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as fh:
+                fh.write(handle.read())
+            written.append(name)
+            got += 1
+        if got:
+            print("   extracted %d files from an embedded tar archive" % got)
+            return True
+    return False
+
+
 def build(path, out):
     os.makedirs(out, exist_ok=True)
     written = []
@@ -93,6 +168,12 @@ def build(path, out):
                     fh.write(json.dumps(settings, indent=2, sort_keys=True,
                                         ensure_ascii=False, allow_nan=False) + "\n")
                 written.append("settings.json")
+            continue
+
+        # a fifth shape: the finished submission tarball, base64'd into a literal
+        # (`ARCHIVE_B64 = '...'`). Decodes to gzip -> tar; extracting its members is
+        # both simpler and safer than executing the notebook's own packaging cell.
+        if extract_archive(src, out, written):
             continue
 
         if "base64" in src and ("gzip" in src or "zlib" in src):

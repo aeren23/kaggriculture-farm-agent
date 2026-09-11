@@ -117,15 +117,36 @@ def main():
                  ",".join(str(d) for d in r["land"]) or "-", verdict))
 
     line(ref, "REFERENCE")
+    broken = []
     for r in rows:
         crop_delta, land_delta = distance(ref, r)
-        verdict = "SAME" if (crop_delta <= SAME_LINEAGE_TILES and land_delta == 0) else "DIFFERENT"
+        # A build that fails to load plants nothing and banks its starting money, which
+        # scores as maximally "DIFFERENT" -- the most misleading verdict this scan can
+        # give, and the same "no effect vs never ran" trap that has caught this project
+        # repeatedly. Call it what it is instead.
+        if r["total"] == 0:
+            verdict = "BROKEN"
+            broken.append(r["name"])
+        elif crop_delta <= SAME_LINEAGE_TILES and land_delta == 0:
+            verdict = "SAME"
+        else:
+            verdict = "DIFFERENT"
         line(r, verdict)
 
     print("\nper-crop tile distance from the reference, and land-day distance:")
     for r in rows:
         crop_delta, land_delta = distance(ref, r)
         print("   %-26s crops %3d tiles   land %2d days" % (r["name"][:24], crop_delta, land_delta))
+
+    if broken:
+        print("\nBROKEN: %s planted nothing and banked the starting money -- the build did not"
+              % ", ".join(broken))
+        print("load. Check for a missing data file or a different entry point before reading")
+        print("anything into its shape.")
+
+    print("\nThe bank column is ONE self-play seed and is not a performance signal -- read it")
+    print("only as evidence the build ran. Measured 2026-09-11: a candidate that banked 136,842")
+    print("here against our 130,726 then lost 0-20 by a median of $11,586 on the paired bench.")
 
     print("\nSAME means another sibling of the build we already run -- it can still win on")
     print("margin (measure it with tools/bench/paired_measure.py), but it is not a new plan.")
