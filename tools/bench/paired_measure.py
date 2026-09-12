@@ -14,7 +14,13 @@ Each arm plays the SAME opponent -- the unguarded base -- so the comparison is h
 the market is glutted from both sides, which is the condition the live game has and a `pass`
 opponent does not.
 
-    python p3_measure.py <base main.py> <variant main.py> [variant main.py ...] [--seeds N]
+`--seed-list` measures a specific set of towns rather than the first N seeds. The shop draw is
+driven by the episode RNG and is independent of the agents, so seeds carrying a rare draw can be
+found cheaply with short `pass`-vs-`pass` episodes and then benched directly -- without it, a
+draw that shows up once in sixteen seeds can never be measured at all.
+
+    python paired_measure.py <base main.py> <variant main.py> [more...] [--seeds N]
+    python paired_measure.py <base main.py> <variant main.py> --seed-list 4006,4093,4113
 """
 import json
 import os
@@ -93,7 +99,8 @@ def run_arm_isolated(left, right, n, label):
 
     A crashed or hung arm therefore costs that arm, not the run.
     """
-    cmd = [sys.executable, os.path.abspath(__file__), "--worker", left, right, str(n)]
+    cmd = [sys.executable, os.path.abspath(__file__), "--worker", left, right,
+           ",".join(str(s) for s in n)]
     try:
         proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=3600)
     except subprocess.TimeoutExpired:
@@ -102,7 +109,7 @@ def run_arm_isolated(left, right, n, label):
     for line in proc.stdout.splitlines():
         if line.startswith("@@"):
             rows = json.loads(line[2:])
-            print("   %-28s %d/%d seeds" % (label, len(rows), n), file=sys.stderr)
+            print("   %-28s %d/%d seeds" % (label, len(rows), len(n)), file=sys.stderr)
             return [tuple(r) for r in rows]
     print("   %-28s FAILED: %s" % (label, (proc.stderr or "").strip().splitlines()[-1:]),
           file=sys.stderr)
@@ -117,11 +124,10 @@ def bucket(n):
     return "poor draw (0-1 buyers)" if n <= 1 else "rich draw (2+ buyers)"
 
 
-def worker_main(left, right, n):
+def worker_main(left, right, seeds):
     """One arm, one process: play every seed and emit the rows as JSON on a marker line."""
     rows = []
-    for i in range(n):
-        seed = SEED0 + i
+    for seed in seeds:
         ours, theirs, draw = play(left, right, seed)
         rows.append([seed, ours, theirs, draw])
     print("@@" + json.dumps(rows))
@@ -130,12 +136,14 @@ def worker_main(left, right, n):
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--worker":
-        return worker_main(sys.argv[2], sys.argv[3], int(sys.argv[4]))
+        return worker_main(sys.argv[2], sys.argv[3],
+                           [int(x) for x in sys.argv[4].split(",") if x])
 
     # `--seeds N` consumes its VALUE too -- stripping only the flag left "24" behind as a
     # positional and the harness tried to load it as an agent file
     argv = sys.argv[1:]
     n = 24
+    seed_list = None
     args = []
     i = 0
     while i < len(argv):
@@ -143,8 +151,17 @@ def main():
             n = int(argv[i + 1])
             i += 2
             continue
+        # An explicit seed list is how a rare draw gets measured at all. The shop draw is
+        # driven by the episode RNG and is independent of the agents, so seeds carrying a
+        # particular town can be found cheaply with short episodes and then benched directly
+        # -- otherwise a draw that appears once in sixteen seeds is never measurable.
+        if argv[i] == "--seed-list" and i + 1 < len(argv):
+            seed_list = [int(x) for x in argv[i + 1].split(",") if x]
+            i += 2
+            continue
         args.append(argv[i])
         i += 1
+    seeds = seed_list if seed_list else [SEED0 + k for k in range(n)]
     if len(args) < 2:
         raise SystemExit(__doc__.strip().splitlines()[-1])
     base, variants = args[0], args[1:]
@@ -152,12 +169,13 @@ def main():
     print("base    : %s" % base)
     for v in variants:
         print("variant : %s" % v)
-    print("seeds   : %d, paired; opponent is the unguarded base in every arm\n" % n)
+    print("seeds   : %d, paired; opponent is the unguarded base in every arm%s"
+          % (len(seeds), "  (explicit list)" if seed_list else ""))
 
     results = defaultdict(list)
     for name in ["BASE"] + variants:
         left = base if name == "BASE" else name
-        results[name] = run_arm_isolated(left, base, n, name)
+        results[name] = run_arm_isolated(left, base, seeds, name)
 
     base_by_seed = {s: o for s, o, _, _ in results["BASE"]}
 
