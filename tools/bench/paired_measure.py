@@ -44,6 +44,9 @@ DEMAND = {"BAKERY": ["EGG", "WHEAT"],
 SEED0 = 4000
 DRAW_DAY = 10
 BUCKET_BY = os.environ.get("P3_BUCKET", "strawberry")
+#: the step the package's SE program reads its own town-draw gate at (router.py: `step==432`)
+V219_STEP = 432
+TOMATO_SHOPS = ("PIZZA_SHOP", "FARMERS_MARKET")
 
 
 def quantile(v, p):
@@ -66,6 +69,14 @@ def play(left, right, seed):
         # whether the town ever opens one at all, not how early
         return (float(env.state[0].reward or 0), float(env.state[1].reward or 0),
                 sum(1 for s in final if s == "YARN_STORE"))
+    if BUCKET_BY == "tomato":
+        # The package's own SE program decides at step 432 (day 18) on the count of
+        # tomato-buying shop instances, so that is the draw to split on -- read at the
+        # same step it is read at, not at DRAW_DAY.
+        at18 = min(V219_STEP, len(steps) - 1)
+        shops18 = (steps[at18][0]["observation"].get("town") or {}).get("unlocked_shops") or []
+        return (float(env.state[0].reward or 0), float(env.state[1].reward or 0),
+                sum(1 for s in shops18 if s in TOMATO_SHOPS))
     return (float(env.state[0].reward or 0), float(env.state[1].reward or 0), straw)
 
 
@@ -101,6 +112,8 @@ def run_arm_isolated(left, right, n, label):
 def bucket(n):
     if BUCKET_BY == "wool":
         return "no YARN_STORE" if n == 0 else "YARN_STORE x%d" % n
+    if BUCKET_BY == "tomato":
+        return "no tomato shop" if n == 0 else "tomato shops x%d" % n
     return "poor draw (0-1 buyers)" if n <= 1 else "rich draw (2+ buyers)"
 
 
@@ -170,7 +183,11 @@ def main():
                  "--" if name == "BASE" else format(delta, "+,.0f"),
                  "%d-%d-%d" % (w, len(rows) - w - ties, ties)))
 
-    print("\n\nsplit by the day-%d strawberry-buyer draw (paired deltas against BASE)\n" % DRAW_DAY)
+    label_by = {"wool": "YARN_STORE draw (wool's only buyer)",
+                "tomato": "day-18 tomato-shop draw, read where the package reads it",
+                "strawberry": "day-%d strawberry-buyer draw" % DRAW_DAY}
+    print("\n\nsplit by the %s (paired deltas against BASE)\n"
+          % label_by.get(BUCKET_BY, BUCKET_BY))
     head2 = "%-34s%-24s%7s%12s%12s" % ("arm", "draw", "n", "median delta", "p10 delta")
     print(head2)
     print("-" * len(head2))

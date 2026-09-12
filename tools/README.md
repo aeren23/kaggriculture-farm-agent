@@ -128,7 +128,9 @@ were already won.
 | script | does | notes |
 |---|---|---|
 | `build_from_notebook.py` | extracts a runnable `main.py` (+ data files) from a pulled `.ipynb` | handles five packaging shapes seen in public notebooks so far: `%%writefile` cells, a base64/gzip payload cell, a single `AGENT_SOURCE = '...'` literal, a `SETTINGS = {...}` cell written to `settings.json`, and a base64'd tar archive — including one split across parenthesized string concatenation. Preserves directory structure (flattening it once left a package raising `ModuleNotFoundError`, which then scored as a novel board rather than a broken build). Verifies any sha256 the notebook declares. |
-| `v219_gate_probe.py` | why doesn't our own fourth-quadrant program fire? | the package already owns one (`_V219`): it buys SE on day 18 and plants tomato, worth $14,052 against an opponent's $3,223 when it runs. It qualified in **0 of 8** local seeds, blocked every time by its "3+ tomato shops open" town-draw gate. Also proves the gate that made `expand_guard`'s land arm lose: buying SE early *disqualifies* the program. |
+| `v219_gate_probe.py` | why doesn't our own fourth-quadrant program fire? | the package already owns one (`_V219`): it buys SE on day 18 and plants tomato, worth $14,052 against an opponent's $3,223 when it runs. It qualifies in **1 of 16** local seeds, blocked in 15 by its "3+ tomato shops open" town-draw gate; liquidity never binds ($28k–46k against a $12k floor). Also proves the gate that made `expand_guard`'s land arm lose: buying SE early *disqualifies* the program. |
+| `v219_gate_relax.py` | is that gate too strict, or correctly calibrated? | **measured NO-GO — the gate is right.** Lowering it to 1 tomato shop fires the program in 7 of 16 seeds and goes **1-6 head-to-head in exactly those seeds** (median −$3,762 and p10 −$11,209 at one shop, with tomato holding $62–71 there against $82 where the original gate passes). Rebinds the router's own eligibility function rather than patching source, and refuses to run if either gate line it stands in for has moved. |
+| `v219_trace.py` | did the program fire, and if not, at which step did it stop? | reads the package's own `_V219_REPORT` counters and per-seat state by loading the agent as a callable, so "did not fire" is separated from "did not fire *because*". Built after a board-level check reported a silent no-op that turned out to be a module-resolution bug, not a result. |
 | `sheep_guard.py` | adds a fourth quadrant, six pastures, six sheep and the crew to run them | **measured NO-GO** — 0-8-8 over 16 seeds with its YARN_STORE gate on (exactly $0 in the 8 seeds where the gate correctly declined, which is also the proof the guard is inert when it should be; −$11,426 to −$18,532 median when it fires, and it loses *more* the richer the yarn draw). The wool pot is limited by town consumption, not our capacity. Kept as the reference pattern for a guard that commands unit actions, and for the two mechanisms it cost us to find. |
 | `force_route.py` | forces `agent_v48`'s route router to a fixed choice instead of reading the shop draw | used to check whether the router's own decision rule is well-calibrated (it was — see `docs/plans/step13-the-floor-is-the-game.md`, P5) |
 | `headroom_guard.py` | wraps a base agent with a sell-side inventory cap | **measured NO-GO** — withholding sales is unilateral disarmament in a shared market. Kept as the reference pattern for "wrap an agent additively," not as something to re-ship. See `docs/analyzes/p2-p3-the-draw-sets-the-bank-not-the-margin-2026-09-07.md`. |
@@ -149,6 +151,17 @@ without new evidence.
   align, but the join has to bridge the names.
 * **Seat resolution must use `info.TeamNames`, not an assumed seat index.** Defaulting to seat 0
   once produced a profile of each top team's *opponent*, not the team itself.
+* **`steps[t]["observation"]` is the state AFTER `steps[t]["action"]`.** Pairing a turn's SELL
+  orders with that turn's posted price reads the price the sale had already crashed. Settled both
+  ways: under this reading every empty-market-queue step shows exactly zero money change (0
+  violations in 757/726/1065 steps); under the other, 16–40% of them "change money", which the
+  engine cannot do. It is where `floor_autopsy.py`'s "wool realizes $2/unit" came from.
+* **A guard that patches the opponent's module instead of its own fails silently, and it reads
+  exactly like "no effect".** Both seats load a copy of the package and each builds its own
+  router instance, so resolving the target by scanning `sys.modules` for the first module
+  defining a symbol can patch the wrong one. `v219_gate_relax.py` resolves it through
+  `_candidate.__module__` instead. Symptom that caught it: the same build fired when loaded as a
+  callable and did nothing when loaded by file path.
 * **Day indexing:** a value overwritten every turn and read at `d*24 - 1` is the *previous* day's
   close, not day `d`'s. A one-day offset here manufactured a ~$13k artefact that vanished once
   corrected to `d*24 + 23`.

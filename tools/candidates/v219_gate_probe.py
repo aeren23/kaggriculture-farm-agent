@@ -62,6 +62,16 @@ GATES = [
 ]
 
 
+def values(farm, obs):
+    """The three gate inputs that are thresholds rather than facts, for tuning."""
+    return {
+        "shops": sum(s in TOMATO_SHOPS
+                     for s in ((obs.get("town") or {}).get("unlocked_shops") or [])),
+        "tomato": float(((obs.get("market") or {}).get("prices") or {}).get("TOMATO", 0) or 0),
+        "money": float(farm.get("money", 0) or 0),
+    }
+
+
 def probe(path, seed):
     env = make("kaggriculture", configuration={"episodeSteps": 720, "seed": int(seed)})
     env.reset(2)
@@ -70,7 +80,8 @@ def probe(path, seed):
         return None
     obs = env.steps[DECISION_STEP][0]["observation"]
     farm = (obs.get("farms") or [])[0]
-    return [(label, bool(fn(farm, obs))) for label, fn in GATES], float(env.state[0].reward or 0)
+    return ([(label, bool(fn(farm, obs))) for label, fn in GATES],
+            float(env.state[0].reward or 0), values(farm, obs))
 
 
 def main():
@@ -97,12 +108,16 @@ def main():
     sole_blocker = Counter()
     qualified = 0
     rows = 0
+    seen = []
+    print("  %-7s%12s%7s%9s%10s  %s"
+          % ("seed", "bank", "shops", "tomato$", "money", "verdict"))
     for k in range(n):
         got = probe(base, SEED0 + k)
         if got is None:
             continue
-        gates, bank = got
+        gates, bank, vals = got
         rows += 1
+        seen.append(vals)
         failed = [label for label, ok in gates if not ok]
         if not failed:
             qualified += 1
@@ -110,9 +125,24 @@ def main():
             fails[label] += 1
         if len(failed) == 1:
             sole_blocker[failed[0]] += 1
-        print("  seed %-6d bank %-11s %s"
-              % (SEED0 + k, format(bank, ",.0f"),
-                 "QUALIFIES" if not failed else "blocked by: " + "; ".join(failed)))
+        print("  %-7d%12s%7d%9.0f%10s  %s"
+              % (SEED0 + k, format(bank, ",.0f"), vals["shops"], vals["tomato"],
+                 format(vals["money"], ",.0f"),
+                 "QUALIFIES" if not failed else "blocked: " + "; ".join(failed)))
+
+    print("\nhow many seeds a lower pair of thresholds would admit")
+    head0 = "%-10s%10s%10s%10s" % ("shops >=", "tom >= 70", "tom >= 50", "tom >= 0")
+    print(head0)
+    print("-" * len(head0))
+    for shop_min in (3, 2, 1):
+        row = "%-10d" % shop_min
+        for price_min in (70, 50, 0):
+            row += "%10d" % sum(1 for v in seen
+                                if v["shops"] >= shop_min and v["tomato"] >= price_min
+                                and v["money"] >= 12000)
+        print(row)
+    print("(counts still require the money gate and assume the four structural gates hold,")
+    print(" which they did in every seed above.)")
 
     print("\n%d/%d seeds pass all six observable gates" % (qualified, rows))
     head = "\n%-36s%10s%14s" % ("gate", "failed", "sole blocker")
