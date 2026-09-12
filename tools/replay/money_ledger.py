@@ -63,6 +63,8 @@ def ledger(replay, seat):
     exact_revenue = defaultdict(float)  # only from single-product sell steps
     spend = defaultdict(float)
     gross_sell = 0.0
+    gross_in = 0.0
+    gross_out = 0.0
     mixed_net = 0.0
     buy_net = 0.0
     mixed_steps = 0
@@ -88,6 +90,14 @@ def ledger(replay, seat):
         if hires_after > hires_before:
             for k in range(hires_before, hires_after):
                 spend["HIRE"] += mult * _fib(k)
+
+        # Step-granular gross flow. Within a mixed step the two directions net out, so this
+        # is a floor on money earned and on money spent -- but it is exact at step level and
+        # needs no attribution, which makes it the honest way to ask "revenue or cost?".
+        if delta > 0:
+            gross_in += delta
+        elif delta < 0:
+            gross_out -= delta
 
         ops = {o[0] for o in orders}
         if orders and ops <= set(SELL_OPS):
@@ -123,6 +133,7 @@ def ledger(replay, seat):
         "start": start,
         "revenue": dict(revenue), "exact": dict(exact_revenue),
         "gross_sell": gross_sell, "spend": dict(spend),
+        "gross_in": gross_in, "gross_out": gross_out,
         "mixed_net": mixed_net, "buy_net": buy_net, "mixed_steps": mixed_steps,
         "by_day": by_day,
         # Every step falls in exactly one bucket (no orders -> zero delta, all-sell,
@@ -178,6 +189,12 @@ def main():
                  a["mixed_steps"], b["mixed_steps"]))
         print("    %-13s%14s%14s" % ("buy-only net", format(a["buy_net"], ",.0f"),
                                      format(b["buy_net"], ",.0f")))
+        print("    %-13s%14s%14s%14s"
+              % ("gross earned", format(a["gross_in"], ",.0f"), format(b["gross_in"], ",.0f"),
+                 format(b["gross_in"] - a["gross_in"], "+,.0f")))
+        print("    %-13s%14s%14s%14s"
+              % ("gross spent", format(-a["gross_out"], ",.0f"), format(-b["gross_out"], ",.0f"),
+                 format(a["gross_out"] - b["gross_out"], "+,.0f")))
         ok = max(abs(a["residual"]), abs(b["residual"])) < 0.5
         print("    %-13s%14s%14s   %s"
               % ("residual", format(a["residual"], ",.0f"), format(b["residual"], ",.0f"),
