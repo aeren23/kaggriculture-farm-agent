@@ -38,18 +38,38 @@ TURNS_PER_DAY = 24
 
 
 def our_seat(replay):
+    """Our seat index, or None when this replay is not one of ours.
+
+    The cache now also holds third-party replays pulled for scouting, and this used to
+    raise SystemExit on the first one -- which `except Exception` in main() does not
+    catch, so a single foreign replay aborted the whole autopsy silently enough to look
+    like the tool had run.
+    """
     names = (replay.get("info") or {}).get("TeamNames") or []
     for i, n in enumerate(names):
         if OUR_NAME.lower() in (n or "").lower():
             return i
-    raise SystemExit("cannot find our seat in TeamNames=%r" % (names,))
+    return None
 
 
 def walk(replay):
-    """Yield (turn, prices, inventory, sells_by_seat) for every step."""
+    """Yield (turn, pre_prices, inventory, sells_by_seat, post_prices) for every step.
+
+    `pre_prices` is the price **before** this turn's orders executed.
+
+    Measured 2026-09-12: `steps[t]["observation"]` is the state AFTER `steps[t]["action"]`
+    was applied -- across three replays, every step with an empty market queue shows exactly
+    zero money change under that reading (0 violations in 757/726/1065 steps) and 16-40%
+    under the other. Pairing this turn's SELL orders with this turn's posted price therefore
+    reads back the price the sale had already crashed, not the price it got, which is why
+    this file used to report wool realizing $2/unit. The floor-event scan keeps using the
+    post-trade price, which is the right one for "is the market sitting at the floor".
+    """
     for turn, step in enumerate(replay["steps"]):
         obs = step[0]["observation"]
+        prior = replay["steps"][turn - 1][0]["observation"] if turn else obs
         market = obs.get("market") or {}
+        pre = (prior.get("market") or {}).get("prices") or {}
         sells = {0: defaultdict(int), 1: defaultdict(int)}
         for seat in (0, 1):
             act = step[seat].get("action")
@@ -61,12 +81,14 @@ def walk(replay):
                         sells[seat][order[1]] += int(order[2])
                     except (TypeError, ValueError):
                         pass
-        yield turn, (market.get("prices") or {}), (market.get("inventory") or {}), sells
+        yield turn, pre, (market.get("inventory") or {}), sells, (market.get("prices") or {})
 
 
 def autopsy(path):
     replay = json.load(open(path, encoding="utf-8"))
     seat = our_seat(replay)
+    if seat is None:
+        return None
     # `replay["id"]` is a UUID, not the episode number -- take that from the filename
     episode = os.path.splitext(os.path.basename(path))[0]
     banks = [r if r is not None else 0 for r in (replay.get("rewards") or [0, 0])]
@@ -81,7 +103,7 @@ def autopsy(path):
     order_sizes = defaultdict(list)          # our per-order unit counts, by good
     sold_at_floor = defaultdict(int)         # our units sold while the price was already <= FLOOR
 
-    for turn, prices, inv, sells in walk(replay):
+    for turn, prices, inv, sells, post in walk(replay):
         for s in (0, 1):
             for good, n in sells[s].items():
                 cum[s][good] += n
@@ -93,7 +115,7 @@ def autopsy(path):
                     order_sizes[good].append(n)
                     if px <= FLOOR:
                         sold_at_floor[good] += n
-        for good, px in prices.items():
+        for good, px in post.items():
             if float(px or 0) <= FLOOR:
                 floor_turns[good] += 1
                 if good not in first_floor:
@@ -117,11 +139,21 @@ def main():
         raise SystemExit("no replays cached in %s" % REPLAYS)
 
     rows = []
+    skipped = 0
     for f in files:
         try:
-            rows.append(autopsy(os.path.join(REPLAYS, f)))
+            row = autopsy(os.path.join(REPLAYS, f))
         except Exception as exc:
             print("%-12s FAILED %s: %s" % (f, type(exc).__name__, exc))
+            continue
+        if row is None:
+            skipped += 1
+            continue
+        rows.append(row)
+    if skipped:
+        print("(skipped %d cached replays that are not ours -- scouting pulls)" % skipped)
+    if not rows:
+        raise SystemExit("none of the cached replays are ours")
     rows.sort(key=lambda r: r["ours"])
 
     head = "%-12s%10s%10s%7s%8s%s" % ("episode", "our bank", "opp bank", "seat", "W/L", "  goods that hit $1 (first day)")
@@ -191,8 +223,12 @@ def main():
             print("%-12s%-13s%8d%8d%8d%8d"
                   % (r["id"], g, len(v), v[len(v) // 2], v[-1], sum(v)))
 
-    print("\nPrices are the posted price at the moment the order was issued, so a single large")
-    print("order's own impact is not divided out -- the average is an UPPER bound on what we got.")
+    print("\nPrices are the posted price BEFORE the order executed, so a single large order's")
+    print("own impact is not divided out -- the average is an UPPER bound on what we got.")
+    print("The unit counts are ORDER quantities, and this lineage issues blanket orders (6,146")
+    print("WOOL and 10,069 FERTILIZER in one live episode), so for it the per-unit and the")
+    print("'value lost' columns are unusable. Read tools/replay/money_ledger.py instead: it")
+    print("reconciles money, which cannot be overstated, and checks that its partition closes.")
     return 0
 
 

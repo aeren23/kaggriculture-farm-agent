@@ -244,7 +244,27 @@ writing any action logic:**
 - **Melon is a bounded prize worth racing for.** First ~100 units ≈ **$21.7k**; units
   200–400 add only ~$200 total. Take a position (~10–20 tiles), not an all-in bet, and
   sell early.
-- **Wool:** 1–2 sheep opportunistically. First ~50 units ≈ $7.7k, then nothing.
+- **Wool:** the "1–2 sheep opportunistically, first ~50 units ≈ $7.7k, then nothing" position
+  that stood here until 2026-09-12 was wrong by roughly 5x, and it is rule 9's shape again — a
+  one-scale figure carried as a design rule. **Measured from live replays with an exact money
+  ledger** (`tools/replay/money_ledger.py`, partition residual $0): when the town opens a
+  YARN_STORE, wool is a **$40k–66k** line. In live episode 107939475 butterchicken booked
+  $66,547 of wool to our $42,432, and wool's price held **$229–$245 for the whole season** —
+  it never approaches the $1 floor, because 2 shop instances drain it continuously.
+  **Herd size is draw-dependent and the shipped package already handles it**: it runs ~6 sheep
+  with no YARN_STORE and 10–11 with one, without being told to.
+  > **Do not "fix" this by adding sheep — that was measured and it loses.** Six extra sheep on
+  > a fourth quadrant, gated to fire only when a YARN_STORE exists, went **0-8-8 over 16 seeds**
+  > (median −$11,426 at one yarn shop, −$15,463 at two, −$18,532 at three; exactly $0 and
+  > byte-identical in the 8 seeds where the gate correctly declined). The pot is limited by town
+  > consumption, not by our capacity: the cost is ~$7,000 of land and stock plus ~$3,200 of hire
+  > escalation, and the extra wool returns approximately nothing. Note the sign — it loses
+  > **more** the richer the yarn draw. Evidence: `tools/candidates/sheep_guard.py`.
+
+  > **Hire cost escalates within the day and is shared.** `_hire_cost(farm["hires_today"])` is
+  > `fib` over hires *already made today*, so any guard that appends a HIRE pushes the recorded
+  > route's own later hires up the curve — the 10th hand costs $89 and the 12th $233. Measured
+  > at ~$3,200 a season for 2 extra hires/day. A guard that hires is never free.
 - **Wheat:** grow it, primarily as **herd feed** (every species eats 1 wheat/animal/day —
   so the switch from geese to cows leaves feed demand unchanged). Buying instead drains
   market inventory and pushes wheat's steep scarcity curve against you.

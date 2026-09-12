@@ -11,6 +11,16 @@ beating us have more watering capacity, which is exactly development rule 9's ca
 measured under one configuration does not transfer to a decision under another. So it is
 re-measured here rather than assumed dead or assumed alive.
 
+**CORRECTED 2026-09-12 — why `ex_land12` actually lost, which is not what was written here.**
+That arm (buy SE on day 12) lost 0-16, and the reading at the time was "the recorded route has
+nothing scheduled on the new land". The real mechanism is worse and is the opposite of inert:
+the package already owns a fourth-quadrant program (`_V219` in `router.py`) which buys SE
+itself on day 18 and plants tomato, and `_v219_qualifies` requires
+`set(unlocked_quadrants) == {'NW','NE','SW'}` at that moment. **Buying SE early disqualifies
+it.** So the arm did not merely fail to help — it switched off a program that is worth real
+money when it runs (live episode 107880717: $14,052 of tomato against the opponent's $3,223).
+Measure the gates with `v219_gate_probe.py` before touching land timing again.
+
 **This is additive and therefore rule-10-legal.** Rule 10 permits the guard layer to *add*
 behaviour and never to substitute; nothing recorded is removed or rewritten. Orders are only
 appended into spare room in the 10-order market queue, and only while the farm can pay — our
