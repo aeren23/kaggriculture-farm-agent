@@ -182,3 +182,30 @@ The scripts here are instruments; the findings they produced are written up in
 `docs/analyzes/` and the standing plan is `docs/plans/step13-the-floor-is-the-game.md`. If a
 script's stated "key finding" above looks stale, the analysis document it belongs to is the
 place to check what's since been re-measured.
+
+---
+
+## `synth/` — building a route instead of adopting one
+
+Every lever inside the adopted package has now been measured (see the `candidates/` table:
+land, crew, sheep, the SE gate, the tape selector, the endgame). One returned a GO worth a
+median $1,350 and the rest were NO-GO, which puts the package at its ceiling — roughly 675
+rating points below the top ten. Closing that needs a different route, and rule 10 names the
+only sound way to get one: **rebuild it end to end**, rather than editing terms of a recorded
+tape.
+
+| script | does | notes |
+|---|---|---|
+| `fast_eval.py` | scores a tape-vs-tape episode by driving `interpreter()` directly | **46.6x faster than `env.run`** (0.17 s an episode against 7.88 s) and verified to reproduce it to the dollar on both a mirror and an asymmetric matchup. A recorded tape is open-loop, so scoring one needs no observation and no agent — only the action list. |
+
+**Two traps this file has already paid for, both of them "it ran, but it didn't".**
+
+* `interpreter()` reads `obs.step` and never writes it — the framework does, in
+  `__loop_through_interpreter`. Drive the engine yourself without advancing the counter and it
+  reprocesses turn 0 forever, the reward (assigned only at `step >= episodeSteps - 2`) never
+  fires, and every episode scores $0.
+* `__file__` is not always defined for an agent loaded by kaggle_environments. The control
+  agent raised at step 1, both seats scored $0 — **and the first `verify()` printed "match"**,
+  because two arms that both did nothing agree perfectly. `verify()` now checks an absolute
+  plausibility floor first and only then compares the arms. Agreement between two dead arms is
+  not evidence, and a fast path that is fast because it skipped the work looks like a speedup.
