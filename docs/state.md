@@ -79,9 +79,16 @@ with its mechanism recorded so it is not re-attempted:
 
 * **T1 — closed.** Our tape portfolio and its selector are already right against the field's
   best package. The 675-point gap is not in route selection.
-* **T2 — GO, and applied.** Staged as `build/v38_frontrun_submission.py`; the live loss
-  distribution (six losses under $850, seven exact ties) is exactly the regime its transfer
-  decides, and it displaces the 2261.8 slot rather than v38. v38 already implements the
+* **T2 — GO, and applied.** Staged as **`build/v38_frontrun_mirror_submission.py`**. v38 already
+  implements a `front_run` layer (sell before the opponent's scheduled SELL of
+  MILK/WOOL/STRAWBERRY/MELON) and ships it **disabled**, because nobody supplies the
+  `opponent_plan` its hook reads. Switched on, predicting the opponent runs whatever tape we
+  selected: **16-0-0 against v38 itself** from a 0-0-16 tie baseline at a $22 bank cost, and
+  **12-4-0 against a different package where plain v38 goes 10-6-0**, with a higher median in
+  both. The live loss distribution is what makes it worth a slot: six of ten losses under $850
+  and seven exact ties, against a winning median margin of +$1,054.
+  The earlier fixed-route-0 build (`v38_frontrun_submission.py`) is superseded — it went 15-1-0
+  and 16-0-0-with-$192-given-up on the same two configurations. v38 already implements the
   front-running layer the plan set out to build (`front_run`: sell before the opponent's
   scheduled SELL of MILK/WOOL/STRAWBERRY/MELON), and ships it **disabled** because nobody
   supplies the `opponent_plan` its hook reads. Switched on with route 0 as the plan:
@@ -127,8 +134,9 @@ just agreement.
 
 * **Let v38 finish climbing.** It is still rising and has not met a 2700+ opponent; read it
   again once matchmaking pairs it upward, and expect the win rate to fall from 88% as it does.
-* **`opponent_plan` is a fixed route 0.** Supplying the chassis's own dynamically selected route
-  should predict better in yarn draws. Unmeasured refinement.
+* **Untested opponent class.** Every configuration so far used same-lineage opponents, and the
+  live sample confirms we have not *met* a 2700+ opponent either — so that gap is untested on
+  both sides.
 * **T4 (the liquidation race)** is the remaining untried tactic, and T2's machinery now exists
   for it: the same `opponent_plan` hook could advance our liquidation against a known schedule.
 * **Untested opponent class.** Both T2 configurations used same-lineage opponents. A genuinely

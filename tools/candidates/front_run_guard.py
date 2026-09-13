@@ -36,7 +36,7 @@ supplied plan is a *perfect* prediction of the opponent, which the live field wi
 gain here is therefore an upper bound, and the arm must also be measured against a package it
 does **not** predict -- otherwise this measures clairvoyance rather than front-running.
 
-    python front_run_guard.py <base main.py> <out dir> [route id]
+    python front_run_guard.py <base main.py> <out dir> [route id | -1 for mirror]
 """
 import os
 import re
@@ -62,19 +62,42 @@ def _fr_install():
         raise RuntimeError("front_run_guard: no _IMPL.chassis in this package")
     if not hasattr(chassis, "opponent_plan") or "front_run" not in chassis.cfg:
         raise RuntimeError("front_run_guard: this chassis has no front_run layer")
-    if _FR_ROUTE not in chassis.routes:
+    fallback = 0 if _FR_ROUTE < 0 else _FR_ROUTE
+    if fallback not in chassis.routes:
         raise RuntimeError("front_run_guard: route %%d not in %%r"
-                           %% (_FR_ROUTE, sorted(chassis.routes)))
+                           %% (fallback, sorted(chassis.routes)))
     chassis.cfg["front_run"] = True
-    chassis.opponent_plan = chassis.routes[_FR_ROUTE]
-    return True
+    chassis.opponent_plan = chassis.routes[fallback]
+    return chassis
 
 
-_FR_INSTALLED = _fr_install()
+_FR_CHASSIS = _fr_install()
+_FR_INSTALLED = _FR_CHASSIS is not None
+
+
+def _fr_mirror(obs):
+    """Dynamic mode: predict that the opponent runs whatever tape WE selected.
+
+    The fixed alternative supplies route 0, which is right in most towns but wrong in exactly
+    the yarn draws where the selector deviates -- and those are the draws where the goods this
+    layer acts on (MILK, WOOL, STRAWBERRY, MELON) are worth the most. Both seats in a converged
+    field run the same router over the same town, so our own selection is the better estimate
+    of theirs. The route is fixed at step 144 and this runs before the package acts, so from
+    step 145 it reads the settled choice; before that it keeps the fallback.
+    """
+    state = _FR_CHASSIS.players.get(int(obs.get("player", 0) or 0))
+    route = (state or {}).get("route")
+    if route is not None and route in _FR_CHASSIS.routes:
+        _FR_CHASSIS.opponent_plan = _FR_CHASSIS.routes[route]
 
 
 def _fr_entry(obs, configuration=None):
     """The submitted entry point: the package with its own front-run layer switched on."""
+    if _FR_ROUTE < 0:
+        try:
+            _fr_mirror(obs)
+        except Exception:
+            pass                       # a guard must never lose a turn
     try:
         return _FR_BASE_ENTRY(obs)
     except TypeError:
@@ -93,7 +116,7 @@ def main():
     if len(sys.argv) < 3:
         raise SystemExit(__doc__.strip().splitlines()[-1])
     base_path, out_dir = sys.argv[1], sys.argv[2]
-    route = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    route = int(sys.argv[3]) if len(sys.argv) > 3 else 0   # -1 = mirror our own route
 
     source = open(base_path, encoding="utf-8").read()
     # The package ends on `agent=globals().pop('agent')`, so the live callable is `agent`
@@ -118,7 +141,8 @@ def main():
 
     if find_entry(open(out, encoding="utf-8").read()) != "_fr_entry":
         raise SystemExit("last callable is not _fr_entry -- the wrapper would be bypassed")
-    print("written: %s   front_run=ON  opponent_plan=route %d" % (out, route))
+    print("written: %s   front_run=ON  opponent_plan=%s"
+          % (out, "mirror (our own selected route)" if route < 0 else "route %d" % route))
     return 0
 
 
