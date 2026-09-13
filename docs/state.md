@@ -80,7 +80,6 @@ with its mechanism recorded so it is not re-attempted:
   conflated "leaves a shared recorded opening" with "responds to its opponent".
 * **What survives:** the pot is limited by town consumption rather than our capacity, and
   selling earlier wins. Both measured, both still the most productive axis found.
-* **T3 (headroom denial) is held** — it rests on the falsified assumption.
 * **T3 remains held** — it rests on the falsified assumption, and T2's result does not revive
   it: the gain came from timing inside our own planned volume, not from denial.
 
@@ -110,7 +109,15 @@ just agreement.
 
 ## 5. Open
 
-* **T2**, as reframed in `step14` §8.3 — the live question.
+* **v38 and v38+front_run live results.** Two bundles are staged and ungated by anything except
+  a submission slot: `build/v38_submission.py` (submitted 09-13, not yet matured) and
+  `build/v38_frontrun_submission.py`. Read v38's matured number first — front_run is a small
+  delta on top of it, so its baseline is worth knowing before stacking.
+* **T4 (the liquidation race)** is the remaining untried tactic, and T2's machinery now exists
+  for it: the same `opponent_plan` hook could advance our liquidation against a known schedule.
+* **Untested opponent class.** Both T2 configurations used same-lineage opponents. A genuinely
+  different top-band agent is unmeasured, and seed 4000 shows front_run costing -$358 where it
+  mispredicts.
 * **v38's live result.** Check with `tools/corpus/our_live_episodes.py <id>` once it has ~40
   episodes, and update §1 with the matured number.
 * **Adoption stays running as maintenance.** The field gains ~+20-40 points a day at our band,
