@@ -65,6 +65,15 @@ with its mechanism recorded so it is not re-attempted:
 
 * **T1 — closed.** Our tape portfolio and its selector are already right against the field's
   best package. The 675-point gap is not in route selection.
+* **T2 — GO, staged as `build/v38_frontrun_submission.py`.** v38 already implements the
+  front-running layer the plan set out to build (`front_run`: sell before the opponent's
+  scheduled SELL of MILK/WOOL/STRAWBERRY/MELON), and ships it **disabled** because nobody
+  supplies the `opponent_plan` its hook reads. Switched on with route 0 as the plan:
+  **15-1-0 against v38 itself from a 0-0-16 tie baseline, at a median bank cost of $26** — our
+  delta stays near zero while the opponent's falls. Against a different package it is 16-0-0
+  either way, costing ~$192 of margin and changing no outcome. Live relevance: 7-17% of our
+  episodes are **exact** ties, which is the mirror case where the supplied plan predicts
+  perfectly.
 * **The plan's title is falsified** (see its §8). `payoff_matrix.py invariance` measured that
   **we are the open-loop one**: our unit actions are 100% identical regardless of opponent,
   while v38 and foysalemonshan replan 21-66 hand actions from around day 14-18. The premise had
@@ -72,8 +81,8 @@ with its mechanism recorded so it is not re-attempted:
 * **What survives:** the pot is limited by town consumption rather than our capacity, and
   selling earlier wins. Both measured, both still the most productive axis found.
 * **T3 (headroom denial) is held** — it rests on the falsified assumption.
-* **T2 is reframed** to the opposite question: *what is v38 adapting, and can we adapt better?*
-  Two sub-questions and their instruments are named in §8.3.
+* **T3 remains held** — it rests on the falsified assumption, and T2's result does not revive
+  it: the gain came from timing inside our own planned volume, not from denial.
 
 ---
 
