@@ -10,28 +10,41 @@
 
 ## 1. Live standing
 
-    rank 981 / 8809      score 2304.6      17 days to the 2026-09-30 code deadline
+    rank 325 / 8843      score 2650.0      17 days to the 2026-09-30 code deadline
 
 | cutoff | score | our gap |
 |---|---:|---:|
-| top-10 | 2979.5 | **-675** |
-| top-100 | 2790.5 | -486 |
-| top-500 | 2578.8 | -274 |
+| top-10 | 2970.8 | **-321** |
+| top-100 | 2784.3 | -134 |
+| top-300 | 2662.7 | **-13** |
 
-| submission | date | live score | status |
-|---|---|---:|---|
-| **56189324** twocoins + `sale_horizon=3` | 09-12 | **2304.6** | converged (ep 40+), our best |
-| 56151917 twocoins | 09-10 | 2299.0 | decaying; newest-40 win rate 30.6% |
-| (v38, `build/v38_submission.py`) | 09-13 | — | **submitted, not yet matured** |
+| submission | date | live score | episodes | status |
+|---|---|---:|---:|---|
+| **56195497** v38 (adopted, Apache-2.0) | 09-13 | **2650.0** | 91 | active, **still climbing** |
+| 56189324 twocoins + `sale_horizon=3` | 09-12 | 2261.8 | 140 | active, weakest slot |
+| 56151917 twocoins | 09-10 | 2293.7 | 334 | deactivated 09-13 00:15 |
 
-**The field is inflating faster than we are.** Every cutoff from top-10 to top-2000 rose +14 to
-+44 points in the single day 09-11 to 09-12, while we fell 193 points and 394 places. A rising
-cutoff at *every* band means a large part of the field is running the same loop we are: scan the
-public notebooks, adopt the best, resubmit.
+**Two submission slots are active at a time**, and the leaderboard takes the best of them, so a
+new submission displaces the weakest slot and cannot lower the displayed score.
 
-**Rating reading rule:** a submission converges in 2-3 hours (~40 episodes); residual wander is
-~60 points across its last 20 episodes. 56189324's last 20 span only 26 points, so 2304.6 is a
-settled number, not a walk.
+v38 moved us **981 -> 325 and +345 points in one day**, and the cutoffs *fell* slightly in the
+same window (top-10 -8.7, top-50 -17.1), so the gain is ours rather than the field standing
+still. The gap to top-10 halved, from -675 to -321.
+
+**It has not finished converging.** The rating rose monotonically from 2455.9 at episode 40 to
+2650.1 at episode 90, and the usual "converged by episode 40" rule does not hold here because
+the agent keeps meeting stronger opponents as it climbs:
+
+    mature window (ep 40+)   38W-6L-7T   86.4%   opponent median 2590
+    newest 40                31W-4L-5T   88.6%   opponent median 2606
+
+Winning 88% against a 2600 median implies a true strength near **2950**, and matchmaking has so
+far given us **zero opponents rated 2700+**. Expect further climb before this settles; do not
+read 2650 as the ceiling.
+
+**All ten losses are small:** -81, -446, -578, -634, -642, -802, -1068, -1639, -1910, -3524.
+Six are under $850, against a winning median margin of +$1,054. This is the regime a small
+systematic transfer decides, which is what makes T2 worth applying (below).
 
 ---
 
@@ -42,7 +55,8 @@ settled number, not a walk.
 bucket on both median and p10, and monotone in the parameter (`sale_horizon=1` loses 0-16).
 
 The v38 adoption submitted on 09-13 measured **32-0-0 against that build**, +$3,716 and +$3,830
-median — about three times the `sale_horizon` gain, against a base that already carries it.
+median, and delivered live: **2261.8 -> 2650.0, rank 981 -> 325.** The bench predicted the
+direction and understated the size.
 
 ---
 
@@ -65,7 +79,9 @@ with its mechanism recorded so it is not re-attempted:
 
 * **T1 — closed.** Our tape portfolio and its selector are already right against the field's
   best package. The 675-point gap is not in route selection.
-* **T2 — GO, staged as `build/v38_frontrun_submission.py`.** v38 already implements the
+* **T2 — GO, and applied.** Staged as `build/v38_frontrun_submission.py`; the live loss
+  distribution (six losses under $850, seven exact ties) is exactly the regime its transfer
+  decides, and it displaces the 2261.8 slot rather than v38. v38 already implements the
   front-running layer the plan set out to build (`front_run`: sell before the opponent's
   scheduled SELL of MILK/WOOL/STRAWBERRY/MELON), and ships it **disabled** because nobody
   supplies the `opponent_plan` its hook reads. Switched on with route 0 as the plan:
@@ -109,10 +125,10 @@ just agreement.
 
 ## 5. Open
 
-* **v38 and v38+front_run live results.** Two bundles are staged and ungated by anything except
-  a submission slot: `build/v38_submission.py` (submitted 09-13, not yet matured) and
-  `build/v38_frontrun_submission.py`. Read v38's matured number first — front_run is a small
-  delta on top of it, so its baseline is worth knowing before stacking.
+* **Let v38 finish climbing.** It is still rising and has not met a 2700+ opponent; read it
+  again once matchmaking pairs it upward, and expect the win rate to fall from 88% as it does.
+* **`opponent_plan` is a fixed route 0.** Supplying the chassis's own dynamically selected route
+  should predict better in yarn draws. Unmeasured refinement.
 * **T4 (the liquidation race)** is the remaining untried tactic, and T2's machinery now exists
   for it: the same `opponent_plan` hook could advance our liquidation against a known schedule.
 * **Untested opponent class.** Both T2 configurations used same-lineage opponents. A genuinely
