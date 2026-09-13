@@ -1,5 +1,9 @@
 # Step 14 — The field cannot react, and the ladder does not pay margin
 
+> **TITLE FALSIFIED 2026-09-13, see §8.** The field's current best packages *do* react;
+> our own package is the static one. The half of the thesis that survives is the fixed
+> pot and the value of selling earlier. Read §8 before acting on §1 or §4.
+
 **Written 2026-09-13.** 17 days to the 2026-09-30 code deadline. This plan opens a new
 directory (`docs/plans-2/`) because it breaks with the track every earlier plan shared:
 **adoption**. Adoption is not abandoned — it is demoted to maintenance. The separation has to
@@ -307,3 +311,89 @@ so far where doing more of what we do does not immediately erode its own value.
 It is also the axis where the 675-point gap to the top ten could plausibly close, because it is
 not a better version of what the field is already doing — it is the thing the field has
 structurally given up on by running recorded tapes.
+
+---
+
+## 8. T1 result, 2026-09-13 — and the correction it forces on §1
+
+T1 ran. It answers its own question cleanly and it falsifies this document's title.
+
+### 8.1 The tape portfolio is not the problem
+
+The matrix was run at full fidelity rather than on raw tapes: `paired_measure.py` with **v38 as
+the base**, and each of our tapes pinned by `force_plan.py` as an arm. That asks exactly T1's
+question — which of our tapes does best against the strongest field package we hold — with the
+package's repair layer intact and the opponent playing as a real agent.
+
+    arm      n      p10     median   vs base   W-L-T     base = cand_ahmedberatozer (v38)
+    BASE    16   73,156    98,872        --    0-0-16
+    plan0   16   66,200    95,186    -4,340    0-16-0
+    plan1   16   59,740    91,352   -10,846    1-15-0
+    plan5   16   59,495    91,123   -11,210    1-15-0
+    plan9   16   58,757    91,970   -12,334    1-15-0
+    plan10  16   55,328    94,314   -12,104    1-15-0
+    plan12  16   60,467    90,023   -14,479    2-14-0
+
+**Plan 0 — the tape the selector already returns in 14 of 16 seeds — is the best of our tapes
+against the field's best package, by $6,500 to $10,000 over every alternative.** Forcing any
+yarn tape is strictly worse.
+
+This is the prediction §4/T1 wrote down before measuring, confirmed: *"If plan 0 is also the
+field-weighted best response in most draws, T1 yields little and should be reported as such."*
+T1 yields nothing. Our route portfolio and its selector are both already right; the 675-point
+gap is not hiding there. **T1 is closed.**
+
+### 8.2 The correction: we are the open-loop one
+
+Building T1 required checking an assumption §1 treated as established — that the field runs
+fixed schedules, so an opponent's stream can be harvested once and replayed as a tape.
+`payoff_matrix.py invariance` measures it directly: play the same opponent against two
+different agents of ours and diff its action stream turn by turn.
+
+    package                identical   differing turns: market / farmer / hands
+    cand_ahmedberatozer (v38)  85.4%                        44 /  3 / 66
+    cand_foysalemonshan        89.0%                        56 /  0 / 62
+    build/tcverify (OURS)      98.1%                        14 /  0 /  0
+
+**Our own package is the static one — its unit actions are 100% identical no matter who it
+plays.** Only a handful of market orders move. The two current public packages replan their
+*hand work* from around day 14-18, 21 to 66 turns of it.
+
+So §1's claim that "the field is open-loop" is **wrong for the packages that are currently
+beating us**, and this document's title is wrong with it. It rested on
+`reactivity_by_band.py`'s "median first divergence turn 136 in every band" — but that statistic
+measures when an agent leaves a shared recorded *opening*, which is a different question from
+whether it responds to its opponent. The two were conflated here, and the invariance check is
+the measurement that separates them.
+
+The finding also explains the result that prompted this plan: v38 beats our build 32-0-0
+because it adapts mid-game and we cannot.
+
+### 8.3 What survives, and what T2 has to become
+
+**Survives, and is still the most productive axis found:**
+
+* The pot is limited by town consumption, not by our capacity — 17 sheep booked less wool than
+  11 (§1.2), so this is a race for a fixed pot rather than a production contest.
+* Earlier selling wins: `sale_horizon` 2 → 3 went 32-0-0 across two seed sets, and `sale_horizon`
+  1 lost 0-16, so the effect is monotone in the parameter. Timing is real.
+
+**Does not survive:** the idea that we can front-run a schedule the opponent cannot change.
+Against v38 the schedule *does* change. T3 (deliberate headroom denial) rests on the same
+assumption and should not be built until T2 is re-derived — a denial move against an opponent
+that can re-plan is a move that may simply be absorbed.
+
+**T2 is therefore reframed, and the new question is the opposite of the old one:** not *how do
+we exploit a field that cannot adapt*, but *what exactly is v38 adapting, and can we adapt
+better?* Two concrete sub-questions, both now cheap to ask with the instruments in `tools/`:
+
+1. **What triggers the replanning?** The divergence starts at day 14-18 and lands in hand
+   actions. Is it conditioned on the opponent's board (genuine opponent modelling), or only on
+   the agent's own cash and the market price (state-coupling that merely looks reactive)? The
+   invariance harness already isolates this: hold the market constant and vary only the
+   opponent's board, and see whether the stream still moves.
+2. **What does the adaptation buy?** `money_ledger.py` on a v38-vs-us replay, split before and
+   after the divergence turn, prices the adaptation in dollars per product — and its residual
+   check means the number can be trusted.
+
+Only after those two does it make sense to decide whether we out-adapt v38 or adopt past it.
