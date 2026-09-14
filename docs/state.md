@@ -10,45 +10,74 @@
 
 ## 1. Live standing
 
-    rank 325 / 8843      score 2650.0      17 days to the 2026-09-30 code deadline
+    rank 810 / 9039      score 2482.6      16 days to the 2026-09-30 code deadline
 
-| cutoff | score | our gap |
-|---|---:|---:|
-| top-10 | 2970.8 | **-321** |
-| top-100 | 2784.3 | -134 |
-| top-300 | 2662.7 | **-13** |
+| submission | date | live score | episodes | newest-40 win rate |
+|---|---|---:|---:|---:|
+| **56202970** v38 + front_run (mirror) | 09-13 | **2482.6** | 208 | 22.5% |
+| 56195497 v38 | 09-13 | 2382.7 | 257 | 14.3% |
+| (v42, `build/v42_submission.py`) | — | — | — | **staged, 32-0-0 vs our best** |
 
-| submission | date | live score | episodes | status |
-|---|---|---:|---:|---|
-| **56195497** v38 (adopted, Apache-2.0) | 09-13 | **2650.0** | 91 | active, **still climbing** |
-| 56189324 twocoins + `sale_horizon=3` | 09-12 | 2261.8 | 140 | active, weakest slot |
-| 56151917 twocoins | 09-10 | 2293.7 | 334 | deactivated 09-13 00:15 |
+**We peaked at rank ~270 and fell to 810.** Two things happened at once: our score fell 167
+points, and every cutoff below top-25 rose sharply while **top-10 stayed flat**:
 
-**Two submission slots are active at a time**, and the leaderboard takes the best of them, so a
-new submission displaces the weakest slot and cannot lower the displayed score.
+| cutoff | 09-13 | 09-14 | change |
+|---|---:|---:|---:|
+| top-10 | 2970.8 | 2966.5 | **-4.3** |
+| top-50 | 2833.4 | 2871.6 | +38.2 |
+| top-100 | 2784.3 | 2828.7 | +44.4 |
+| top-500 | 2578.5 | 2633.4 | +54.9 |
+| top-1000 | 2297.9 | 2377.1 | +79.2 |
 
-v38 moved us **981 -> 325 and +345 points in one day**, and the cutoffs *fell* slightly in the
-same window (top-10 -8.7, top-50 -17.1), so the gain is ours rather than the field standing
-still. The gap to top-10 halved, from -675 to -321.
+A compressing middle under a static top is the signature of a strong public package being
+adopted widely — and that is what happened (§2).
 
-**It has not finished converging.** The rating rose monotonically from 2455.9 at episode 40 to
-2650.1 at episode 90, and the usual "converged by episode 40" rule does not hold here because
-the agent keeps meeting stronger opponents as it climbs:
-
-    mature window (ep 40+)   38W-6L-7T   86.4%   opponent median 2590
-    newest 40                31W-4L-5T   88.6%   opponent median 2606
-
-Winning 88% against a 2600 median implies a true strength near **2950**, and matchmaking has so
-far given us **zero opponents rated 2700+**. Expect further climb before this settles; do not
-read 2650 as the ceiling.
-
-**All ten losses are small:** -81, -446, -578, -634, -642, -802, -1068, -1639, -1910, -3524.
-Six are under $850, against a winning median margin of +$1,054. This is the regime a small
-systematic transfer decides, which is what makes T2 worth applying (below).
+**The collapse is a meta shift, not variance.** Both submissions fell apart in their newest 40
+episodes *against opponents rated lower than in the preceding window* — 22.5% at an opponent
+median of 2514 (down from 2647), and 14.3% at 2452 (down from 2581). Losing more to
+weaker-rated opponents rules out matchmaking.
 
 ---
 
-## 2. What is shipped, and what it is worth
+## 2. The new meta, and what beats it
+
+Four high-vote notebooks published 09-13/09-14 were pulled and benched against our live best:
+
+| package | vs our best | W-L-T |
+|---|---:|---|
+| **ahmedberatozer v42** | **+$22,526** / +$12,807 | **16-0-0** on both seed sets |
+| ahmedberatozer v41 | +$21,216 / +$14,401 | 16-0-0 on both |
+| aurax7 shop-router-reactive-v5 | +$21,210 | 16-0-0 |
+| prvsiyan moon-counts-melons | -$3,571 | 0-16-0 |
+
+Head to head with v42 as base, v41 goes 0-15-1 and aurax7 0-14-2. **v42 is the pick**, staged
+at `build/v42_submission.py`, all six presubmit gates passed.
+
+**The structural finding matters more than the adoption.** In self-play v42 and our build are
+indistinguishable: identical board (162/31/12/33, 238 tiles, land 6 and 11), identical crew,
+banks of 135,166 against 135,243. The whole $22,526 appears only when they meet — a head-to-head
+ledger shows v42 earning **$18,150 more gross while spending $1,686 more**, on that identical
+board. The live losses say the same thing: spend matched to the dollar (hire -4,308 against
+-4,305), earnings trailing by $22,848 to $35,437.
+
+**This is `docs/plans-2/step14`'s thesis arriving from the other side.** The field implemented
+contested-market trading before we did, and is now taking value from us the way that plan
+proposed we take it from them.
+
+### The one defect found, and why it is a symptom
+
+On the same route family both sides issue exactly **33 `PLANT STRAWBERRY` requests**; the
+opponent lands 33, we land 26. The engine drops plantings atomically, and at the four turns
+where we lose tiles our money reads **$60, $0, $0, $249** — we are broke on days 6-8 when the
+route wants seed. But the local bench plants 33/33, so it does not reproduce in self-play: it is
+a *consequence* of being out-traded early, not an independent bug. `budget_guard` (the chassis
+layer described as "fund each 72-step block's purchases") was built as a candidate fix and is a
+**NO-GO** locally, -$19k on one seed. `front_run` is exonerated — plain v38 under-plants
+identically.
+
+---
+
+## 3. What is shipped, and what it is worth
 
 `sale_horizon=3` is the only edit this project has landed inside the adopted package that won:
 **32-0-0** across two independent seed sets, +$1,350 and +$1,367 median, positive in every draw
@@ -60,7 +89,7 @@ direction and understated the size.
 
 ---
 
-## 3. Where the work stands
+## 4. Where the work stands
 
 **Every lever inside our own package has now been measured.** One GO, and these NO-GOs, each
 with its mechanism recorded so it is not re-attempted:
@@ -108,7 +137,7 @@ with its mechanism recorded so it is not re-attempted:
 
 ---
 
-## 4. The instrument
+## 5. The instrument
 
 `tools/` is the reusable toolkit; `tools/README.md` carries the full table and the traps each
 category has already paid for. Newest and most load-bearing:
@@ -130,7 +159,7 @@ just agreement.
 
 ---
 
-## 5. Open
+## 6. Open
 
 * **Let v38 finish climbing.** It is still rising and has not met a 2700+ opponent; read it
   again once matchmaking pairs it upward, and expect the win rate to fall from 88% as it does.
