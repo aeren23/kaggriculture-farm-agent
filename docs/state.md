@@ -10,38 +10,24 @@
 
 ## 1. Live standing
 
-    rank 497 / 9149      score 2638.2      14 days to the 2026-09-30 code deadline
+    rank 469 / 9174      score 2636.9      14 days to the 2026-09-30 code deadline
 
-| submission | live score | episodes | newest-60 | opp median |
+| submission | live score | episodes | vs opp 2600-2750 | ties |
 |---|---:|---:|---:|---:|
-| 56236314 v42 | **2638.2** | 180 | 32.7% | 2709 |
-| 56251900 v42 + front_run | 2600.0 | 87 | **83.3%** | 2504 (still climbing) |
-| (v42 + front_run + room_guard) | — | — | — | staged, 30-2 vs v42 |
+| **56251900** v42 + front_run | **2636.9** | 115 | **65.4%** (17-9-1) | 1 in 115 |
+| 56236314 v42 | 2602.8 | 203 | 49.5% (53-54-17) | 27 in 203 |
+| (v42 + front_run + room_guard) | — | — | — | staged, 30-2 on the bench |
 
-**Read the two together carefully.** front_run's lower score is age, not weakness: 87 episodes
-against 180, still on the calibration ladder at an opponent median of 2504. Its newest 60 are
-50W-10L. And it does what it was built for — **zero ties in 87 episodes**, where plain v42 has
-25 in 180.
+**front_run is confirmed live.** It overtook plain v42 (2600.0 → 2636.9 while v42 fell 2638.2 →
+2602.8) and beats it by **+15.9 points at matched opponent band**. The tie counts show the
+mechanism directly: 1 tie in 115 episodes against 27 in 203.
 
-**The ceiling is located exactly.** v42 converged, then decayed 2717 → 2638 as matchmaking
-pushed it up, and splits by band:
-
-    vs 2600-2750    50W-42L-15T    54.3%     parity
-    vs 2750+         7W-30L- 9T    18.9%     the wall
-
-Top-10 needs 2981.8.
-
-### The top band has no structural advantage
-
-Three losses to opponents rated 2787-2832, board-profiled: **identical to ours** — 160-162
-wheat, 31 carrot, 12 melon, 32-33 strawberry, 6-8 cows, 6 sheep, land on days 6 and 11. And the
-margins are small: **-$1,401, -$1,425, -$3,717**. They run our route family and beat us on
-execution at the margin. There is no hidden plan to find; the gap is exactly what the disabled
-layers act on.
+The wall is unchanged: plain v42 goes **7W-30L-9T (18.9%) against 2750+**, and top-10 needs
+2982.2.
 
 ---
 
-## 1b. The layer sweep — what v42 leaves on the table
+## 2. The layer sweep — what v42 leaves on the table
 
 Every layer v42 ships disabled, isolated and benched against v42:
 
