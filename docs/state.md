@@ -10,31 +10,52 @@
 
 ## 1. Live standing
 
-    rank 297 / 9096      score 2717.3      15 days to the 2026-09-30 code deadline
+    rank 497 / 9149      score 2638.2      14 days to the 2026-09-30 code deadline
 
-| submission | date | live score | episodes | status |
-|---|---|---:|---:|---|
-| **56236314** v42 (adopted, Apache-2.0) | 09-14 | **2717.3** | 148 | **converged** (21-pt band since ep 40) |
-| 56202970 v38 + front_run | 09-13 | 2335.6 | — | weakest active slot |
-| (v42 + front_run, `build/v42_frontrun_submission.py`) | — | — | — | staged, 29-3 vs v42 |
+| submission | live score | episodes | newest-60 | opp median |
+|---|---:|---:|---:|---:|
+| 56236314 v42 | **2638.2** | 180 | 32.7% | 2709 |
+| 56251900 v42 + front_run | 2600.0 | 87 | **83.3%** | 2504 (still climbing) |
+| (v42 + front_run + room_guard) | — | — | — | staged, 30-2 vs v42 |
 
-| cutoff | score | our gap |
-|---|---:|---:|
-| top-10 | 2988.7 | -271 |
-| top-100 | 2831.1 | -114 |
-| top-300 | 2716.6 | **+1 (inside)** |
+**Read the two together carefully.** front_run's lower score is age, not weakness: 87 episodes
+against 180, still on the calibration ladder at an opponent median of 2504. Its newest 60 are
+50W-10L. And it does what it was built for — **zero ties in 87 episodes**, where plain v42 has
+25 in 180.
 
-**v42 converged rather than kept climbing.** It reached 2752 by episode 40 and has held a
-21-point band since. The mature window is 43.8-48.2% at an opponent median of 2725-2744 — a
-converged rating means parity with our own band, and that is what we have.
+**The ceiling is located exactly.** v42 converged, then decayed 2717 → 2638 as matchmaking
+pushed it up, and splits by band:
 
-**Two numbers bound the ceiling:**
+    vs 2600-2750    50W-42L-15T    54.3%     parity
+    vs 2750+         7W-30L- 9T    18.9%     the wall
 
-    vs opponents 2700+    31W-44L-18T   41.3%   (n=93)
-    vs opponents 2800+     0W- 8L- 0T    0.0%   (n=8)
+Top-10 needs 2981.8.
 
-The gap to top-10 is not incremental — it is a band we have never beaten. And the field is
-converged at the margin: median margin +0 in every mature window, 22 of 148 episodes exact ties.
+### The top band has no structural advantage
+
+Three losses to opponents rated 2787-2832, board-profiled: **identical to ours** — 160-162
+wheat, 31 carrot, 12 melon, 32-33 strawberry, 6-8 cows, 6 sheep, land on days 6 and 11. And the
+margins are small: **-$1,401, -$1,425, -$3,717**. They run our route family and beat us on
+execution at the margin. There is no hidden plan to find; the gap is exactly what the disabled
+layers act on.
+
+---
+
+## 1b. The layer sweep — what v42 leaves on the table
+
+Every layer v42 ships disabled, isolated and benched against v42:
+
+| layer | result |
+|---|---|
+| **`room_guard`** | **15-1-0 (+$249) and 14-2-0 (+$200)** — GO |
+| `clamp_sells` | 7-9-0 (-$3) — neutral |
+| `dead_stock` | 5-9-2 (-$12) — neutral |
+| `budget_guard` | 0-16-0 (-$39) — NO-GO, confirming the v38 result on v42 |
+| `terminal_liquidation` | inert — 15 of 16 seeds are exact ties |
+
+**`front_run` and `room_guard` stack:** combined **16-0-0 (+$448)** and **14-2-0 (+$252)**,
+30-2 over 32 seeds, against +$64 and +$249 alone. Staged at
+`build/v42_layers_submission.py`, all six presubmit gates pass at 7.0 ms/step.
 
 ---
 
