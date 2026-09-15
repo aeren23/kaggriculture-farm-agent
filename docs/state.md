@@ -10,32 +10,31 @@
 
 ## 1. Live standing
 
-    rank 810 / 9039      score 2482.6      16 days to the 2026-09-30 code deadline
+    rank 297 / 9096      score 2717.3      15 days to the 2026-09-30 code deadline
 
-| submission | date | live score | episodes | newest-40 win rate |
-|---|---|---:|---:|---:|
-| **56202970** v38 + front_run (mirror) | 09-13 | **2482.6** | 208 | 22.5% |
-| 56195497 v38 | 09-13 | 2382.7 | 257 | 14.3% |
-| (v42, `build/v42_submission.py`) | — | — | — | **staged, 32-0-0 vs our best** |
+| submission | date | live score | episodes | status |
+|---|---|---:|---:|---|
+| **56236314** v42 (adopted, Apache-2.0) | 09-14 | **2717.3** | 148 | **converged** (21-pt band since ep 40) |
+| 56202970 v38 + front_run | 09-13 | 2335.6 | — | weakest active slot |
+| (v42 + front_run, `build/v42_frontrun_submission.py`) | — | — | — | staged, 29-3 vs v42 |
 
-**We peaked at rank ~270 and fell to 810.** Two things happened at once: our score fell 167
-points, and every cutoff below top-25 rose sharply while **top-10 stayed flat**:
+| cutoff | score | our gap |
+|---|---:|---:|
+| top-10 | 2988.7 | -271 |
+| top-100 | 2831.1 | -114 |
+| top-300 | 2716.6 | **+1 (inside)** |
 
-| cutoff | 09-13 | 09-14 | change |
-|---|---:|---:|---:|
-| top-10 | 2970.8 | 2966.5 | **-4.3** |
-| top-50 | 2833.4 | 2871.6 | +38.2 |
-| top-100 | 2784.3 | 2828.7 | +44.4 |
-| top-500 | 2578.5 | 2633.4 | +54.9 |
-| top-1000 | 2297.9 | 2377.1 | +79.2 |
+**v42 converged rather than kept climbing.** It reached 2752 by episode 40 and has held a
+21-point band since. The mature window is 43.8-48.2% at an opponent median of 2725-2744 — a
+converged rating means parity with our own band, and that is what we have.
 
-A compressing middle under a static top is the signature of a strong public package being
-adopted widely — and that is what happened (§2).
+**Two numbers bound the ceiling:**
 
-**The collapse is a meta shift, not variance.** Both submissions fell apart in their newest 40
-episodes *against opponents rated lower than in the preceding window* — 22.5% at an opponent
-median of 2514 (down from 2647), and 14.3% at 2452 (down from 2581). Losing more to
-weaker-rated opponents rules out matchmaking.
+    vs opponents 2700+    31W-44L-18T   41.3%   (n=93)
+    vs opponents 2800+     0W- 8L- 0T    0.0%   (n=8)
+
+The gap to top-10 is not incremental — it is a band we have never beaten. And the field is
+converged at the margin: median margin +0 in every mature window, 22 of 148 episodes exact ties.
 
 ---
 
