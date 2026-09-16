@@ -170,6 +170,26 @@ def build(path, out):
                 written.append("settings.json")
             continue
 
+        # a sixth shape: the agent as a tuple of bytes literals joined and written with
+        # `MAIN.write_bytes(SOURCE_BYTES)`, guarded by a sha256 the notebook asserts itself.
+        # Executing the cell is both simpler than re-implementing the join and better: the
+        # notebook's own integrity check runs, so a truncated paste fails loudly here instead
+        # of producing an agent that loads and quietly misbehaves.
+        if re.search(r"^SOURCE_BYTES\s*=", src, re.M):
+            from pathlib import Path
+            ns = {"__name__": "__main__", "WORKDIR": Path(out), "WORK": Path(out)}
+            for mod in ("hashlib", "base64", "gzip", "zlib", "json", "os", "re", "io"):
+                ns[mod] = __import__(mod)
+            ns["Path"] = Path
+            try:
+                exec(compile(src, "source_bytes", "exec"), ns)
+                written.append("main.py")
+            except AssertionError as exc:
+                print("   SOURCE_BYTES integrity check FAILED: %s" % exc)
+            except Exception as exc:
+                print("   SOURCE_BYTES cell raised (%s: %s)" % (type(exc).__name__, exc))
+            continue
+
         # a fifth shape: the finished submission tarball, base64'd into a literal
         # (`ARCHIVE_B64 = '...'`). Decodes to gzip -> tar; extracting its members is
         # both simpler and safer than executing the notebook's own packaging cell.

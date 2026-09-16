@@ -10,20 +10,34 @@
 
 ## 1. Live standing
 
-    rank 469 / 9174      score 2636.9      14 days to the 2026-09-30 code deadline
+    rank 656 / 9228      score 2576.0      14 days to the 2026-09-30 code deadline
 
-| submission | live score | episodes | vs opp 2600-2750 | ties |
-|---|---:|---:|---:|---:|
-| **56251900** v42 + front_run | **2636.9** | 115 | **65.4%** (17-9-1) | 1 in 115 |
-| 56236314 v42 | 2602.8 | 203 | 49.5% (53-54-17) | 27 in 203 |
-| (v42 + front_run + room_guard) | — | — | — | staged, 30-2 on the bench |
+| submission | live score | episodes | note |
+|---|---:|---:|---|
+| 56236314 v42 | 2602.5 | 204 | our best; 18.9% against 2750+ |
+| 56251900 v42 + front_run | 2576.0 | 177 | **44.6% vs v42's 49.5% at matched band** |
+| 56263719 v42 + fr + room_guard | 2034.8 | 106 | **too young to read** — all opponents under 2400 |
+| (v45 + layers) | — | — | **staged, v45 alone is +$8,248 over v42** |
 
-**front_run is confirmed live.** It overtook plain v42 (2600.0 → 2636.9 while v42 fell 2638.2 →
-2602.8) and beats it by **+15.9 points at matched opponent band**. The tie counts show the
-mechanism directly: 1 tie in 115 episodes against 27 in 203.
+**A previous claim is withdrawn.** front_run was reported at +15.9 points over v42 at matched
+band on n=27; at n=66 it is **44.6% against 49.5%**, and the ratings agree (2576.0 against
+2602.5). The bench's 29-3 did not transfer. The layer is at best neutral live.
 
-The wall is unchanged: plain v42 goes **7W-30L-9T (18.9%) against 2750+**, and top-10 needs
-2982.2.
+**The field moved to v45** and that is why we fell 469 → 656 with every cutoff up again
+(top-500 +29.9, top-300 +15.8). `ahmedberatozer` v45 has already been republished twice --
+`degnonguidi/kaggriculture-cloning-agent` is **byte-identical** and `tetsutani/market-smart-farming`
+measures identically -- so three circulating notebooks are one agent.
+
+    vs our live v42:   v45  16-0-0  +$8,248        our own layer stack  16-0-0  +$448
+
+**v45 ships the same five layers disabled**, so the stack rebuilds on it:
+
+    v45 + room_guard              13-3-0 (+$250)  and 13-3-0 (+$96)    = 26-6
+    v45 + front_run + room_guard  16-0-0 (+$306)  and 13-3-0 (+$100)   = 29-3
+
+Both staged (`build/v45_layers_submission.py`, `build/v45_roomguard_submission.py`); presubmit
+passes at 9.2 ms/step. The layer difference is ~$100-300 against v45's own +$8,248, so the
+decision that matters is adopting v45.
 
 ---
 
