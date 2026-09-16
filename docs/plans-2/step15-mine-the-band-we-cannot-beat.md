@@ -1,0 +1,166 @@
+# Step 15 — Mine the band we cannot beat, and build the one thing adoption cannot buy
+
+**Written 2026-09-16.** 14 days to the 2026-09-30 code deadline.
+
+This plan starts from a reading the user made and the data supports: **we keep adopting
+successive versions from one author, and each adoption places us in the band that adopts them —
+never above it.** v38 → v42 → v45 have all come from `ahmedberatozer`. Each lands, we jump, the
+field copies the same notebook, the cutoff rises, and we settle back at parity with the adopter
+band. Adoption is a floor that moves with the field, not a ladder.
+
+It also takes the second half of that reading seriously: the real return on adoption is not the
+rating, it is the **matchmaking access**. Running a current package is what gets us paired
+against 2750+ opponents at all, and every one of those pairings is a replay we own.
+
+---
+
+## 0. The number this plan exists to close
+
+Across 757 live episodes from our last four submissions:
+
+| opponent band | n | record | **margin median** | worst |
+|---|---:|---|---:|---:|
+| 2750-2850 | 48 | 7W-32L | **-$285** | -$3,808 |
+| 2850-2950 | 1 | 0W-1L | -$1,180 | -$1,180 |
+| 2950+ | 0 | — | — | — |
+
+**We lose 82% of our games against the 2750-2850 band by a median of $285.** On banks of
+$90,000-135,000 that is a quarter of one percent. This is not a capability gap; it is a
+razor-thin execution gap, and it is the entire distance between us and the top-10 cutoff.
+
+Two facts sharpen it further:
+
+* **Structure is not the difference.** Three profiled losses to opponents rated 2787-2832 plant
+  an identical board to ours — 160-162 wheat, 31 carrot, 12 melon, 32-33 strawberry, 6-8 cows,
+  6 sheep, land on days 6 and 11.
+* **We have never met the top-10 band.** One episode above 2850, none above 2950. Everything we
+  know about the top is inferred from the 2750-2850 shelf.
+
+---
+
+## 1. Why our own increments have been small — an honest diagnosis
+
+We have not been idle on the "build on top" track, and it has produced real but small results:
+
+| what we changed | measured |
+|---|---|
+| `sale_horizon` 2 → 3 | 32-0-0, +$1,350 median |
+| `front_run` enabled + `opponent_plan` | bench 29-3; **live 44.6% vs 49.5% at matched band — withdrawn** |
+| `room_guard` enabled | 26-6, +$96 to +$250 |
+| route search (3 variants) | 8W-0L in-sample, **+$0 on held-out seeds** |
+| adopting the next base | **+$8,248** |
+
+The pattern is clear: **our increments are config flips and data edits; the author's increments
+are new logic.** His source carries EXP-numbered experiments (EXP240, EXP257, EXP260) — each a
+behaviour that did not exist before. We have been toggling switches he left off and editing
+route data his chassis re-derives. That ceiling is roughly $450 a generation against his $8,248.
+
+To change the rate we have to change the kind of work: **write a reactive layer, not flip one.**
+
+---
+
+## 2. The asset we are not using
+
+We hold **49 episodes against 44 distinct opponents rated 2750+**, each a full replay with both
+action streams, and we have the instruments to read them:
+
+* `tools/replay/money_ledger.py` — exact per-product revenue and spend, residual zero by
+  construction.
+* `tools/replay/board_profile.py` — what was actually planted, sold, and when.
+* `tools/replay/behavioural_identity.py` — feeds their observations into an agent we hold and
+  diffs the actions, so "are they running what we run?" is answerable without their code.
+* `tools/synth/payoff_matrix.py invariance` — measures whether an opponent responds to us at
+  all.
+
+**We have used these on three episodes. Never on the band as a set.** That is the gap this plan
+closes first.
+
+---
+
+## 3. Phase A — mine the band
+
+**Question:** where, mechanically, does $285 open?
+
+1. Download all 49 top-band replays.
+2. `money_ledger` every one; aggregate the per-product difference across the band. A gap that is
+   real will be concentrated, not spread evenly.
+3. Split each episode's bank curve by day and find **when** the gap opens — the earlier it
+   opens, the more it is an opening/mid-game behaviour rather than an endgame one.
+4. `board_profile` all 49 to confirm at scale what three episodes suggested: identical boards.
+5. Run `invariance` against the two or three most frequent top-band opponents. If they *do*
+   respond to us and we do not respond to them, that is the named mechanism.
+
+**Gate:** Phase A must end with a **named, measurable mechanism** — "they sell good X at day Y
+and we do not", not "they play better". If the ledger shows the gap spread evenly across all
+products and all days, there is no single mechanism, and the plan says so and stops rather than
+inventing one.
+
+**Falsifiable prediction, written now:** if the band's edge is the same contested-market trading
+v42 introduced, the gap should concentrate in the **steep-curve goods** (milk, wool, strawberry,
+melon) and in the **mid-season** (days 12-24), not in wheat/egg and not in the endgame — we have
+already measured that both sides liquidate clean.
+
+---
+
+## 4. Phase B — build what Phase A names
+
+Implement the named mechanism as an **additive layer on v45's chassis**, which already has a
+clean nine-layer interface we have used twice (`front_run_guard.py`, `chassis_layers.py`).
+
+Rules carried from everything measured so far:
+
+* **Additive only.** Unit actions stay untouched — a displaced hand silently no-ops everything
+  recorded after it, measured once at $41,260 on a single seed.
+* **Never edit route data.** The chassis re-derives sell scheduling; a 76-step patch changed the
+  emitted actions on 0 of 720 turns.
+* **Gate on two independent seed sets**, split by draw bucket, and **hold out** the seeds any
+  search fitted on. All three route searches read 8W-0L in-sample and +$0 held out; without the
+  held-out set we would have shipped noise.
+* **Read the live result at matched opponent band, not by rating**, and not before ~40 episodes.
+  front_run looked like +15.9 points at n=27 and was neutral at n=66.
+
+---
+
+## 5. Phase C — the standing scan, and the timing edge inside it
+
+Adoption is not abandoned; on the arithmetic it is still the largest single lever we have
+(+$8,248 against our own +$450). But it should be run for what it is actually worth:
+
+* **Keep the floor current.** The scan chain (`build_from_notebook.py` → `board_shape_scan.py`
+  → `paired_measure.py`) turns a new notebook into a gated verdict in under an hour.
+* **Exploit the timing.** v45 was republished twice within a day — byte-identical as
+  `degnonguidi/cloning-agent`, and identically-measuring as `tetsutani/market-smart-farming`.
+  A package's value to us decays as the field copies it, so being early is itself worth rating
+  points. Our scan is fast; we should treat "hours after publication" as the target, not "when
+  we notice".
+* **Always ship the base plus our layer**, never the bare base. That is the only part of the
+  stack the field does not also have.
+
+---
+
+## 6. The arithmetic, stated plainly
+
+    top-10 cutoff          2998.6
+    us                     2576-2602
+    gap                    ~400 points
+
+    adopting the next base       +$8,248 bench, but decays to parity as the field copies it
+    our layer stack              +$250-448 bench, unconfirmed live
+    margin to the 2750 band      -$285
+
+Nothing currently in hand closes 400 points. But the $285 figure says the **2750-2850 shelf is
+within reach of a single working mechanism**, and that shelf is where matchmaking currently
+stops us. Getting above it is the concrete objective; top-10 is what follows if the same method
+keeps working, not something to plan directly.
+
+---
+
+## 7. What would falsify this plan
+
+* **Phase A finds no concentration.** If the $285 is spread evenly over every product and every
+  day, there is no mechanism to build and this plan is wrong about the nature of the gap.
+* **The band turns out to be structurally different after all.** Three episodes said identical
+  boards; 49 might not.
+* **A layer we build reproduces front_run's failure** — good on the bench, neutral live. If that
+  happens twice, the bench does not predict live at this margin, and the honest conclusion is
+  that our measurement tool cannot resolve $285 and the whole approach needs a different gate.
