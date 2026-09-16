@@ -164,3 +164,59 @@ keeps working, not something to plan directly.
 * **A layer we build reproduces front_run's failure** — good on the bench, neutral live. If that
   happens twice, the bench does not predict live at this margin, and the honest conclusion is
   that our measurement tool cannot resolve $285 and the whole approach needs a different gate.
+
+---
+
+## 8. Phase A result, 2026-09-16 — there is no single mechanism, and that is the finding
+
+All 48 top-band episodes were ledgered (`tools/replay/band_autopsy.py`, streaming: each replay
+downloaded, reduced, deleted). The gate in §3 asked for a **named mechanism or the honest
+absence of one**. It is the absence.
+
+**The §3 prediction is falsified.** It said a real edge would concentrate in the steep-curve
+goods. Median per-product revenue gaps across the band:
+
+    WHEAT +34   CARROT +0   TOMATO  +0   STRAWBERRY +0   MELON +0
+    EGG   -59   MILK   +0   WOOL   -50   FERTILIZER +0
+
+    steep (MILK/WOOL/STRAWBERRY/MELON) summed median  -$50
+    flat  (WHEAT/EGG)                  summed median  -$25
+
+Nothing is concentrated anywhere. And the spend gap is **$0** — this is not a cost difference.
+
+**It does not concentrate in time either.** A first reading of the per-day medians looked like
+the whole gap opening on days 28-29; that was an artefact of taking a median *across* episodes
+at each day, which hides episodes diverging at different times and in opposite directions.
+Measured per episode, the day at which half the final gap has opened is **median day 23, p25
+day 17, p75 day 26, range d5-d29** — spread across the back half of the season, not a point.
+Only 25 of 48 episodes move against us in the last two days, which is a coin flip.
+
+**What the pass did establish is the tightness of the band:**
+
+    decided by less than   $200    16 of 48
+                           $500    26 of 48
+                         $1,000    32 of 48
+                         $2,000    42 of 48
+
+**Two thirds of our games against the 2750+ band are decided by under $1,000, and a third by
+under $200.** Combined with the identical boards and the zero spend gap, the conclusion is that
+**the top band and our build are functionally the same agent**, and the outcome is decided by
+margins smaller than the effects our bench can reliably resolve.
+
+### What this does to Phase B
+
+Phase B as written -- "build the mechanism Phase A names" -- has nothing to build. The revision:
+
+* **A few hundred dollars of systematic edge is worth an enormous number of these games.** That
+  is the shape of the opportunity, and it is why `room_guard` (+$96 to +$250, 26-6, no live
+  counter-evidence) is worth more than its size suggests.
+* **It also explains front_run's failure to transfer.** It benched 29-3 and measured neutral
+  live not because the bench is underpowered but because the bench is a *mirror*: front_run's
+  value is entirely in predicting the opponent's tape, which is perfect against a copy of
+  ourselves and imperfect against a varied field. Effects that do not depend on opponent
+  prediction should transfer; effects that do should be benched against a mixed field, not a
+  mirror.
+* **The gate has to change with it.** §7 named this case: if a layer benches well and measures
+  neutral live twice, the gate is wrong. One instance has now happened. The correction is not
+  more seeds -- the paired bench is already consistent -- it is **benching opponent-dependent
+  layers against several different packages** rather than against our own build.
