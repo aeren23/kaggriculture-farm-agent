@@ -220,3 +220,40 @@ Phase B as written -- "build the mechanism Phase A names" -- has nothing to buil
   neutral live twice, the gate is wrong. One instance has now happened. The correction is not
   more seeds -- the paired bench is already consistent -- it is **benching opponent-dependent
   layers against several different packages** rather than against our own build.
+
+---
+
+## 9. The gate was wrong, and it cost two decisions — 2026-09-18
+
+§8 concluded that opponent-dependent layers must be benched against a mixed field. Doing that
+turned up something larger: **the same error was in every adoption decision this project has
+made**, because each candidate was benched against the package we were already running.
+
+**Error 1 — our layers.** Against a v45 mirror, `front_run`+`room_guard` measured +$306 and we
+shipped it. Against third parties:
+
+    opponent = v42     plain v45 +$8,248    fr+rg +$7,956    rg alone +$8,018
+    opponent = v41     plain v45 +$10,610   fr+rg +$10,416   rg alone +$10,656
+
+The layers are neutral-to-harmful against anyone who is not our own mirror. That is the entire
+live gap: v45+layers converged at **2377** while v42+front_run sits at **2562**, and at the
+matched 2400-2600 band they read **47.8% against 70.3%**.
+
+**Error 2 — v48, which we nearly adopted.** It beats v45 head to head **16-0-0 at +$902**. Against
+third parties it collapses:
+
+    opponent = v42     v48 +$564     v45 +$8,248
+    opponent = v41     v48 +$648     v45 +$10,610
+
+**v48 is specialised to beat v45**, and gating it the way we gated every previous generation
+would have shipped a 14x weaker agent on the measurement that matters. (`salemali7`'s
+"2900+" notebook, benched the same way, goes 0-16-0 at -$27,336 against v45.)
+
+### The standing gate, from here on
+
+> **No candidate ships on a bench against the incumbent or against its own mirror.** Every
+> candidate — base package or layer — is benched against **at least two third-party packages**
+> that are neither it nor what we currently run. A 16-0-0 against the incumbent is evidence of
+> specialisation, not of strength, until a third party confirms it.
+
+**Decision: ship plain v45**, not v48 and not v45+layers. Presubmit passes at 7.6 ms/step.
