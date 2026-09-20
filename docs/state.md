@@ -2,91 +2,98 @@
 
 > Overwritten on each update - reflects current status only, not history.
 > For the historical record see `docs/project_log.md`; for the current plan see
-> `docs/plans-2/step16-build-the-instrument-then-the-agent.md`.
+> `docs/plans-2/step16-build-the-instrument-then-the-agent.md` (§1 falsified, see its §7).
 
-**Last updated:** 2026-09-19
+**Last updated:** 2026-09-20
 
 ---
 
 ## 1. Live standing
 
-    rank 1143 / 9472     score 2287.8     top-10 cutoff 3016.3     11 days to deadline
+    rank 1749 / 9661     score 1970.7     top-10 cutoff 3006.7     10 days to deadline
 
-| submission | build | live rating | episodes | note |
-|---|---|---:|---:|---|
-| 56236314 | v42 | **2602.5** | 204 | **our best ever**, frozen since 09-15 |
-| 56251900 | v42 + front_run | 2562.3 | 180 | 70.3% at band 2400-2600 |
-| 56263719 | v42 + fr + room_guard | 2139.3 | 106 | |
-| 56278157 | v45 + fr + room_guard | 2282.2 | 346 | converged; 45.8% at the same band |
-| 56332213 | v45 plain | ~2180 | 108 | flat at 108 episodes |
+| submission | build | displayed | perf | episodes | state |
+|---|---|---:|---:|---:|---|
+| 56342024 | v42 (restored) | 1873.9 | **1886** | 243 | active |
+| 56332213 | v45 plain | 1970.7 | **1977** | 315 | active |
+| 56278157 | v45 + layers | 2275.1 | 2356 | 348 | deactivated 09-18 |
+| 56236314 | v42 (original) | 2602.5 | 2584 | 204 | deactivated 09-15 |
 
-**Five submissions in six days, all adoption-driven, net −320 points from our own best.**
-Bank health is clean throughout (p10 $70k-74k, zero crashed episodes) — this is not a
-mechanical failure.
+`perf = mean(opponent rating) + 400*(W-L)/n`. Leaderboard cutoffs **fell** over 09-18/20
+(rank 500 −26.3, rank 100 −21.5), so the field did not strengthen by what our scores lost.
 
 ---
 
-## 2. The finding that now governs everything: the bench is inverted
+## 2. The finding that governs everything: ratings are not comparable across time
 
-v45 was adopted on the strongest evidence this project had ever produced — **16-0-0 at
-+$8,248** against our live v42, and it also passed the third-party gate added on 09-18
-(+$10,610 against v41, where v42 scores +$704). Live it is much worse:
+The **same v42 file**, submitted twice:
 
-| | band 2400-2600 | win% | margin median |
-|---|---:|---:|---:|
-| v42 + front_run | n=74 | **70.3%** | +$509 |
-| v45 + layers | n=166 | **45.8%** | -$26 |
+| run | episodes | opponent median | win rate | displayed |
+|---|---:|---:|---:|---:|
+| 09-14/15 | 204 | 2701 | 43.1% | **2602.5** |
+| 09-18/20 | 243 | 1959 | 42.4% | **1873.9** |
 
-Controlled for field drift by restricting to **the 29 opponent teams both builds played**:
-51.6% against 39.4% (n=31/33). Same direction, same as the ratings.
+Identical bytes, identical win rate, **729 points apart**, and the opponent distributions do
+not overlap (2471-2771 against 1828-2055).
 
-> **A bench that cannot reproduce the ordering of our own live submissions is not a
-> measurement. Every gate this project currently runs is one of those.**
+**Mechanism — placement, then decay.** Every submission climbs fast for 20-40 episodes, then
+decays:
 
-**Prime suspect — we have been optimising a quantity that does not move rating.** Across
-1,179 teams with 25+ episodes, mean final bank is nearly flat over the whole ladder (2900+
-band 89,854; 1500-2000 band 87,143 — **3% of bank across 1,400 rating points**), and the
-3000+ per-episode band median (86,817) is *below* the 2600-2800 band's (94,584). Every gate
-we have run is a median bank margin.
+    v42 ORIGINAL   1533 -> 2658 -> 2764 -> ... -> 2617   (cut while falling)
+    v42 RESTORED   1454 -> 2012 -> 2010 -> ... -> 1864
+    v45 plain      1501 -> 2137 -> 2211 -> ... -> 2038
+
+Where the first jump lands — **2658 against 2012 for the same file** — is set by early
+matchmaking and is worth ~650 points. The original v42's last-20 win rate was **22-28%**:
+2602.5 was the high-water mark of an unconverged climb, not a strength measure.
+
+> **Only concurrent submissions may be compared. Every cross-time live comparison in this
+> repository is void, including the one that produced step16 §1.**
+
+**Concurrent result (09-18 22:26 - 09-20 15:28), the one valid live A/B we have:**
+
+    v42 restored   n=242   perf 1886
+    v45 plain      n=204   perf 1977
+    common opponent teams (20):   v45 62.5%   v42 17.3%
+
+**v45 beats v42 — which is what the bench said.** The bench's error is magnitude (16-0-0 at
++$8,248 for ~90 rating points), not direction. Restoring v42 was a mistake made on the void
+comparison.
 
 ---
 
-## 3. What the corpus says about the field
+## 3. What survives from 09-19's corpus work
 
-**Concentrated at the opening, fully divergent late.** Top 500 teams by action-stream hash:
-
-    first  24 turns   largest cluster 185/354   86% in a cluster
-    first 100 turns   largest cluster 150/354   75% in a cluster
-    first 400 turns   largest cluster   6/354    9% in a cluster
-    all   719 turns   largest cluster   3/354    3% in a cluster
-
-One 200-turn cluster holds ranks **4 and 5 alongside 194-197**. The opening is not the
-separator; the late game is.
-
-**Both feature tables are traps.** The 3000+ band plants fewer tiles (174 vs our 187), less
-wheat (108 vs 127) and lands later (day 7 vs 6) — but *within* high-band episodes the seat
-with more tiles wins 61.1% and the seat that lands later wins 3.8%. Within-episode features
-are outcomes, not causes. **No feature target may be taken from either table.**
+* **Bank margin does not move rating.** 1,179 teams, 25+ episodes each: the 2900+ band's mean
+  bank is 89,854 against 1500-2000's 87,143 — **3% across 1,400 rating points**. Every gate we
+  run is a median bank margin. P1's metric change stands.
+* **The field is concentrated at the opening and divergent late.** Top 500: largest stream
+  cluster 185/354 at 24 turns, 150/354 at 100 turns, 6/354 at 400 turns. One 200-turn cluster
+  holds ranks 4 and 5 alongside 194-197.
+* **No feature target may be taken from the corpus.** The 3000+ band plants fewer tiles than us
+  (174 vs 187) yet within an episode the seat with more tiles wins 61.1% — within-episode
+  features are outcomes, not causes.
 
 ---
 
 ## 4. Open now
 
-* **P1 (blocking):** rebuild the bench so it reproduces the four known live points — metric
-  to win rate/Elo, pool to 8+ distinct clusters, seeds drawn to the live shop distribution,
-  scale via `fast_eval.py`.
-* **P2:** refresh the corpus past the v45 wave, re-cluster the current top 500, pull
-  `ashok205/top10-replay-dataset-archive` (we have played **1** episode above 2850, none
-  above 2950).
-* **P4:** the conditional counter — v48 proves a targeted counter works in this field
-  (16-0-0 vs v45); the design difference is firing it only on detection.
-* **Immediate:** put `build/v42_submission.py` back in the water. It is our best live
-  evidence by 320 points and is frozen while two weaker builds hold the active slots.
+* **Immediate:** replace the v42 slot (perf 1886, our weakest asset) with
+  `build/v45_layers_submission.py`. Run concurrently against live plain v45 — this answers the
+  layer question cleanly for the first time, every previous layer measurement having been a
+  mirror or cross-time.
+* **P1 (blocking), redefined:** the bench back-test is now "reproduce the ordering of
+  **concurrent** submissions", starting with v45 plain above v42 restored. Metric to win
+  rate/Elo; pool to 8+ distinct clusters; seeds drawn to the live shop distribution.
+* **P2:** re-cluster the current field. It is moving fast — `ahmedberatozer/v53-opening-signature`,
+  `guruprasaathas111/master-engine-v4` and `tetsutani/demand-preserving-turn-sale-timing`
+  (69 votes) all published or refreshed 09-20.
+* **P4:** the conditional counter (step16 §3).
 
 ## 5. Standing gates
 
-* No candidate ships on a bench against the incumbent or its own mirror (step15 §9) —
-  **now extended:** no candidate ships on a bench that has not passed the live back-test.
-* Held-out seeds for anything fitted by search (three route searches read 8W-0L in-sample
-  and +$0 held out).
-* One change per submission; read live at matched band and on common opponents, ≥40 episodes.
+* **Compare only concurrent submissions live.** Cross-time comparison is void.
+* **Keep both active slots as a control/candidate pair** — never spend both on builds we are
+  not comparing.
+* No candidate ships on a bench against the incumbent or its own mirror (step15 §9).
+* Held-out seeds for anything fitted by search.

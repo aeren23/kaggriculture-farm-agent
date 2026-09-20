@@ -34,6 +34,12 @@ instrument told us to.
 
 ## 1. The instrument is inverted, and that is the finding
 
+> **SECTION FALSIFIED 2026-09-20 — see §7.** This section's evidence compared v42 (played
+> 09-14/15) with v45+layers (played 09-16/18). Live ratings are **not comparable across
+> time windows**, so the comparison is void. The bench's *ordering* was right; only its
+> magnitude is wrong. §1(a) — that we gate on a quantity which does not move rating —
+> survives unchanged, and so does the whole of P1.
+
 The v45 adoption was gated on the strongest evidence this project has ever produced for a
 decision:
 
@@ -247,3 +253,58 @@ weeks was noise and we should stop generating more of them.
 * **The counter fires but costs more than it gains.** v48's shape, reproduced by us. The
   conditional gate is designed to prevent exactly this; if it happens anyway, opponent-dependent
   behaviour is closed for this project and the remaining time goes to P3's mechanism.
+
+
+---
+
+## 7. The comparison was void, and the correction is bigger than the error — 2026-09-20
+
+§1 concluded the bench was inverted. It is not. The evidence that overturns it is the
+**same v42 file submitted twice**:
+
+| run | episodes | opponent median | win rate | displayed rating |
+|---|---:|---:|---:|---:|
+| 56236314, 09-14/15 | 204 | 2701 | 43.1% | **2602.5** |
+| 56342024, 09-18/20 | 243 | 1959 | 42.4% | **1873.9** |
+
+Identical bytes, identical win rate, **729 points apart**. The two runs' opponent
+distributions do not overlap at all (p10-p90 of 2471-2771 against 1828-2055).
+
+**The mechanism is placement, then decay.** Every submission we own climbs fast for ~20-40
+episodes and then decays:
+
+    v42 ORIGINAL   1533 -> 2658 -> 2764 -> ... -> 2617   (deactivated while falling)
+    v42 RESTORED   1454 -> 2012 -> 2010 -> ... -> 1864
+    v45 plain      1501 -> 2137 -> 2211 -> ... -> 2038
+
+Where the first jump lands — **2658 against 2012 for the same file** — is decided by which
+opponents the scheduler hands you in the first twenty episodes, and it is worth ~650 points.
+The original v42's last-20 win rate was 22-28%: **2602.5 was the high-water mark of an
+unconverged climb, not a measure of strength.**
+
+### What is comparable: concurrent submissions, and nothing else
+
+Same pool, same window (09-18 22:26 - 09-20 15:28), performance rating
+`mean(opponent) + 400*(W-L)/n`:
+
+    v42 restored   n=242   perf 1886
+    v45 plain      n=204   perf 1977
+    common opponent teams (20):   v45 62.5%   v42 17.3%
+
+**v45 beats v42, which is what the bench said.** The bench's error is magnitude — 16-0-0 at
++$8,248 for what is ~90 rating points — not direction.
+
+### What this changes
+
+* **§1's headline is withdrawn.** §1(a) is not: bank margin still does not move rating, and
+  P1's metric change stands.
+* **P1's back-test is redefined.** "Reproduce the four known live points" is impossible —
+  those four points are not on one scale. The back-test is now: **reproduce the ordering of
+  submissions that ran concurrently**, starting with v45 plain above v42 restored.
+* **The two active slots become a permanent control/candidate pair.** Concurrent A/B is the
+  only live instrument that works, so we should never again spend both slots on builds we
+  are not comparing.
+* **Restoring v42 was a mistake** — it was recommended on the void comparison, and it is now
+  our weakest asset at perf 1886. The slot should hold the layer question instead: running
+  `v45_layers_submission.py` against the live plain v45 answers, concurrently, what every
+  previous layer measurement answered either on a mirror or across time.
