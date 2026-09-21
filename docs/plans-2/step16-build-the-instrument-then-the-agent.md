@@ -308,3 +308,52 @@ Same pool, same window (09-18 22:26 - 09-20 15:28), performance rating
   our weakest asset at perf 1886. The slot should hold the layer question instead: running
   `v45_layers_submission.py` against the live plain v45 answers, concurrently, what every
   previous layer measurement answered either on a mirror or across time.
+
+
+---
+
+## 8. The panel has to be current, not merely third-party — 2026-09-21
+
+P1's first component was built (`tools/bench/panel_bench.py`: third-party panel, **win rate**
+rather than bank margin, every pairing played on both seats, arms isolated). Its first run
+answered nothing, and the way it failed is worth keeping.
+
+Panel `v45 / v42 / aurax7`, candidates the four current public packages plus v45 itself:
+
+    every candidate      100%   (36-0-0)
+    v45 itself           100%   (24-0-0 against v42 and aurax7)
+
+**A bench on which everything scores 100% has no resolving power.** The step15 §9 gate said
+"at least two third-party packages"; that is necessary and not sufficient. v42 and aurax7 are
+a week old and the whole current field crushes them, so the panel measured nothing but the
+passage of time.
+
+> **Added to the gate: the panel must be *current* as well as third-party.** At least half of
+> it must be packages published or republished within the last few days, and if every
+> candidate sweeps the panel, the panel is the thing that failed — not a result about the
+> candidates.
+
+The replacement is a **round-robin among the current packages themselves**, which is the only
+population whose outcomes are in doubt.
+
+### What the scan established on its own
+
+Six notebooks pulled, six built, and the hashes collapse them:
+
+    9d634946   master-engine-v3   ==  thomastschinkel/metav4-farm-v13 (85 votes)
+    fd39dffa   master-engine-v4   ==  haodou092/notebookdb6965aa8e
+    827ddf29   tetsutani/demand-preserving-turn-sale-timing
+    20fe549d   ahmedberatozer/v53-opening-signature
+
+And the sources collapse them further: `master-engine-v3` and `tetsutani/demand-preserving`
+differ by **124 lines out of ~6,500**, and three of the four carry the same base header
+("public V39 (Apache-2.0) plus the v9 layers RACEPX, RACE, COURIER, CARROT and HERD").
+**This wave is two families, not six notebooks** — the same republication pattern v45 showed
+with its three clones, and direct confirmation of §2's concentration finding on the *current*
+field rather than a pre-09-11 snapshot.
+
+`v53` ships the same five layers **disabled** (`front_run`, `room_guard`, `budget_guard`,
+`clamp_sells`, `dead_stock`, `terminal_liquidation`), now confirmed on v38, v42, v45 and v53.
+Its name is not what it sounds like: "Opening Signature" is `_R110_OLD_SHOPS`, a router table
+keyed on the town's first two shops — route selection by draw, **not** opponent detection.
+P4's conditional counter remains unbuilt by anyone we can see.
