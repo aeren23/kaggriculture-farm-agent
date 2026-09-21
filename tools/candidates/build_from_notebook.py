@@ -34,6 +34,33 @@ def cells(path):
 _B64_BLOB = re.compile(r"['\"]([A-Za-z0-9+/=\s]{2000,})['\"]")
 
 
+def _stub_ipython():
+    """Make `import IPython` succeed for notebooks that only decorate their output.
+
+    A payload cell is being run for its side effect -- writing the agent's files -- and a
+    notebook that wraps that in `IPython.display` should not fail to build over a display
+    stack we do not have. Only inserted when IPython is genuinely absent, so a real install
+    still wins.
+    """
+    if "IPython" in sys.modules:
+        return
+    try:
+        import IPython  # noqa: F401
+        return
+    except ImportError:
+        pass
+    import types
+    ip = types.ModuleType("IPython")
+    display = types.ModuleType("IPython.display")
+    display.display = lambda *a, **k: None
+    for name in ("HTML", "Markdown", "Image", "Javascript", "FileLink", "clear_output"):
+        setattr(display, name, lambda *a, **k: None)
+    ip.display = display
+    ip.get_ipython = lambda: None
+    sys.modules["IPython"] = ip
+    sys.modules["IPython.display"] = display
+
+
 def extract_archive(src, out, written):
     """If a cell carries a base64'd tar (optionally gzipped), extract its members.
 
@@ -199,12 +226,20 @@ def build(path, out):
         if "base64" in src and ("gzip" in src or "zlib" in src):
             payload_cells.append(src)
 
+    _stub_ipython()
     for src in payload_cells:
         cwd = os.getcwd()
         os.chdir(out)
         try:
             from pathlib import Path
-            exec(compile(src, "payload", "exec"), {"__name__": "__main__", "WORK": Path(".")})
+            # Names the author's Kaggle session had and ours does not. `WORK` and `WORKDIR`
+            # are the two spellings seen for the notebook's working directory, and a notebook
+            # that merely decorates its output with `IPython.display` should not fail to build
+            # over a missing display stack.
+            ns = {"__name__": "__main__", "WORK": Path("."), "WORKDIR": Path("."),
+                  "Path": Path, "os": os, "sys": sys, "re": re, "json": json,
+                  "base64": base64, "gzip": gzip, "hashlib": hashlib}
+            exec(compile(src, "payload", "exec"), ns)
         except Exception as exc:
             print("   payload cell skipped (%s: %s)" % (type(exc).__name__, exc))
         finally:
