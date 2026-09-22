@@ -20,11 +20,13 @@ loser's late game, aggregated across pairs -- never a single episode, which woul
 
     python top10_lategame.py <archive dir> [--days N] [--open 100] [--split 400] [--limit N]
 """
+import gc
 import hashlib
 import json
 import os
 import statistics as st
 import sys
+import time
 from collections import Counter, defaultdict
 
 GOODS = ("WHEAT", "CARROT", "TOMATO", "STRAWBERRY", "MELON",
@@ -39,19 +41,38 @@ def _actions(step_seat):
     return a if isinstance(a, dict) else {}
 
 
-def stream_hash(steps, seat, upto):
+def _verb(action):
+    """First word of an action string -- the verb, discarding its coordinates/target."""
+    return action.split()[0] if isinstance(action, str) and action.split() else None
+
+
+def stream_hash(steps, seat, upto, loose=False):
     """Hash a seat's emitted actions over the first `upto` turns.
 
-    Hashes the *unit* actions and the *shape* of the market queue, not its quantities:
-    quantities respond to live prices, so including them would split packages that are in
-    fact the same agent reacting to a different market.
+    Two granularities, because the strict one turned out to match *nothing*: a full 3-day,
+    1,905-episode scan of the top-10 archive at strict byte-exact hashing over 100 turns
+    found zero matched-opening pairs (2026-09-22) -- not "few", zero. Coordinates, hand
+    index assignment and exact market-order position are all agent-specific noise even
+    between two farms literally running the same route, so `loose=True` instead hashes,
+    per turn, only: the farmer's verb, the *sorted set* of hand verbs (order- and
+    count-position-independent), and the sorted set of (verb, item) market pairs --
+    ignoring quantities (price-responsive) and exact hand-to-task assignment.
     """
     h = hashlib.sha256()
     for t in range(min(upto, len(steps))):
         a = _actions(steps[t][seat])
-        h.update(repr(a.get("farmer")).encode())
-        h.update(repr(a.get("hands")).encode())
-        h.update(repr([o[:2] for o in (a.get("market") or []) if isinstance(o, list)]).encode())
+        if loose:
+            farmer_v = _verb(a.get("farmer"))
+            hand_vs = tuple(sorted(v for v in (_verb(x) for x in (a.get("hands") or []))
+                                    if v is not None))
+            market_vs = tuple(sorted((o[0], o[1]) for o in (a.get("market") or [])
+                                      if isinstance(o, list) and len(o) >= 2))
+            h.update(repr((farmer_v, hand_vs, market_vs)).encode())
+        else:
+            h.update(repr(a.get("farmer")).encode())
+            h.update(repr(a.get("hands")).encode())
+            h.update(repr([o[:2] for o in (a.get("market") or [])
+                           if isinstance(o, list)]).encode())
     return h.hexdigest()[:16]
 
 
@@ -102,6 +123,7 @@ def main():
     root = args[0]
     open_turns = int(flags.get("open", 100))
     split = int(flags.get("split", 400))
+    loose = flags.get("loose", "0") not in ("0", "", "false", "False")
     limit = int(flags.get("limit", 10 ** 9))
     ndays = int(flags.get("days", 4))
 
@@ -109,17 +131,31 @@ def main():
     files = sorted(f for f in os.listdir(root) if f.startswith("replays_"))[-ndays:]
     print("archive : %s" % root)
     print("files   : %s" % ", ".join(files))
-    print("opening : first %d turns hashed     late split: turn %d\n" % (open_turns, split))
+    print("opening : first %d turns hashed (%s)     late split: turn %d\n"
+          % (open_turns, "loose: verb-set only" if loose else "strict: exact repr", split))
 
     pairs, checked, skipped = [], 0, 0
+    t_start = t_last = time.time()
     # Streamed in small batches, never a whole day at once: one day's replays expand to
     # several GB of Python objects and reading one with `read_parquet` exhausted a 16 GB box
     # while a bench was running.
+    #
+    # A heartbeat every batch is not decoration: a run of this left unattended stalled
+    # silently for 13 hours at 0.05s of CPU time (2026-09-22) -- neither a crash nor
+    # progress, just no output until the (never-reached) end. Root cause not found; the
+    # fix is to make a stall visible in seconds instead of invisible for half a day.
     for fn in files:
+        print("  -- %s  (%.0fs elapsed, %d checked, %d pairs)"
+              % (fn, time.time() - t_start, checked, len(pairs)), flush=True)
         pf = pq.ParquetFile(os.path.join(root, fn))
         for batch in pf.iter_batches(batch_size=4, columns=["replay_json"]):
             if len(pairs) >= limit:
                 break
+            now = time.time()
+            if now - t_last > 10:
+                print("     ... %.0fs elapsed, %d checked, %d skipped, %d pairs"
+                      % (now - t_start, checked, skipped, len(pairs)), flush=True)
+                t_last = now
             for raw in batch.column("replay_json").to_pylist():
                 if len(pairs) >= limit:
                     break
@@ -134,7 +170,7 @@ def main():
                     if rewards[0] == rewards[1] or rewards[0] is None or rewards[1] is None:
                         skipped += 1
                         continue
-                    if stream_hash(steps, 0, open_turns) != stream_hash(steps, 1, open_turns):
+                    if stream_hash(steps, 0, open_turns, loose) != stream_hash(steps, 1, open_turns, loose):
                         continue
                     win = 0 if rewards[0] > rewards[1] else 1
                     pairs.append((late_profile(steps, win, split),
@@ -144,6 +180,20 @@ def main():
                     skipped += 1
                 finally:
                     del raw
+                    try:
+                        del rep
+                    except NameError:
+                        pass
+                    if checked % 200 == 0:
+                        # Full replay JSON runs several MB each; CPython's allocator does not
+                        # reliably hand freed arena pages back to the OS, so RSS climbs
+                        # monotonically over a long scan. A periodic collection is cheap
+                        # insurance against the failure mode this tool hit on 2026-09-22: a
+                        # 13-hour stall at ~0s of CPU time, most likely paging once memory
+                        # pressure built up rather than a true deadlock (root cause not
+                        # confirmed -- the heartbeat above is what makes a repeat visible in
+                        # seconds instead of invisible for half a day).
+                        gc.collect()
     print("episodes read           : %d  (skipped %d)" % (checked, skipped))
     print("matched-opening pairs   : %d\n" % len(pairs))
     if len(pairs) < 10:

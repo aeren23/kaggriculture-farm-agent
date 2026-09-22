@@ -357,3 +357,77 @@ field rather than a pre-09-11 snapshot.
 Its name is not what it sounds like: "Opening Signature" is `_R110_OLD_SHOPS`, a router table
 keyed on the town's first two shops — route selection by draw, **not** opponent detection.
 P4's conditional counter remains unbuilt by anyone we can see.
+
+
+---
+
+## 9. P3 result, 2026-09-22 -- a named late-game separator, with a live A/B still owed
+
+Two environment failures had to be fixed before this analysis could run at all, and both are
+worth keeping as standing lessons rather than one-off bug fixes:
+
+* **The archive lives inside the OneDrive-synced working directory, and that is not survivable
+  for a large sequential scan.** A first attempt stalled **13 hours at 0.05s of total CPU
+  time**; the fix (copy to a non-synced scratch directory) took **11 seconds** for the same
+  3.2 GB, and the identical scan then ran to completion in 944s with zero stalls. **Any future
+  large data pull (replay archives, corpora) goes to a non-OneDrive path before it is scanned,
+  full stop.**
+* **A tool with no progress output is a tool that hides a stall for however long nobody looks.**
+  A heartbeat (every 10s wall-clock) and a periodic `gc.collect()` were added to
+  `tools/replay/top10_lategame.py` specifically so a repeat of the first failure is visible in
+  seconds, not discovered a day later.
+
+**The strict hash found nothing, and that was itself informative.** Byte-exact matching over
+the first 100 turns, across all 1,905 episodes in the archive's most recent 3 days, found
+**zero** matched-opening pairs -- not few, zero. Top-10 opponents are too individually distinct
+for coordinate-level, hand-order-level, quantity-level agreement to ever occur by chance; the
+question needed a coarser signature.
+
+**Loosened to a verb-set hash (farmer verb, sorted hand verbs, sorted market verb+item pairs,
+first 24 turns) it found 32 matched-opening pairs.** Ranked by distance from 50% (`winner>` =
+share of differing pairs where the winner's value is larger):
+
+    market_orders        75%   median +54    n=32   <- largest n, strongest signal
+    firstsell_EGG         73%   median  +2   n=26
+    sell_EGG               70%  median +17   n=30
+    sell_units_total       66%  median +122  n=32
+    sell_MILK              66%  median +16   n=32
+    sell_WOOL              28%  median  -8   n=32   (loser sells more wool late)
+
+**The single-day preview's headline finding did not survive more data**, and this is exactly
+the discipline rule 9 exists for: a 1-day sample (n=15) showed `firstsell_MELON` at 87%/+93 --
+the full 3-day sample (n=32) shows it at 70%/**+0**. Directionally consistent, but the dollar
+signal it looked like at n=15 was noise.
+
+**What survives: winners place more market orders and sell more total units in the back half
+of the game.** This is not one product's timing trick -- it is aggregate late-game throughput,
+consistent across `market_orders`, `sell_units_total`, `sell_EGG` and `sell_MILK` all pointing
+the same direction at the largest available n.
+
+**Causality check, because "more selling" is exactly the kind of thing step16 §2 warned is
+usually a symptom of already winning, not a cause.** At turn 400 (the split point), the
+eventual winner was already ahead in money in only **62%** of the 32 pairs (median lead
+$2,797) -- and the **median final margin is $7,774.5, 2.8x that turn-400 lead**. More tellingly,
+**38% of winners were behind at turn 400 and still won.** A pure "the leader had more surplus
+to sell" story does not explain a team that was behind at the split point outselling its way to
+the win. This is evidence *for* the mechanism being real, not merely decisive proof -- it is a
+correlational finding from 32 episodes, and it earns a controlled test, not a ship.
+
+### What this sets up for P4
+
+**Named candidate for the additive layer:** something that increases post-day-17 sell
+throughput/order frequency without the two things rule 10 forbids -- no route-data edits, no
+unit-action edits. The natural shape is a guard that raises the *priority* or *frequency* of
+sell orders in the market-order queue once turn >= ~400, subject to the same shed/inventory
+checks every other candidate has honored.
+
+**Gate, restated from step16 §1 and step15 §9:** build it as an additive layer on the current
+chassis, bench it against **the current round-robin panel** (not a mirror, not only the
+incumbent), require it to hold on **held-out seeds**, and read the live result at matched
+opponent band with >=40 episodes before treating a live number as anything but a hypothesis.
+
+**Falsification condition, written before building:** if the layer increases `market_orders`
+and `sell_units_total` as designed but produces no bank or win-rate improvement against the
+panel, the causal story above is wrong -- the correlation was symptom, not cause, and P4's
+remaining budget goes to whatever the next-best P3 candidate is (`sell_EGG`/`sell_MILK`
+specifically, rather than aggregate throughput).
