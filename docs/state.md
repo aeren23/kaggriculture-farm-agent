@@ -1,99 +1,52 @@
 # Project State
 
 > Overwritten on each update - reflects current status only, not history.
-> For the historical record see `docs/project_log.md`; for the current plan see
-> `docs/plans-2/step16-build-the-instrument-then-the-agent.md` (§1 falsified, see its §7).
+> For the historical record see `docs/project_log.md`. **Current plan:**
+> `docs/plans-2/step18-own-agent-strategy.md` (own agent v2 "TOPRAK"); technical design
+> `docs/architecture/agent-v2-design.md`; measurement infrastructure `docs/plans-2/step17-the-bench-is-the-live-game.md`.
 
-**Last updated:** 2026-09-20
-
----
-
-## 1. Live standing
-
-    rank 1749 / 9661     score 1970.7     top-10 cutoff 3006.7     10 days to deadline
-
-| submission | build | displayed | perf | episodes | state |
-|---|---|---:|---:|---:|---|
-| 56342024 | v42 (restored) | 1873.9 | **1886** | 243 | active |
-| 56332213 | v45 plain | 1970.7 | **1977** | 315 | active |
-| 56278157 | v45 + layers | 2275.1 | 2356 | 348 | deactivated 09-18 |
-| 56236314 | v42 (original) | 2602.5 | 2584 | 204 | deactivated 09-15 |
-
-`perf = mean(opponent rating) + 400*(W-L)/n`. Leaderboard cutoffs **fell** over 09-18/20
-(rank 500 −26.3, rank 100 −21.5), so the field did not strengthen by what our scores lost.
+**Last updated:** 2026-09-23
 
 ---
 
-## 2. The finding that governs everything: ratings are not comparable across time
+## 1. Decision (user, 2026-09-23)
 
-The **same v42 file**, submitted twice:
+The final submissions will be **our own agent**. Public packages are opponents, measurement material and a
+knowledge source — not what we ship at the deadline. Code deadline 2026-09-30 23:59 UTC (target 12:00 UTC).
 
-| run | episodes | opponent median | win rate | displayed |
-|---|---:|---:|---:|---:|
-| 09-14/15 | 204 | 2701 | 43.1% | **2602.5** |
-| 09-18/20 | 243 | 1959 | 42.4% | **1873.9** |
+## 2. Live now
 
-Identical bytes, identical win rate, **729 points apart**, and the opponent distributions do
-not overlap (2471-2771 against 1828-2055).
+| submission | build | note |
+|---|---|---|
+| 56439183 | tetsu_new | control; decaying (2462.9 displayed) |
+| (new, 09-23) | dmitrii 09-22 (`build/dmitrii_0922_submission.py`) | submitted by the user; its games feed our analysis until our own v2 takes both slots |
 
-**Mechanism — placement, then decay.** Every submission climbs fast for 20-40 episodes, then
-decays:
+## 3. Starting point of our own agent (measured 09-23)
 
-    v42 ORIGINAL   1533 -> 2658 -> 2764 -> ... -> 2617   (cut while falling)
-    v42 RESTORED   1454 -> 2012 -> 2010 -> ... -> 1864
-    v45 plain      1501 -> 2137 -> 2211 -> ... -> 2038
+* v1 (`main.py` + `agent/`) vs dmitrii and tetsu_new in closed-loop duels: **0-16**, bank **$32.7k** vs **$152k**.
+* Enlarging only v1's intent made it worse ($20.5k/$16.6k/$11.7k): cash crater days 1-9 (seed before herd),
+  first cow on day 12, wheat harvested at age 2, **productive unit-actions 23% (PASS 35%)** vs dmitrii's 48% (9%).
+* Target anatomy (dmitrii, 158 real games, median): revenue ~$130k (strawberry 25.2k, wool 17.1k, fertilizer 15.2k,
+  melon 14.3k, wheat 14.1k, milk 13.9k), bank ~$96k; opening: 2 cows + 2 sheep on day 0, fertilizer income from
+  day 1, 16 animals by day 10, land days 6 and 9-11, board 100% occupied.
 
-Where the first jump lands — **2658 against 2012 for the same file** — is set by early
-matchmaking and is worth ~650 points. The original v42's last-20 win rate was **22-28%**:
-2602.5 was the high-water mark of an unconverged climb, not a strength measure.
+## 4. Plan (step18 §7)
 
-> **Only concurrent submissions may be compared. Every cross-time live comparison in this
-> repository is void, including the one that produced step16 §1.**
+| day | deliverable | gate |
+|---|---|---|
+| 09-23 | `agent2/` skeleton, engine model, crew scheduler v0, herd-first opening | G0 (solo: 0 losses, ≤5 no-ops) |
+| 09-24 | board planner v1 + market v1 → **v2.0 live** | G1 (bank ≥$60k vs tetsu_new) |
+| 09-25 | live analysis #1, economy tuning → v2.1 live (v2.0/v2.1 concurrent A/B) | G2 (≥30% vs tetsu_new) |
+| 09-26 | market v2: rival sale inference, projection, queue order → v2.2 | G3 attempt (≥50% vs tetsu_new) |
+| 09-27 | niche portfolio (supply-demand projection), parameter search → v2.3 | |
+| 09-28 | robustness + live fixes → v2.4 | |
+| 09-29 | final tuning, decision gate for the final pair | |
+| 09-30 | final submissions by 12:00 UTC | |
 
-**Concurrent result (09-18 22:26 - 09-20 15:28), the one valid live A/B we have:**
+## 5. Standing gates and traps
 
-    v42 restored   n=242   perf 1886
-    v45 plain      n=204   perf 1977
-    common opponent teams (20):   v45 62.5%   v42 17.3%
-
-**v45 beats v42 — which is what the bench said.** The bench's error is magnitude (16-0-0 at
-+$8,248 for ~90 rating points), not direction. Restoring v42 was a mistake made on the void
-comparison.
-
----
-
-## 3. What survives from 09-19's corpus work
-
-* **Bank margin does not move rating.** 1,179 teams, 25+ episodes each: the 2900+ band's mean
-  bank is 89,854 against 1500-2000's 87,143 — **3% across 1,400 rating points**. Every gate we
-  run is a median bank margin. P1's metric change stands.
-* **The field is concentrated at the opening and divergent late.** Top 500: largest stream
-  cluster 185/354 at 24 turns, 150/354 at 100 turns, 6/354 at 400 turns. One 200-turn cluster
-  holds ranks 4 and 5 alongside 194-197.
-* **No feature target may be taken from the corpus.** The 3000+ band plants fewer tiles than us
-  (174 vs 187) yet within an episode the seat with more tiles wins 61.1% — within-episode
-  features are outcomes, not causes.
-
----
-
-## 4. Open now
-
-* **Immediate:** replace the v42 slot (perf 1886, our weakest asset) with
-  `build/v45_layers_submission.py`. Run concurrently against live plain v45 — this answers the
-  layer question cleanly for the first time, every previous layer measurement having been a
-  mirror or cross-time.
-* **P1 (blocking), redefined:** the bench back-test is now "reproduce the ordering of
-  **concurrent** submissions", starting with v45 plain above v42 restored. Metric to win
-  rate/Elo; pool to 8+ distinct clusters; seeds drawn to the live shop distribution.
-* **P2:** re-cluster the current field. It is moving fast — `ahmedberatozer/v53-opening-signature`,
-  `guruprasaathas111/master-engine-v4` and `tetsutani/demand-preserving-turn-sale-timing`
-  (69 votes) all published or refreshed 09-20.
-* **P4:** the conditional counter (step16 §3).
-
-## 5. Standing gates
-
-* **Compare only concurrent submissions live.** Cross-time comparison is void.
-* **Keep both active slots as a control/candidate pair** — never spend both on builds we are
-  not comparing.
-* No candidate ships on a bench against the incumbent or its own mirror (step15 §9).
-* Held-out seeds for anything fitted by search.
+* A submission's agent is its last callable (`kaggle_environments.agent.get_last_callable`).
+* Sale-timing changes are decided by closed-loop duels (`tools/bench/duel_fast.py`), never by the replay bench.
+* Compare only concurrent submissions live, on common opponents.
+* Large data scans run outside the OneDrive-synced directory; after `TaskStop` on a bash loop, kill the tree.
+* CLAUDE.md rule 3 (defensive checks, zero silent no-ops) applies fully to `agent2/`.

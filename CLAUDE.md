@@ -195,8 +195,20 @@ writing any action logic:**
   under** (rule 7).
 
 **Yield caps — `max_yield` means three different things. Do not read it as one rule:**
-- **One-time crops** (wheat/carrot/melon): `max_yield` is **inert**, and watering adds
-  **no** yield.
+- **One-time crops** (wheat/carrot/melon): watering **inside the yield window adds yield**,
+  capped at `max_yield` — the original reading below was right and its 08-29 "correction"
+  was wrong.
+  > **⚠ RE-CORRECTED 2026-09-23 by a direct engine test.** The 08-29 note below read only
+  > `_new_plant` and `_daily_refresh_plants` and missed the `WATER` branch of
+  > `_apply_unit_action`, which does `yield_units += (2 if fertilized else 1)` when
+  > `ceil(max_yield_day/2) <= age <= max_yield_day`, capped at `max_yield`. Measured on the
+  > engine (watered daily): wheat harvested at age 2 → **2** units, at age 4 → **4**; carrot
+  > at age 3 → **3**; melon at age 10/12 → **6**. Fertilizer doubles the per-watering bonus
+  > (wheat can reach its cap of 6). So **harvest timing and fertilizer are yield levers** for
+  > one-time crops. The 08-29 measurement that an *extra* watering was worth $0 can still be
+  > right — `watered_today` allows one watering per day and crops are watered daily for
+  > survival anyway — but its stated mechanism is not.
+  >
   > **⚠ CORRECTED 2026-08-29 against the engine, which wins over this doc.** This line
   > previously read *"cap on `yield_units` accumulated via watering"*. It is not:
   > `_new_plant` sets `yield_units = 1` for every non-ongoing crop, and
@@ -359,6 +371,16 @@ i.e. **~41 full-day rollouts per turn**, or a complete 720-turn rollout in ~0.75
 ---
 
 ## Architecture — Decided
+
+> ## ⚠ REVISED 2026-09-23 — the final submissions will be OUR OWN agent (Agent v2 "TOPRAK")
+>
+> User decision: adopted public packages are opponents, measurement material and a knowledge
+> source; what ships at the 2026-09-30 deadline is our own closed-loop agent in the new package
+> `agent2/` (v1 `main.py` + `agent/` is left untouched). Strategy and calendar:
+> `docs/plans-2/step18-own-agent-strategy.md`; technical design: `docs/architecture/agent-v2-design.md`.
+> Starting point measured 09-23: v1 goes 0-16 vs the best public packages ($32.7k vs $152k bank);
+> the gap is execution (23% productive crew actions vs 48%) and economy (herd built too late).
+> No public code or recorded action tapes go into `agent2/`. Rule 3 applies in full.
 
 > ## ⚠ REVISED 2026-08-22 — a second, adopted agent now exists alongside the one below
 >
