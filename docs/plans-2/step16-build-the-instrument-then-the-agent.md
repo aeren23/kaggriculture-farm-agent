@@ -431,3 +431,48 @@ and `sell_units_total` as designed but produces no bank or win-rate improvement 
 panel, the causal story above is wrong -- the correlation was symptom, not cause, and P4's
 remaining budget goes to whatever the next-best P3 candidate is (`sell_EGG`/`sell_MILK`
 specifically, rather than aggregate throughput).
+
+
+---
+
+## 10. P3's window is right and P3's metric was wrong -- 2026-09-22 (later)
+
+§9 named `market_orders` as the separator. A controlled test has now shown that metric is
+**decoupled from money**, and the correction matters more than the original finding.
+
+**The test.** `dead_stock` + `clamp_sells` (two layers the chassis ships disabled) were benched
+against the current round-robin panel -- v54, flexonafft, master-engine-v4, 10 seeds, both
+seats. **Neutral: 82.0% against the base build's 83.3%** (n=50 against 60; one arm was lost to
+the harness slowdown `paired_measure.py` documents). Before reading that as a verdict on §9, I
+measured whether those layers move §9's quantity at all:
+
+    post-400 orders   base 463/455/435/458      layered 450/431/417/444
+    ordered sell units base 3459/3195/1220/1162  layered 1321/1100/1094/1098
+    final bank        base 82,120/94,768/116,918/117,899
+                      layered 82,081/94,762/116,501/117,919
+
+**Clamping away 62% of ordered sell units moved final bank by under $500.** Ordered units are
+not sales: the engine silently clamps a sell to what is in the shed, and this lineage issues
+blanket orders. `money_ledger.py`'s own docstring says exactly this -- "orders are an upper
+bound ... an order-derived $/unit is meaningless" -- and I built §9's metric without heeding it.
+
+**Re-asked in cash, the window survives and gets stronger:**
+
+    winner out-earned the loser AFTER turn 400      27 / 32   (84%)
+    median late gain      winner 74,097   loser 67,979   difference +5,882
+    median lead at turn 400                          +2,797
+    median final margin                              +7,774
+    median share of the final margin made after turn 400        90%
+
+**Ninety percent of the final margin is created after turn 400**, and the winner out-earns
+there 84% of the time -- a stronger signal than the order count's 75%, in the only unit that
+scores. So §9's *window* is confirmed and its *proxy* is discarded.
+
+**What is now open:** where the $5,882 comes from -- which product, and whether it is price or
+volume. That is a `money_ledger`-style per-product attribution restricted to the back half, and
+it is running. Until it returns, P4 has no named mechanism, and the honest status of the whole
+P3/P4 line is: **the window is located, the lever is not.**
+
+**Standing correction, beyond this plan:** any future separator must be measured in realised
+money. Order counts, ordered quantities and issue frequency are all free to emit and are
+therefore not evidence of anything on their own.
