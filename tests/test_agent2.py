@@ -132,3 +132,26 @@ def test_demand_matches_town_consume():
     inv1 = st[0].observation.market["inventory"]
     for item in E.PRODUCTS:
         assert inv0[item] - inv1[item] == pytest.approx(F.demand_now(shops, item)), item
+
+
+def test_strawberry_bed_output_matches_engine_refresh():
+    """forecast.bed_output == the engine's _daily_refresh_plants for a watered, fertilized bed."""
+    farm = {"tiles": [[None] * E.BOARD for _ in range(E.BOARD)]}
+    planted = 5
+    farm["tiles"][0][0] = kg._new_plant("STRAWBERRY", planted, E.TURNS_PER_DAY)
+    got = []
+    for day in range(planted, E.LAST_DAY + 1):
+        tile = farm["tiles"][0][0]
+        if not (isinstance(tile, dict) and tile.get("kind") == "PLANT"):
+            got.append(0)
+            continue
+        before = tile["yield_units"]
+        tile["watered_today"] = True
+        tile["fertilized_until_day"] = day
+        kg._daily_refresh_plants(farm, day, E.TURNS_PER_DAY)
+        tile = farm["tiles"][0][0]
+        got.append((tile["yield_units"] - before) if isinstance(tile, dict) and tile.get("kind") == "PLANT" else 0)
+        if isinstance(tile, dict) and tile.get("kind") == "PLANT":
+            tile["yield_units"] = 0                         # harvested every day
+    want = F.bed_output(planted, E.LAST_DAY)[planted:]
+    assert got == want

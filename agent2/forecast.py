@@ -176,3 +176,71 @@ def herd_split(world, total: int) -> dict:
         _CACHE.clear()
     _CACHE[key] = dict(counts)
     return counts
+
+
+# ---- strawberry beds -------------------------------------------------------------------------
+def bed_output(plant_day: int, horizon: int) -> list:
+    """Units one fertilized strawberry bed yields at the end of each day 0..horizon (engine refresh:
+    productions when next_day - planted - first_yield_day is a multiple of the interval, max_yield of
+    them, two units each when fertilized and watered)."""
+    cd = E.CROPS["STRAWBERRY"]
+    out = [0.0] * (horizon + 1)
+    for k in range(cd["max_yield"]):
+        day = plant_day + cd["first_yield_day"] + k * cd["interval"] - 1
+        if 0 <= day <= horizon:
+            out[day] += P.STRAWBERRY_UNITS_PER_PRODUCTION
+    return out
+
+
+def _bed_days(tiles) -> list:
+    return [int(t.get("planted_day", 0)) for row in tiles for t in row
+            if isinstance(t, dict) and t.get("crop") == "STRAWBERRY"]
+
+
+def _bed_flow(days: list, horizon: int) -> list:
+    total = [0.0] * (horizon + 1)
+    for p in days:
+        for d, u in enumerate(bed_output(p, horizon)):
+            total[d] += u
+    return total
+
+
+def strawberry_target(world) -> int:
+    """Beds we want standing today: ours plus the best new beds planted today, while one more bed
+    adds more to our margin over the opponent than the tile's alternative use.
+
+    The opponent's beds are on the public board, so their production dates -- and the day their
+    strawberries flood the shared market -- are known exactly; beds they have not planted yet are
+    assumed up to the field's usual count within the planting window. Measured on seed 4001: the
+    price fell from ~$200 to $1-15 on day 22-23 and stayed there; tetsu_new sold 162 units before
+    it, we sold 39.
+    """
+    key = (world.player, world.day, "straw")
+    if key in _CACHE:
+        return _CACHE[key]
+    horizon = E.LAST_DAY
+    ours = _bed_days(world.tiles)
+    theirs = _bed_days(world.opp_tiles)
+    lo, hi = P.STRAWBERRY_WINDOW
+    missing = max(0, P.FIELD_STRAWBERRY_BEDS - len(theirs))
+    if missing and world.day <= hi:
+        first = max(world.day, lo)
+        span = list(range(first, hi + 1))
+        for i in range(missing):
+            theirs.append(span[min(len(span) - 1, i * len(span) // missing)])
+    their_flow = _bed_flow(theirs, horizon)
+    fert = float(world.prices.get("FERTILIZER") or E.MARKET_PARAMS["FERTILIZER"]["base"])
+    cost = E.CROPS["STRAWBERRY"]["seed"] + 2 * fert + P.STRAWBERRY_BED_CREW_COST
+    new = 0
+    while len(ours) + new < P.STRAWBERRY_MAX_BEDS:
+        base = _bed_flow(ours + [world.day] * new, horizon)
+        more = _bed_flow(ours + [world.day] * (new + 1), horizon)
+        us1, them1 = rollout_revenues(world, "STRAWBERRY", more, their_flow)
+        us0, them0 = rollout_revenues(world, "STRAWBERRY", base, their_flow)
+        gain = (us1 - us0) - P.MARGIN_WEIGHT * (them1 - them0) - cost
+        if gain <= P.STRAWBERRY_ALT_VALUE:
+            break
+        new += 1
+    target = len(ours) + new
+    _CACHE[key] = target
+    return target

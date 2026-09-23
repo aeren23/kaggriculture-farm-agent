@@ -16,17 +16,18 @@ knowledge source — not what we ship at the deadline. Code deadline 2026-09-30 
 
 ## 2. Live now (active pair = the two latest submissions)
 
-| submission | build | live 09-24 00:00 | note |
+| submission | build | live 09-24 | note |
 |---|---|---:|---|
-| 56487501 | TOPRAK v2.0 (`build/toprak_v20.tar.gz`) | 710 | 35 eps, 19W-15L-1T, bank median $101k (p10 73k) vs opp ~550-815; ~2 games/hour |
-| 56475610 | dmitrii 09-22 (public) | 2450 | the next submission evicts it |
+| 56503731 | TOPRAK v2.1 (`build/toprak_v21.tar.gz`) | 821 | 3 eps 2W-0L-1T; submitted 09-23 21:00 |
+| 56487501 | TOPRAK v2.0 (`build/toprak_v20.tar.gz`) | 717 | 35 eps 19W-15L-1T, bank median $101k |
 
-**Ready, not submitted: TOPRAK v2.1 (`build/toprak_v21.tar.gz`, sha256 f2f3f061...).** Head-to-head vs v2.0:
-13/16 wins, mean margin +$8.7k (16 pinned seeds). Margin vs tetsu_new −$45.4k → −$38.3k and vs dmitrii
-−$45.7k → −$38.1k (12 pinned seeds each, 11/12 better vs dmitrii). presubmit ALL PASS; tested from a clean
-directory and a foreign cwd (loads its own `agent2`). Changes: herd forecast maximises the margin
-(`MARGIN_WEIGHT` 1.0), seeds bought for tiles that free up today (`SEED_PREBUY`), animals placed at once
-(`V_PLACE` 600), and an entry file that always loads the package next to it.
+dmitrii (56475610, 2450) was evicted by v2.1: both active slots are now our own agent (concurrent A/B).
+
+**In development (not submitted): market-driven strawberry beds** (`forecast.strawberry_target`): a bed is
+planted only while it adds more to our margin over the opponent than the tile's alternative, with the
+opponent's visible beds' production dates in the model. Margin −$38.3k → −$35.0k vs tetsu_new and
+−$38.1k → −$34.4k vs dmitrii (12 pinned seeds each). Why: in seed 4001 the strawberry price fell from
+~$200 to $1-15 on day 22-23; tetsu sold 162 units before it, we 39.
 
 Top segment data does **not** need a high-rated slot: `tools/corpus/ladder_crawl.py` reaches the top from any
 submission (see `docs/analyzes/top-segment-strategies-2026-09-23.md`). Kaggle's ListEpisodes rate-limits hard

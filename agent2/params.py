@@ -40,6 +40,12 @@ HARVEST_AGE = {"WHEAT": 3, "CARROT": 3, "MELON": 10}   # wheat at 3: 3 units in 
                                                       # slack (at 4 the last watering was missed: 3 units in 4 days)
 STRAWBERRY_WINDOW = (4, 13)                # plant days that still get all four productions
 STRAWBERRY_TARGET = 30
+MARKET_STRAWBERRY = True                    # beds chosen by forecast.strawberry_target (+$3.3k margin vs tetsu_new, 8/12 seeds)
+FIELD_STRAWBERRY_BEDS = 33                  # beds the opponent is assumed to plant within the window
+STRAWBERRY_MAX_BEDS = 40
+STRAWBERRY_UNITS_PER_PRODUCTION = 2         # fertilized and watered
+STRAWBERRY_BED_CREW_COST = 150              # $ of crew a bed takes over its life (~13 visits)
+STRAWBERRY_ALT_VALUE = 400                  # $ the tile earns with wheat instead over the bed's life
 CARROT_FROM_DAY = 22                        # late short-cycle filler
 LAST_PLANT_DAY = {"WHEAT": 27, "CARROT": 27, "MELON": 2, "STRAWBERRY": 19, "TOMATO": 21}
 
@@ -62,7 +68,8 @@ HARVEST_DEADLINE_HOUR = 16                  # a crop due today becomes priority 
 # --- crew task values ($; the dispatcher maximises value - VALUE_STEP x turns of travel) --------
 VALUE_STEP = 100                            # $ a turn of travel costs: distance decides, value breaks near-ties (50: zigzag, -$3.3k / 12 seeds)
 V_ESCAPE = 2000                             # feed an animal that went unfed yesterday (it escapes tonight; 600 lost 7 animals / 12 seeds)
-V_SURVIVE = 250                             # water a plant that went unwatered yesterday (it dies tonight)
+V_SURVIVE = 250                             # water a plant that went unwatered yesterday (it dies tonight; pricing it
+                                            # by the plant's remaining units: -$3.9k..-$16.6k, walking 54-57%, no fewer deaths)
 CARE_SHARE = 0.6                            # FEED and CARE each carry this share of the care bonus (1 unit/day)
 V_TILE_TURNOVER = 40                        # harvesting a finished one-time crop frees the tile for replanting
 MELON_HARVEST_SHARE = 0.25                  # without the race plan: a ripe melon's harvest is worth this share
@@ -90,7 +97,8 @@ HERDER_ZONES = True                         # animals get their own herders; fie
 HERD_TURNS_PER_ANIMAL = 5                   # FEED + CARE + COLLECT + HARVEST and a step to the next animal
 TURNS_PER_UNIT = 22                         # useful turns of a hand hired at hour 0
 ZONE_PENALTY = 400                          # $ a task outside the unit's own sector must beat
-URGENT_HOUR = 17                            # from this hour survival tasks ignore sector borders
+URGENT_HOUR = 17                            # from this hour survival tasks ignore sector borders (12: -$2.0k, 8: -$1.9k;
+                                            # an hourly survival ramp -$1.8k: rescuing plants costs more crew than they are worth)
 
 # --- cash -------------------------------------------------------------------------------------
 HIRE_RESERVE = 160                          # tomorrow's crew is always affordable

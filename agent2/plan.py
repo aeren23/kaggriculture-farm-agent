@@ -51,7 +51,8 @@ class Layout:
     seeds_wanted: dict = field(default_factory=dict)
 
 
-def choose_crop(day: int, counts: dict, cash: float = float("inf")) -> str | None:
+def choose_crop(day: int, counts: dict, cash: float = float("inf"),
+                straw_target: int | None = None) -> str | None:
     """The crop an empty tile gets today, given how many of each are already standing/assigned.
 
     `cash` is what is left for seeds: a tile that cannot be given a strawberry today gets cheap
@@ -60,7 +61,8 @@ def choose_crop(day: int, counts: dict, cash: float = float("inf")) -> str | Non
     if day <= P.LAST_PLANT_DAY["MELON"] and counts.get("MELON", 0) < P.OPENING_MELON and day == 0:
         return "MELON"
     lo, hi = P.STRAWBERRY_WINDOW
-    if lo <= day <= hi and counts.get("STRAWBERRY", 0) < P.STRAWBERRY_TARGET             and cash >= E.CROPS["STRAWBERRY"]["seed"]:
+    target = P.STRAWBERRY_TARGET if straw_target is None else straw_target
+    if lo <= day <= hi and counts.get("STRAWBERRY", 0) < target             and cash >= E.CROPS["STRAWBERRY"]["seed"]:
         return "STRAWBERRY"
     if P.CARROT_FROM_DAY <= day <= P.LAST_PLANT_DAY["CARROT"]:
         return "CARROT"
@@ -83,6 +85,8 @@ def layout(world) -> Layout:
         lay.build[xy] = queue.pop(0)
 
     counts = {c: len(world.plants(c)) for c in E.CROPS}
+    lo, hi = P.STRAWBERRY_WINDOW
+    straw_target = forecast.strawberry_target(world) if P.MARKET_STRAWBERRY and lo <= day <= hi else None
     cash = world.money - P.SEED_CASH_RESERVE +         sum(E.CROPS[c]["seed"] * int(n) for c, n in world.seeds.items() if c in E.CROPS)
     free = [xy for xy in empty if xy not in lay.build]
 
@@ -97,7 +101,7 @@ def layout(world) -> Layout:
     for xy in reversed(free):
         if xy in lay.crop:
             continue
-        crop = choose_crop(day, counts, cash if P.CASH_AWARE_CROPS else float("inf"))
+        crop = choose_crop(day, counts, cash if P.CASH_AWARE_CROPS else float("inf"), straw_target)
         if crop is None:
             continue
         assign(xy, crop)
@@ -118,7 +122,7 @@ def layout(world) -> Layout:
                     continue
             elif t.get("kind") != "WEED":
                 continue
-            crop = choose_crop(day, counts, cash if P.CASH_AWARE_CROPS else float("inf"))
+            crop = choose_crop(day, counts, cash if P.CASH_AWARE_CROPS else float("inf"), straw_target)
             if crop is None:
                 continue
             cash -= E.CROPS[crop]["seed"]
