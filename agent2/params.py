@@ -1,0 +1,110 @@
+"""θ — every policy number of Agent v2 in one place (CLAUDE.md rule 4: no magic numbers inline).
+
+Starting values come from measured profiles of strong agents (step18 §1: dmitrii's opening and
+season on 158 real games; 09-21 top-band profiles), not from any agent's code. They are the
+parameters the day-5 search tunes.
+"""
+
+# --- opening (day 0) ------------------------------------------------------------------------
+OPENING_ANIMALS = {"COW": 2, "SHEEP": 2}   # herd first: fertilizer every day from day 1
+OPENING_MELON = 10                          # one melon block, harvested at age 10 (6 units each)
+OPENING_WHEAT_FEED_BUY = 6                  # wheat bought on day 0 to feed the herd on days 0-1
+OPENING_HANDS = 5
+
+# --- herd plan: target head count by day (monotone; purchases are cash-gated) -------------------
+HERD_PLAN = {
+    "COW":   [(0, 2), (2, 3), (3, 4), (6, 6), (7, 7), (8, 8), (9, 9)],
+    "SHEEP": [(0, 2), (8, 4), (9, 5)],
+    "GOOSE": [(10, 2), (11, 3)],
+}
+HERD_TOTAL_PLAN = [(0, 4), (2, 5), (3, 6), (6, 8), (7, 9), (8, 12), (9, 14), (10, 16), (11, 17)]
+FIELD_HERD = HERD_PLAN                      # what the opponent is assumed to build (the field's usual herd)
+MARKET_HERD = True                          # split HERD_TOTAL_PLAN by forecast marginal value (forecast.py)
+CREW_COST_PER_ANIMAL_DAY = 25               # $ of crew an animal costs a day (FEED+CARE+COLLECT+HARVEST)
+FERTILIZER_VALUE_SHARE = 0.5                # share of the fertilizer's price an animal's daily unit is worth
+SHOP_INTERVAL = 4                           # engine townShopSellInterval (steps between shop consumption ticks)
+SHOP_UNLOCK_DAYS = 3                        # engine townShopUnlockInterval (a new shop instance every 3 days)
+CENTER_INTERVAL = 24                        # engine townCenterSellInterval, live value
+MAX_SHOP_INSTANCES = 8
+LAST_ANIMAL_BUY_DAY = 16                    # an animal bought later barely repays its price
+
+# --- land -------------------------------------------------------------------------------------
+LAND_PLAN = [(6, "NE"), (11, "SW")]        # (earliest day, quadrant) — SE is not bought
+LAND_CASH_BUFFER = 800                      # cash that must remain after a land purchase
+LAND_LAST_DAY = 14
+
+# --- crops ------------------------------------------------------------------------------------
+HARVEST_AGE = {"WHEAT": 3, "CARROT": 3, "MELON": 10}   # wheat at 3: 3 units in a 3-day cycle with a day of
+                                                      # slack (at 4 the last watering was missed: 3 units in 4 days)
+STRAWBERRY_WINDOW = (4, 13)                # plant days that still get all four productions
+STRAWBERRY_TARGET = 30
+CARROT_FROM_DAY = 22                        # late short-cycle filler
+LAST_PLANT_DAY = {"WHEAT": 27, "CARROT": 27, "MELON": 2, "STRAWBERRY": 19, "TOMATO": 21}
+
+SEED_CASH_RESERVE = 160                     # strawberry seeds only from cash above this; the rest gets wheat
+
+# --- structures -------------------------------------------------------------------------------
+STRUCTURE_LOOKAHEAD_DAYS = 1                # build pastures/coops this many days ahead of the herd (3 left 6 idle pastures on the start quadrant)
+
+# --- crew -------------------------------------------------------------------------------------
+MIN_HANDS, MAX_HANDS = 5, 12
+ACTIONS_PER_HAND = 10                       # useful actions a hand delivers per day (~55% of turns are walking)
+HARVEST_DEADLINE_HOUR = 16                  # a crop due today becomes priority 0 from this hour
+
+# --- crew task values ($; the dispatcher maximises value - VALUE_STEP x turns of travel) --------
+VALUE_STEP = 100                            # $ a turn of travel costs: distance decides, value breaks near-ties (50: zigzag, -$3.3k / 12 seeds)
+V_ESCAPE = 2000                             # feed an animal that went unfed yesterday (it escapes tonight; 600 lost 7 animals / 12 seeds)
+V_SURVIVE = 250                             # water a plant that went unwatered yesterday (it dies tonight)
+CARE_SHARE = 0.6                            # FEED and CARE each carry this share of the care bonus (1 unit/day)
+V_TILE_TURNOVER = 40                        # harvesting a finished one-time crop frees the tile for replanting
+MELON_HARVEST_SHARE = 0.25                  # without the race plan: a ripe melon's harvest is worth this share
+MELON_RACE = True                           # a ripe melon is harvested at once and run to the shed (town-centre race)
+MELON_RACE_SHARE = 0.5                      # ... share of its sale value riding on who sells first (1.0: -$0.9k, 0.5: +$0.6k, 12 seeds)
+MELON_RACE_MIN_UNITS = 5                    # a ripe melon holding this many is harvested without waiting to water
+V_PLANT = 80
+V_DIG = 40
+V_BUILD = 60
+V_PLACE = 120                               # an animal waiting in the shed produces nothing
+V_DELIVER = 30
+ANIMAL_HARVEST_PER_UNIT = 5                 # harvesting below the holding cap only saves a later trip
+PICKUP_WHEAT_MAX = 10                       # wheat one carrier takes for a feeding round
+PICKUP_FERT_MAX = 6
+
+# --- crew zones: owned tiles are cut into one angular sector per unit around the shed ------------
+ZONE_W_ANIMAL = 4.0                         # workload weights: FEED+CARE+COLLECT+HARVEST on an animal ...
+ZONE_W_PLANT = 1.5                          # ... a watering most days plus harvest/replant ...
+ZONE_W_OTHER = 0.5                          # ... an empty tile, weed or structure
+SPAWN_PROVISIONING = True                   # a unit on a shed tile picks up its zone's wheat/fertilizer first
+HERDER_ZONES = True                         # animals get their own herders; fields are cut into sectors
+HERD_TURNS_PER_ANIMAL = 5                   # FEED + CARE + COLLECT + HARVEST and a step to the next animal
+TURNS_PER_UNIT = 22                         # useful turns of a hand hired at hour 0
+ZONE_PENALTY = 400                          # $ a task outside the unit's own sector must beat
+URGENT_HOUR = 17                            # from this hour survival tasks ignore sector borders
+
+# --- cash -------------------------------------------------------------------------------------
+HIRE_RESERVE = 160                          # tomorrow's crew is always affordable
+FEED_DAYS_RESERVE = 2                       # days of feed wheat kept in the shed / funded
+WHEAT_BUY_BELOW = 0.5                       # buy feed wheat only when stock < herd x this ...
+WHEAT_BUY_UPTO = 1.5                        # ... and then up to herd x this
+WHEAT_SELL_ABOVE = 3.0                      # sell wheat only when stock > herd x this ...
+WHEAT_SELL_DOWNTO = 2.0                     # ... and only down to herd x this (dead band: no round trips)
+
+# --- selling ----------------------------------------------------------------------------------
+STEEP = ("MILK", "WOOL", "STRAWBERRY")      # melon is a first-seller race (town centre only): sold at once
+STEEP_PER_TURN = 8                          # steep goods are metered: at most this many units a turn
+SHED_PANIC = 70                             # above this total (shed + carried) reserves shrink and prices are ignored
+SHED_NIGHT_LIMIT = 85                       # the nightly inventory drop must fit: shed + carried under this
+HIRES_AT_HOUR0 = 7                          # leave queue slots for sells at hour 0; the rest are hired at hour 1
+LIQUIDATION_DAY = 28                        # from this day everything sellable goes
+FERTILIZER_KEEP = 15                        # fertilizer kept for strawberry production days
+
+# --- feature switches (kept while each is measured on/off; a loser is deleted, not left off) ---------
+STRAWBERRY_OVERFLOW_HARVEST = True          # harvest an ongoing crop before tonight's production overflows its cap
+CASH_AWARE_CROPS = True                     # a tile that cannot afford a strawberry seed gets wheat
+
+# bench-only override: TOPRAK_PARAMS='{"NAME": value}' (never set on Kaggle)
+import json as _json
+import os as _os
+
+if _os.environ.get("TOPRAK_PARAMS"):
+    globals().update(_json.loads(_os.environ["TOPRAK_PARAMS"]))

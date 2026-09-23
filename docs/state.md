@@ -5,7 +5,7 @@
 > `docs/plans-2/step18-own-agent-strategy.md` (own agent v2 "TOPRAK"); technical design
 > `docs/architecture/agent-v2-design.md`; measurement infrastructure `docs/plans-2/step17-the-bench-is-the-live-game.md`.
 
-**Last updated:** 2026-09-23
+**Last updated:** 2026-09-23 (end of day 1)
 
 ---
 
@@ -21,14 +21,32 @@ knowledge source — not what we ship at the deadline. Code deadline 2026-09-30 
 | 56439183 | tetsu_new | control; decaying (2462.9 displayed) |
 | (new, 09-23) | dmitrii 09-22 (`build/dmitrii_0922_submission.py`) | submitted by the user; its games feed our analysis until our own v2 takes both slots |
 
-## 3. Starting point of our own agent (measured 09-23)
+## 3. Agent v2 "TOPRAK" — where it stands (09-23, end of day 1)
 
-* v1 (`main.py` + `agent/`) vs dmitrii and tetsu_new in closed-loop duels: **0-16**, bank **$32.7k** vs **$152k**.
-* Enlarging only v1's intent made it worse ($20.5k/$16.6k/$11.7k): cash crater days 1-9 (seed before herd),
-  first cow on day 12, wheat harvested at age 2, **productive unit-actions 23% (PASS 35%)** vs dmitrii's 48% (9%).
-* Target anatomy (dmitrii, 158 real games, median): revenue ~$130k (strawberry 25.2k, wool 17.1k, fertilizer 15.2k,
-  melon 14.3k, wheat 14.1k, milk 13.9k), bank ~$96k; opening: 2 cows + 2 sheep on day 0, fertilizer income from
-  day 1, 16 animals by day 10, land days 6 and 9-11, board 100% occupied.
+**Package ready, not yet submitted:** `build/toprak_v20.tar.gz` (19.7 KB; `main.py` at the root + `agent2/`).
+`presubmit_check.py`: ALL CHECKS PASS (random/starter 5/5, 8 ms/step mean). Extracted and re-run clean.
+
+Ladder, closed loop, 8 seeds, one seat (seats are symmetric), shop draw pinned (`agent2_kpi.pin_town`):
+
+| opponent | W/8 | our median bank | theirs |
+|---|---:|---:|---:|
+| pass (solo) | 8 | $147,460 | $3,000 |
+| our v1 (`main.py`) | 8 | $134,474 | $50,596 |
+| TOPRAK mirror | — | $109,690 | $109,690 |
+| dmitrii 09-22 / guru v4 / flexonafft (one route family) | 0 | ~$91k | ~$141k |
+| tetsu_new (12 seeds) | 0 | mean $83.2k | mean ~$135k |
+
+vs tetsu_new the mean bank went **$63.0k → $83.2k** today on the same 12 pinned seeds, one measured change at a
+time: market-forecast herd split (+$6.9k, 10/12 seeds), distance-first dispatch (+$3.3k), herder/field zones
+(+$4.4k, 10/12), spawn provisioning of wheat/fertilizer (+$7.5k, 12/12). Measured and removed as losers: melon
+beds next to the shed (−$3.7k), extra animals past the plan (−$9.0k / −$2.1k), delivery rush for melon (−$4.5k).
+
+**Remaining gap to tetsu_new (12 pinned seeds, `tools/bench/ledger_gap.py`):** wool −$17k (5.8 sheep vs 9),
+strawberry −$16k (4.3 units/bed vs 7.5), milk −$13k (3.8 cows vs 6.5), melon −$7.7k ($170/u vs $241: they
+sell first on day 10), wheat net −$5.8k, carrot −$3.7k, fertilizer −$2.8k; eggs +$5.5k.
+
+**G0 status:** no-ops ~2.4/episode (≤5 ✓), no errors, no timeouts; plant losses to thirst ~4-6/episode
+(✗ — part of the KPI's "unwatered" count is strawberry beds dying after their last production).
 
 ## 4. Plan (step18 §7)
 
