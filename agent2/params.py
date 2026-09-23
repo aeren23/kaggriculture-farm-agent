@@ -26,6 +26,8 @@ SHOP_INTERVAL = 4                           # engine townShopSellInterval (steps
 SHOP_UNLOCK_DAYS = 3                        # engine townShopUnlockInterval (a new shop instance every 3 days)
 CENTER_INTERVAL = 24                        # engine townCenterSellInterval, live value
 MAX_SHOP_INSTANCES = 8
+MARGIN_WEIGHT = 1.0                         # herd split maximises our revenue minus this x the opponent's (0: margin -$45.4k, 1.0: -$41.1k, 1.5: -$41.7k; 12 pinned seeds vs tetsu_new)
+SPECIES_CAP = {}                            # optional head-count cap per species on the forecast split
 LAST_ANIMAL_BUY_DAY = 16                    # an animal bought later barely repays its price
 
 # --- land -------------------------------------------------------------------------------------
@@ -41,6 +43,9 @@ STRAWBERRY_TARGET = 30
 CARROT_FROM_DAY = 22                        # late short-cycle filler
 LAST_PLANT_DAY = {"WHEAT": 27, "CARROT": 27, "MELON": 2, "STRAWBERRY": 19, "TOMATO": 21}
 
+# measured and removed 09-23 (margin vs tetsu_new, 12 pinned seeds): fertilizing wheat/carrot at age 2
+# as the top segment does -$2.1k; land on days 6/9 -$3.1k; harvest/delivery time value -$0.4k..-$3.2k;
+# strawberry seeds before animals -$0.5k. Our crew cannot absorb the extra work (see top-segment analysis).
 SEED_CASH_RESERVE = 160                     # strawberry seeds only from cash above this; the rest gets wheat
 
 # --- structures -------------------------------------------------------------------------------
@@ -96,7 +101,8 @@ SHED_PANIC = 70                             # above this total (shed + carried) 
 SHED_NIGHT_LIMIT = 85                       # the nightly inventory drop must fit: shed + carried under this
 HIRES_AT_HOUR0 = 7                          # leave queue slots for sells at hour 0; the rest are hired at hour 1
 LIQUIDATION_DAY = 28                        # from this day everything sellable goes
-FERTILIZER_KEEP = 15                        # fertilizer kept for strawberry production days
+FERTILIZER_KEEP = 15                        # fertilizer kept for strawberry production days (keeping the
+                                            # next 2 days' need instead: -$2.8k; also fertilizing wheat/carrot: -$10.3k)
 
 # --- feature switches (kept while each is measured on/off; a loser is deleted, not left off) ---------
 STRAWBERRY_OVERFLOW_HARVEST = True          # harvest an ongoing crop before tonight's production overflows its cap

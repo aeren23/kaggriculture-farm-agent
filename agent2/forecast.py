@@ -106,30 +106,41 @@ def _flow(herd_days: dict, species: str, horizon: int) -> list:
 
 
 # ---- price -------------------------------------------------------------------------------------
-def rollout_revenue(world, item: str, ours: list, theirs: list) -> float:
-    """Our revenue when both farms sell each day's output the next day into the shared market."""
+def rollout_revenues(world, item: str, ours: list, theirs: list) -> tuple:
+    """(our revenue, their revenue) when both farms sell each day's output the next day into the
+    shared market; both sell through the day while the shops drain it, at the day's mid price."""
     inv = float(world.market_inv.get(item, E.MARKET_I0))
-    revenue = 0.0
+    ours_rev = theirs_rev = 0.0
     for day in range(world.day, E.LAST_DAY + 1):
         demand = demand_on(day, world.day, world.shops, item)
         q_us = ours[day - 1] if day >= 1 else 0.0
         q_op = theirs[day - 1] if day >= 1 else 0.0
-        start = inv - demand / 2 + q_op / 2                   # both sell through the day as shops drain it
-        if q_us > 0:
-            revenue += q_us * E.price(item, start + q_us / 2)
+        if q_us > 0 or q_op > 0:
+            p = E.price(item, inv - demand / 2 + (q_us + q_op) / 2)
+            ours_rev += q_us * p
+            theirs_rev += q_op * p
         inv += q_us + q_op - demand
-    return revenue
+    return ours_rev, theirs_rev
+
+
+def rollout_revenue(world, item: str, ours: list, theirs: list) -> float:
+    """Our revenue alone (see rollout_revenues)."""
+    return rollout_revenues(world, item, ours, theirs)[0]
 
 
 def marginal_animal_value(world, species: str, ours: dict, theirs: dict) -> float:
-    """Season revenue one more animal placed tomorrow adds, net of its price, feed and crew."""
+    """What one more animal placed tomorrow adds to our season MARGIN over the opponent (revenue
+    the opponent loses to the lower price counts for us, weighted by MARGIN_WEIGHT), net of its
+    price, feed and crew."""
     horizon = E.LAST_DAY
     product = E.ANIMALS[species]["product"]
     base_flow = _flow(ours, species, horizon)
     extra = animal_output(species, world.day + 1, horizon)
     their_flow = _flow(theirs, species, horizon)
-    gain = rollout_revenue(world, product, [a + b for a, b in zip(base_flow, extra)], their_flow) \
-        - rollout_revenue(world, product, base_flow, their_flow)
+    us1, them1 = rollout_revenues(world, product, [a + b for a, b in zip(base_flow, extra)], their_flow)
+    us0, them0 = rollout_revenues(world, product, base_flow, their_flow)
+    # the game is won on the margin: units we add also cheapen every unit the opponent sells
+    gain = (us1 - us0) - P.MARGIN_WEIGHT * (them1 - them0)
     days = max(0, E.LAST_DAY - world.day)
     wheat = float(world.prices.get("WHEAT") or E.MARKET_PARAMS["WHEAT"]["base"])
     fertilizer = float(world.prices.get("FERTILIZER") or E.MARKET_PARAMS["FERTILIZER"]["base"])
@@ -152,6 +163,8 @@ def herd_split(world, total: int) -> dict:
     while sum(counts.values()) < total:
         best, best_value = None, 0.0
         for a in E.ANIMALS:
+            if counts[a] >= P.SPECIES_CAP.get(a, 10 ** 6):
+                continue
             v = marginal_animal_value(world, a, ours, theirs)
             if v > best_value:
                 best, best_value = a, v

@@ -39,8 +39,12 @@ def main():
         lines = [l for l in out.splitlines() if l.startswith(("vs ", "plants lost", "plant losses", "  day 14",
                                                                 "  day 25"))]
         banks = [float(m) for m in re.findall(r'"ours": ([0-9.]+)', out)]
+        theirs = [float(m) for m in re.findall(r'"theirs": ([0-9.]+)', out)]
+        margins = [a - b for a, b in zip(banks, theirs)]
         print("== %s %s" % (name, js))
         print("   banks", " ".join("%.0f" % b for b in banks), " mean %.0f" % (sum(banks) / max(1, len(banks))))
+        print("   margins", " ".join("%+.0f" % m for m in margins), " mean %+.0f  wins %d/%d" % (
+            sum(margins) / max(1, len(margins)), sum(m > 0 for m in margins), len(margins)))
         for l in lines:
             print("  ", l.strip())
     return 0
