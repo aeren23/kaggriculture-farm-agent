@@ -16,10 +16,17 @@ knowledge source — not what we ship at the deadline. Code deadline 2026-09-30 
 
 ## 2. Live now (active pair = the two latest submissions)
 
-| submission | build | live 09-23 11:45 | note |
+| submission | build | live 09-24 00:00 | note |
 |---|---|---:|---|
-| 56487501 | TOPRAK v2.0 (`build/toprak_v20.tar.gz`) | 691.1 (climbing from 600) | our own agent; validation episode clean |
-| 56475610 | dmitrii 09-22 (public) | 2485.8 | 96 eps, 75% wins at opp ~2500; the next submission evicts it |
+| 56487501 | TOPRAK v2.0 (`build/toprak_v20.tar.gz`) | 710 | 35 eps, 19W-15L-1T, bank median $101k (p10 73k) vs opp ~550-815; ~2 games/hour |
+| 56475610 | dmitrii 09-22 (public) | 2450 | the next submission evicts it |
+
+**Ready, not submitted: TOPRAK v2.1 (`build/toprak_v21.tar.gz`, sha256 f2f3f061...).** Head-to-head vs v2.0:
+13/16 wins, mean margin +$8.7k (16 pinned seeds). Margin vs tetsu_new −$45.4k → −$38.3k and vs dmitrii
+−$45.7k → −$38.1k (12 pinned seeds each, 11/12 better vs dmitrii). presubmit ALL PASS; tested from a clean
+directory and a foreign cwd (loads its own `agent2`). Changes: herd forecast maximises the margin
+(`MARGIN_WEIGHT` 1.0), seeds bought for tiles that free up today (`SEED_PREBUY`), animals placed at once
+(`V_PLACE` 600), and an entry file that always loads the package next to it.
 
 Top segment data does **not** need a high-rated slot: `tools/corpus/ladder_crawl.py` reaches the top from any
 submission (see `docs/analyzes/top-segment-strategies-2026-09-23.md`). Kaggle's ListEpisodes rate-limits hard

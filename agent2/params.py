@@ -7,7 +7,7 @@ parameters the day-5 search tunes.
 
 # --- opening (day 0) ------------------------------------------------------------------------
 OPENING_ANIMALS = {"COW": 2, "SHEEP": 2}   # herd first: fertilizer every day from day 1
-OPENING_MELON = 10                          # one melon block, harvested at age 10 (6 units each)
+OPENING_MELON = 10                          # one melon block, harvested at age 10 (6 units each; 12: -$4.8k margin)
 OPENING_WHEAT_FEED_BUY = 6                  # wheat bought on day 0 to feed the herd on days 0-1
 OPENING_HANDS = 5
 
@@ -46,6 +46,9 @@ LAST_PLANT_DAY = {"WHEAT": 27, "CARROT": 27, "MELON": 2, "STRAWBERRY": 19, "TOMA
 # measured and removed 09-23 (margin vs tetsu_new, 12 pinned seeds): fertilizing wheat/carrot at age 2
 # as the top segment does -$2.1k; land on days 6/9 -$3.1k; harvest/delivery time value -$0.4k..-$3.2k;
 # strawberry seeds before animals -$0.5k. Our crew cannot absorb the extra work (see top-segment analysis).
+# Re-tested wheat fertilizing with fertilize-before-water and a strawberry-first ration: -$5.3k again; in
+# seed 4003 it lifted our wheat but tetsu_new answered with more sheep (+$20.7k wool) and won the market.
+SEED_PREBUY = True                          # buy seeds for tiles that free up today (harvest/dig -> plant in one visit)
 SEED_CASH_RESERVE = 160                     # strawberry seeds only from cash above this; the rest gets wheat
 
 # --- structures -------------------------------------------------------------------------------
@@ -69,7 +72,8 @@ MELON_RACE_MIN_UNITS = 5                    # a ripe melon holding this many is 
 V_PLANT = 80
 V_DIG = 40
 V_BUILD = 60
-V_PLACE = 120                               # an animal waiting in the shed produces nothing
+V_PLACE = 600                               # an animal waiting in the shed produces nothing and banks no care
+                                            # bonus (120: day-0 sheep placed at hour 22; 600: +$1.9k margin, 10/12 seeds)
 V_DELIVER = 30
 ANIMAL_HARVEST_PER_UNIT = 5                 # harvesting below the holding cap only saves a later trip
 PICKUP_WHEAT_MAX = 10                       # wheat one carrier takes for a feeding round
@@ -80,6 +84,8 @@ ZONE_W_ANIMAL = 4.0                         # workload weights: FEED+CARE+COLLEC
 ZONE_W_PLANT = 1.5                          # ... a watering most days plus harvest/replant ...
 ZONE_W_OTHER = 0.5                          # ... an empty tile, weed or structure
 SPAWN_PROVISIONING = True                   # a unit on a shed tile picks up its zone's wheat/fertilizer first
+CARRY_DELIVER = 6                           # a unit carrying this many sellable units walks them to the shed
+                                            # (never mid-day: -$7.6k; dropping kept jobs at a sector recut: -$3.7k)
 HERDER_ZONES = True                         # animals get their own herders; fields are cut into sectors
 HERD_TURNS_PER_ANIMAL = 5                   # FEED + CARE + COLLECT + HARVEST and a step to the next animal
 TURNS_PER_UNIT = 22                         # useful turns of a hand hired at hour 0

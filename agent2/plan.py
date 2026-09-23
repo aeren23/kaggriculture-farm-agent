@@ -103,6 +103,27 @@ def layout(world) -> Layout:
         assign(xy, crop)
     for crop in lay.crop.values():
         lay.seeds_wanted[crop] = lay.seeds_wanted.get(crop, 0) + 1
+    if P.SEED_PREBUY:
+        # seeds for the tiles that free up today (a ripe one-time crop, a weed to dig): with the seed
+        # already in stock the unit that harvests or digs plants and waters in the same visit,
+        # instead of leaving and someone walking back after the market has bought it
+        for x, y in world.all_xy():
+            t = world.tiles[y][x]
+            if not isinstance(t, dict):
+                continue
+            if t.get("kind") == "PLANT":
+                cd = E.CROPS[t["crop"]]
+                ripe_age = min(P.HARVEST_AGE.get(t["crop"], cd["max_yield_day"]), cd["max_yield_day"])
+                if cd["ongoing"] or E.crop_age(t, day) < ripe_age:
+                    continue
+            elif t.get("kind") != "WEED":
+                continue
+            crop = choose_crop(day, counts, cash if P.CASH_AWARE_CROPS else float("inf"))
+            if crop is None:
+                continue
+            cash -= E.CROPS[crop]["seed"]
+            counts[crop] = counts.get(crop, 0) + 1
+            lay.seeds_wanted[crop] = lay.seeds_wanted.get(crop, 0) + 1
     return lay
 
 

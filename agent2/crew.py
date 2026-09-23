@@ -21,7 +21,6 @@ from dataclasses import dataclass, field
 from . import engine as E
 from . import params as P
 
-CARRY_DELIVER = 6            # a unit carrying this many sellable units goes to drop them
 
 
 @dataclass
@@ -256,7 +255,7 @@ def plan_units(world, lay, memory: CrewMemory, telemetry: dict) -> list:
         inv = world.inventories[u]
         g = _goods(inv)
         race = int(inv.get("MELON", 0)) if P.MELON_RACE else 0
-        if g >= CARRY_DELIVER or race > 0 or (last_day and g > 0) or \
+        if g >= P.CARRY_DELIVER or race > 0 or (last_day and g > 0) or \
                 (world.hour >= 20 and world.day >= P.LIQUIDATION_DAY and g > 0):
             value = P.V_DELIVER + 3 * g + race * _price(world, "MELON") * P.MELON_RACE_SHARE
             if last_day:
