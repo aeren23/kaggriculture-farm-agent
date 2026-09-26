@@ -15,6 +15,8 @@ Layers (combine with commas):
                         STRAWBERRY) from day DAY (default 0), the queue's SELL for that item is
                         raised to the whole projected shed stock, or added at the queue front
                         when a slot is free (never displacing a planned order).
+  eager2:ITEM@DAY/RESERVE[+...]
+                        Like eager, per item: from DAY, sell the projected shed stock minus RESERVE.
   params:NAME=VAL[+NAME=VAL...]
                         Re-assign module-level constants of the chassis after it is built (e.g.
                         the v9 RACE sale-reservation horizon V9_RACE_DEFAULT/MAX/MARGIN). Only
@@ -98,6 +100,58 @@ def _kfa_eager_entry(observation, configuration=None):
 _kfa_eager_entry.telemetry = _EG_REPORT
 '''
 
+LAYER_EAGER2 = r'''
+
+# ---------------------------------------------------------------------------------------------
+# kaggriculture-farm-agent market layer: EAGER2 (market orders only). Per item (first day, reserve):
+# from that day, raise the queue's SELL so the item's queued total equals the projected shed stock
+# MINUS the reserve (or add one at the queue front when a slot is free).
+_E2_ITEMS = %(items)r
+_E2_REPORT = {"raised": 0, "inserted": 0, "errors": 0}
+_E2_PARENT = [v for v in list(globals().values()) if callable(v)][-1]
+
+
+def _e2_apply(observation, action):
+    if not isinstance(action, dict):
+        return action
+    day = int(observation.get("step", 0)) // 24
+    stock = projected_shed(action, FarmView(observation))
+    original = [list(o) for o in (action.get("market") or []) if isinstance(o, (list, tuple)) and o]
+    work = [list(o) for o in original]
+    added = []
+    for item, (first, reserve) in _E2_ITEMS.items():
+        if day < first:
+            continue
+        have = int(stock.get(item, 0) or 0) - int(reserve)
+        if have <= 0:
+            continue
+        idx = [i for i, o in enumerate(work) if len(o) >= 3 and o[0] == "SELL" and o[1] == item]
+        if idx:
+            total = sum(int(work[i][2]) for i in idx)
+            if total < have:
+                work[idx[0]][2] = int(work[idx[0]][2]) + (have - total)
+                _E2_REPORT["raised"] += 1
+        else:
+            added.append(["SELL", item, have])
+    room = max(0, 10 - len(work))
+    if added[:room]:
+        _E2_REPORT["inserted"] += len(added[:room])
+    merged = added[:room] + work
+    return dict(action, market=merged) if merged != original else action
+
+
+def _kfa_eager2_entry(observation, configuration=None):
+    action = _E2_PARENT(observation, configuration)
+    try:
+        action = _e2_apply(observation, action)
+    except Exception:
+        _E2_REPORT["errors"] += 1
+    return action
+
+
+_kfa_eager2_entry.telemetry = _E2_REPORT
+'''
+
 LAYER_SEEDCAP = r'''
 
 # ---------------------------------------------------------------------------------------------
@@ -155,6 +209,15 @@ def build(base, out_dir, spec):
             items = tuple((bits[1] if len(bits) > 1 and bits[1] else "MILK+WOOL+STRAWBERRY").split("+"))
             day = int(bits[2]) if len(bits) > 2 else 0
             src += LAYER_EAGER % {"items": items, "day": day}
+        elif name == "eager2":
+            items = {}
+            for it in (bits[1] if len(bits) > 1 else "").split("+"):
+                if not it:
+                    continue
+                item, rest = it.split("@")
+                first, reserve = rest.split("/")
+                items[item] = (int(first), int(reserve))
+            src += LAYER_EAGER2 % {"items": items}
         elif name == "params":
             assigns = []
             for kv in (bits[1] if len(bits) > 1 else "").split("+"):

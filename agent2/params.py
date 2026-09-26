@@ -52,7 +52,8 @@ LAST_PLANT_DAY = {"WHEAT": 27, "CARROT": 27, "MELON": 2, "STRAWBERRY": 19, "TOMA
 # measured and removed 09-23 (margin vs tetsu_new, 12 pinned seeds): fertilizing wheat/carrot at age 2
 # as the top segment does -$2.1k; land on days 6/9 -$3.1k; harvest/delivery time value -$0.4k..-$3.2k;
 # strawberry seeds before animals -$0.5k. Our crew cannot absorb the extra work (see top-segment analysis).
-# vs cha22 (09-26): two-step lookahead in the dispatcher -$0.6k..-$1.6k (walking 52%); melon delivery before kept jobs -$0.5k..-$0.7k; selling fertilizer until day 13/16 +$0.5k/-$0.1k (noise);
+# vs cha22 (09-27): exact-DP tour planning of each zone's tiles: walking 50.6% -> 47.7% but PASS 6.8% -> 8.9%, margin -$4.4k
+# (tasks, not walking, then bind; 10-17 animals lost because pick-up legs were not in the tour); two-step lookahead in the dispatcher -$0.6k..-$1.6k (walking 52%); melon delivery before kept jobs -$0.5k..-$0.7k; selling fertilizer until day 13/16 +$0.5k/-$0.1k (noise);
 # cow-heavy fixed herd -$5.5k; no geese +$0.3k (noise).
 # Re-tested wheat fertilizing with fertilize-before-water and a strawberry-first ration: -$5.3k again; in
 # seed 4003 it lifted our wheat but tetsu_new answered with more sheep (+$20.7k wool) and won the market.

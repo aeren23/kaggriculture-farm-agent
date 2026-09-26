@@ -63,8 +63,20 @@ $12k and lowered gates). A background hill-climb of 34 policy numbers (`tools/be
 seeds) had accepted 3 moves after 72 evaluations (URGENT_HOUR 15, STRAWBERRY_BED_CREW_COST 100, STRAWBERRY_ALT_VALUE 200:
 -$37.3k -> -$33.7k on the training seeds, not validated) when it was stopped to free the CPU; not adopted.
 
+### 5b. Walking efficiency (duel seeds 4001/4003/4006, days 12-26, hands only)
+
+Moves per unit-day against an MST lower bound over the tiles the unit worked (spawn included): **TOPRAK 11.6 vs 7.9 (ratio
+1.46, 5.2 tiles); cha22 9.5 vs 8.3 (ratio 1.15, 6.3 tiles).** cha22's hands walk almost the minimum; ours 46% more.
+An exact bitmask-DP tour of each zone's tiles (cheapest order, urgent tiles weighted) cut walking 50.6% -> 47.7% (46.3% without
+the urgency weight) but PASS rose 6.8% -> 8.9-10.0% and the margin fell $4.4k / $6.9k (animals lost 10 / 17 because the tour
+did not include pick-up legs): once walking is shorter the tasks, not the crew, bind. Removed. The remaining production gap is
+therefore not crew time alone: cha22 keeps every strawberry bed watered and fertilized on every production (7.5 units a bed vs
+~4.8) and starts the 33 beds by day 8.
+
 ## 6. Decisions left to the user
 
+0. (09-27 update) The variant `build/cha22_eagerS_submission.py` was submitted 09-26 22:0x (56589848); `build/toprak_v22.tar.gz`
+   (current TOPRAK, presubmit ALL PASS, sha256 1825a7cb...) is ready as the possible last submission.
 1. Slot 2 for the last three days: TOPRAK v2.1 (no medal contribution, keeps the own agent alive on the ladder) or
    `build/cha22_eagerS_submission.py` (the medal-oriented A/B against plain cha22). TOPRAK can go back in as the LAST
    submission on 09-30 at no cost to the best bot.
