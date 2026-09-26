@@ -14,20 +14,40 @@
 The final submissions will be **our own agent**. Public packages are opponents, measurement material and a
 knowledge source — not what we ship at the deadline. Code deadline 2026-09-30 23:59 UTC (target 12:00 UTC).
 
-## 2. Live now (active pair = the two latest submissions)
+## 2. Slot plan (user decision 2026-09-26): one slot = the best current public agent (medal), the other = TOPRAK (or a medal A/B)
 
-| submission | build | live 09-24 | note |
-|---|---|---:|---|
-| 56503731 | TOPRAK v2.1 (`build/toprak_v21.tar.gz`) | 821 | 3 eps 2W-0L-1T; submitted 09-23 21:00 |
-| 56487501 | TOPRAK v2.0 (`build/toprak_v20.tar.gz`) | 717 | 35 eps 19W-15L-1T, bank median $101k |
+Live 09-26 23:40: **cha22 (56566703) 2121 = rank 1125 of 10,054 (top 11.2%)**, 143 episodes, W59 L54 T30, drifting down
+(2193 -> 2121). Cut-offs: top 10% 2160, top 5% 2372, rank 100 2639. TOPRAK v2.1 725.8 (69 eps), v2.0 720.9 (inactive).
 
-dmitrii (56475610, 2450) was evicted by v2.1: both active slots are now our own agent (concurrent A/B).
+**Why cha22 is pinned:** 14 of its last 36 opponents (>=1900) are copies of cha22 itself (0W/4L/10T), ~44% incl. variants; a
+mirror is a tie/coin flip. Full analysis: `docs/analyzes/live-field-and-public-agents-2026-09-27.md`.
 
-**In development (not submitted): market-driven strawberry beds** (`forecast.strawberry_target`): a bed is
-planted only while it adds more to our margin over the opponent than the tile's alternative, with the
-opponent's visible beds' production dates in the model. Margin −$38.3k → −$35.0k vs tetsu_new and
-−$38.1k → −$34.4k vs dmitrii (12 pinned seeds each). Why: in seed 4001 the strawberry price fell from
-~$200 to $1-15 on day 22-23; tetsu sold 162 units before it, we 39.
+**Ready, not submitted: `build/cha22_eagerS_submission.py`** (cha22 main.py + market-only layer `eager:STRAWBERRY:0`, sha256
+`c3f23216e0cc8d128595726675fbf5161f606aa635de8c547145ad712f17647b`, presubmit ALL PASS): beats a plain cha22 in 28/40
+mirror games (+$152), ties plain cha22 vs ten other public agents (62/88 each). Expected ~+60 rating if the clone share
+holds; needs ~100 live games to see. TOPRAK can be the LAST submission on 09-30 (best-of-two leaderboard).
+
+TOPRAK: crew productivity is the ceiling (see below); hill-climb of policy numbers plateaued (3 accepts / 72 evals, +$3.6k on
+train, unvalidated, not adopted).
+
+TOPRAK vs cha22, exact ledger (12 pinned seeds): bank $88.0k vs $121.1k (0/12). Gap by line: strawberry -$13.3k,
+melon -$7.1k, milk -$5.1k, wool -$3.9k, carrot -$2.0k, fertilizer -$2.0k; wheat revenue -$22.7k but they also BUY $22.5k of
+wheat (net ~-$4.6k).
+
+**Diagnosis (09-26): TOPRAK's ceiling is crew productivity, not cash and not portfolio.**
+* Extra starting cash does not help: vs the pass bot TOPRAK banks $149k with $3k, $150k with $6k, $155k with $12k; with the
+  purchase gates also lowered (land day 3, strawberries from day 0, herd 17 by day 6) $148k / $155k / $160k. cha22 banks $183k
+  vs pass with $3k. So the opening is not money-starved after the plan's gates; the farm is throughput-bound.
+* Same revenue per productive action (~$50) but cha22 does ~27% more of them: on days 12+ its hands work 50.3% of unit-turns
+  (MOVE 43.8%, PASS 5.9%) against TOPRAK's 45.0% (MOVE 51.8%, PASS 3.2%); 11.5 vs 10.2 work actions and 6.0 vs 5.3 distinct
+  tiles per unit-day, both ~1.9 actions per tile visit. Both crews walk 55-70% of the first hours (hands respawn at the shed).
+* Live (123 TOPRAK episodes): vs opponents rated 600-700 TOPRAK wins 80% (+$16.7k median), 700-800 33% (-$5.4k), 800-1000 22%
+  (-$25.4k): a true rating ~720-750, consistent with 720. Low-bank tails are mostly poor shop draws that hurt both farms.
+* Tried and rejected against cha22 (margin, 12 pinned seeds, base -$33.1k): melon delivery before kept jobs -$0.5k..-$0.7k;
+  selling fertilizer until day 13/16 +$0.5k/-$0.1k; two-step lookahead dispatch -$0.6k..-$1.6k; cow-heavy fixed herd -$5.5k;
+  no geese +$0.3k. Nothing beats noise: parameter/heuristic tuning has plateaued near -$33k.
+* The team's leaderboard shows only its best bot (spec sec. 4), so the second slot is a free option: TOPRAK cannot lower cha22's
+  standing, and a second strong public agent would only add a second noisy draw of the same rating.
 
 Top segment data does **not** need a high-rated slot: `tools/corpus/ladder_crawl.py` reaches the top from any
 submission (see `docs/analyzes/top-segment-strategies-2026-09-23.md`). Kaggle's ListEpisodes rate-limits hard

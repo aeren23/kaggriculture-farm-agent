@@ -88,7 +88,7 @@ def orders(world, lay, shed_after: dict, telemetry: dict) -> list:
                 shed_room -= need
 
     # ---- 2. crew (hour 0-2: hands spawn next turn and last until the day ends) ----------------
-    if hour <= 2 and not last:
+    if hour <= 2 and (not last or P.HIRE_ON_LAST_DAY):     # the last day still has harvests to sell
         target = workload_hands(world, lay)
         have = len(world.units) - 1
         hired = world.hires_today

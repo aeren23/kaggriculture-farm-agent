@@ -160,7 +160,7 @@ def _plant_tasks(world, xy, t, tasks):
     grown = yu >= cd["max_yield"] or t.get("watered_today") or not E.in_yield_window(t, day)
     late = hour >= P.HARVEST_DEADLINE_HOUR
     race = P.MELON_RACE and crop == "MELON" and yu >= P.MELON_RACE_MIN_UNITS    # sold first beats one more unit
-    if age > target or (age == target and (grown or late or race)) or dies_tonight or (last_day and hour >= 12):
+    if age > target or (age == target and (grown or late or race)) or dies_tonight or (last_day and hour >= P.LAST_DAY_HARVEST_HOUR):
         value = P.V_TILE_TURNOVER
         if crop == "MELON":
             value += (P.MELON_RACE_SHARE if P.MELON_RACE else P.MELON_HARVEST_SHARE) * yu * price

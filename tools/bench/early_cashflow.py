@@ -67,6 +67,7 @@ def main():
     ap.add_argument("b")
     ap.add_argument("--seeds", default="4000-4007")
     ap.add_argument("--days", type=int, default=12)
+    ap.add_argument("--from-day", type=int, default=0, help="print days from this one on")
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
     seeds = _seeds(args.seeds)
@@ -80,7 +81,7 @@ def main():
             for k, v in sides[seat].items():
                 tot[seat][k] += v / n
     keys = sorted({k.split("|", 1)[1] for seat in (0, 1) for k in tot[seat]})
-    for d in range(args.days):
+    for d in range(args.from_day, args.days):
         rows = []
         for k in keys:
             a, b = tot[0].get("%d|%s" % (d, k), 0), tot[1].get("%d|%s" % (d, k), 0)

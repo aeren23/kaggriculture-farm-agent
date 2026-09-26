@@ -52,6 +52,8 @@ LAST_PLANT_DAY = {"WHEAT": 27, "CARROT": 27, "MELON": 2, "STRAWBERRY": 19, "TOMA
 # measured and removed 09-23 (margin vs tetsu_new, 12 pinned seeds): fertilizing wheat/carrot at age 2
 # as the top segment does -$2.1k; land on days 6/9 -$3.1k; harvest/delivery time value -$0.4k..-$3.2k;
 # strawberry seeds before animals -$0.5k. Our crew cannot absorb the extra work (see top-segment analysis).
+# vs cha22 (09-26): two-step lookahead in the dispatcher -$0.6k..-$1.6k (walking 52%); melon delivery before kept jobs -$0.5k..-$0.7k; selling fertilizer until day 13/16 +$0.5k/-$0.1k (noise);
+# cow-heavy fixed herd -$5.5k; no geese +$0.3k (noise).
 # Re-tested wheat fertilizing with fertilize-before-water and a strawberry-first ration: -$5.3k again; in
 # seed 4003 it lifted our wheat but tetsu_new answered with more sheep (+$20.7k wool) and won the market.
 SEED_PREBUY = True                          # buy seeds for tiles that free up today (harvest/dig -> plant in one visit)
@@ -63,6 +65,7 @@ STRUCTURE_LOOKAHEAD_DAYS = 1                # build pastures/coops this many day
 # --- crew -------------------------------------------------------------------------------------
 MIN_HANDS, MAX_HANDS = 5, 12
 ACTIONS_PER_HAND = 10                       # useful actions a hand delivers per day (~55% of turns are walking)
+LAST_DAY_HARVEST_HOUR = 0                   # on day 29 every ripe crop is harvested from this hour, to be sold by the end (12 -> 0: +$0.2k)
 HARVEST_DEADLINE_HOUR = 16                  # a crop due today becomes priority 0 from this hour
 
 # --- crew task values ($; the dispatcher maximises value - VALUE_STEP x turns of travel) --------
@@ -75,6 +78,7 @@ V_TILE_TURNOVER = 40                        # harvesting a finished one-time cro
 MELON_HARVEST_SHARE = 0.25                  # without the race plan: a ripe melon's harvest is worth this share
 MELON_RACE = True                           # a ripe melon is harvested at once and run to the shed (town-centre race)
 MELON_RACE_SHARE = 0.5                      # ... share of its sale value riding on who sells first (1.0: -$0.9k, 0.5: +$0.6k, 12 seeds)
+# melon beds in a ring 2-5 steps from the shed, with or without race share 1.0: -$1.5k..-$3.7k (09-24)
 MELON_RACE_MIN_UNITS = 5                    # a ripe melon holding this many is harvested without waiting to water
 V_PLANT = 80
 V_DIG = 40
@@ -113,6 +117,7 @@ STEEP = ("MILK", "WOOL", "STRAWBERRY")      # melon is a first-seller race (town
 STEEP_PER_TURN = 8                          # steep goods are metered: at most this many units a turn
 SHED_PANIC = 70                             # above this total (shed + carried) reserves shrink and prices are ignored
 SHED_NIGHT_LIMIT = 85                       # the nightly inventory drop must fit: shed + carried under this
+HIRE_ON_LAST_DAY = True                     # day 29 was worked by the farmer alone: its harvests went unsold
 HIRES_AT_HOUR0 = 7                          # leave queue slots for sells at hour 0; the rest are hired at hour 1
 LIQUIDATION_DAY = 28                        # from this day everything sellable goes
 FERTILIZER_KEEP = 15                        # fertilizer kept for strawberry production days (keeping the

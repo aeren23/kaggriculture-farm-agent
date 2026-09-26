@@ -64,7 +64,10 @@ def episode(ours, opp, seed, seat):
     from kaggle_environments import make
     from kaggle_environments.envs.kaggriculture import kaggriculture as kg
     pin_town()
-    env = make("kaggriculture", configuration={"episodeSteps": 720, "seed": int(seed)})
+    cfg = {"episodeSteps": 720, "seed": int(seed)}
+    if os.environ.get("AGENT2_START_MONEY"):           # what-if runs: a richer start for BOTH players
+        cfg["startingMoney"] = int(os.environ["AGENT2_START_MONEY"])
+    env = make("kaggriculture", configuration=cfg)
     env.reset(2)
     state = env.state
     agents = [None, None]
