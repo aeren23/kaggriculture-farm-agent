@@ -1,0 +1,5 @@
+building C:/Users/alihe/kagg_data/pub_0927/nb/blacklions_kaggriculture-v1/kaggriculture-v1.ipynb
+   payload cell skipped (NameError: name 'MAIN_PATH' is not defined)
+   wrote 0 writefile targets, ran 1 payload cells
+   files: []
+   (notebook declares no hashes for its own files)

@@ -1,0 +1,6 @@
+building data/external/notebooks/scan0921b/hakdevelopment_kaggriculture-2887-score-fieldcraft-agent/kaggriculture-2887-score-fieldcraft-agent.ipynb
+   payload cell skipped (ModuleNotFoundError: No module named 'IPython')
+   payload cell skipped (NameError: name 'PAYLOADS' is not defined)
+   wrote 0 writefile targets, ran 2 payload cells
+   files: []
+   (notebook declares no hashes for its own files)

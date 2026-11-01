@@ -1,0 +1,4 @@
+panel      : c21b_tetsu_new, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21b_flexonafft_kaggriculture-multi-route-farming-agent, c21b_ahmedberatozer_kaggriculture-v54-productive-wheat-and-patient
+candidates : c21b_tetsu_new, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21b_flexonafft_kaggriculture-multi-route-farming-agent, c21b_ahmedberatozer_kaggriculture-v54-productive-wheat-and-patient
+seeds      : [4000, 4001, 4002, 4003, 4004, 4005]  (both seats -> 192 episodes)
+

@@ -1,0 +1,8 @@
+building C:/Users/alihe/kagg_data/pub_0927/nb/yamakawanin_king-v4e-rc4/king-v4e-rc4.ipynb
+Source bytes : 516196
+main.py SHA256: 26ffba5273e4432dbc4ec822d5a65b09d3e9f1473c3ce813c528812eeb45779d
+Final agent   : king_v4e_rc4
+Raw exec      : PASS
+   wrote 0 writefile targets, ran 1 payload cells
+   files: []
+   (notebook declares no hashes for its own files)

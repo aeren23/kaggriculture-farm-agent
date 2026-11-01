@@ -1,0 +1,22 @@
+panel      : c21b_tetsu_new, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21b_flexonafft_kaggriculture-multi-route-farming-agent, c21b_ahmedberatozer_kaggriculture-v54-productive-wheat-and-patient
+candidates : c21b_tetsu_new, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21b_flexonafft_kaggriculture-multi-route-farming-agent, c21b_ahmedberatozer_kaggriculture-v54-productive-wheat-and-patient
+seeds      : [4000, 4001, 4002, 4003, 4004, 4005]  (both seats -> 192 episodes)
+
+
+======================================================================================================================
+WIN RATE vs panel  (ties count half)
+======================================================================================================================
+candidate                           c21b_tetsu_new guruprasaathas111 c21b_flexonafft_k c21b_ahmedberatoz       OVERALL
+----------------------------------------------------------------------------------------------------------------------
+c21b_tetsu_new                                   -     12-0-0   100%      8-0-4    83%      6-6-0    50%           78%
+guruprasaathas111_kaggricultur       0-12-0     0%                 -     0-12-0     0%     0-12-0     0%            0%
+c21b_flexonafft_kaggriculture-        0-8-4    17%     12-0-0   100%                 -     0-12-0     0%           39%
+c21b_ahmedberatozer_kaggricult        6-6-0    50%     12-0-0   100%     12-0-0   100%                 -           83%
+
+====================================================
+RANKING  (win rate against the panel, ties half)
+====================================================
+ 1. c21b_ahmedberatozer_kaggricult    83.3%  (30-6-0, n=36)  margin med +29
+ 2. c21b_tetsu_new                    77.8%  (26-6-4, n=36)  margin med +28
+ 3. c21b_flexonafft_kaggriculture-    38.9%  (12-20-4, n=36)  margin med -24
+ 4. guruprasaathas111_kaggricultur     0.0%  (0-36-0, n=36)  margin med -51

@@ -1,0 +1,60 @@
+archive : C:/Users/alihe/AppData/Local/Temp/claude/c--Users-alihe-OneDrive-Masa-st--kaggriculture-farm-agent/99a5f74b-2da6-4c5b-b352-b9bdb6107a23/scratchpad/top10_archive/kaggriculture_top10_replay_archive
+files   : replays_2026-09-19.parquet
+opening : first 24 turns hashed (loose: verb-set only)     late split: turn 400
+
+  -- replays_2026-09-19.parquet  (0s elapsed, 0 checked, 0 pairs)
+     ... 11s elapsed, 20 checked, 0 skipped, 1 pairs
+     ... 22s elapsed, 40 checked, 0 skipped, 1 pairs
+     ... 33s elapsed, 64 checked, 0 skipped, 1 pairs
+     ... 45s elapsed, 88 checked, 0 skipped, 1 pairs
+     ... 56s elapsed, 112 checked, 0 skipped, 2 pairs
+     ... 67s elapsed, 136 checked, 0 skipped, 2 pairs
+     ... 78s elapsed, 160 checked, 0 skipped, 2 pairs
+     ... 89s elapsed, 184 checked, 0 skipped, 2 pairs
+     ... 100s elapsed, 208 checked, 0 skipped, 3 pairs
+     ... 111s elapsed, 232 checked, 0 skipped, 3 pairs
+     ... 122s elapsed, 256 checked, 0 skipped, 3 pairs
+     ... 133s elapsed, 280 checked, 0 skipped, 3 pairs
+     ... 144s elapsed, 304 checked, 0 skipped, 5 pairs
+     ... 154s elapsed, 328 checked, 0 skipped, 6 pairs
+     ... 165s elapsed, 352 checked, 0 skipped, 7 pairs
+     ... 177s elapsed, 376 checked, 0 skipped, 7 pairs
+     ... 189s elapsed, 400 checked, 0 skipped, 7 pairs
+     ... 200s elapsed, 424 checked, 0 skipped, 7 pairs
+     ... 211s elapsed, 448 checked, 0 skipped, 7 pairs
+     ... 222s elapsed, 472 checked, 0 skipped, 8 pairs
+     ... 233s elapsed, 496 checked, 0 skipped, 8 pairs
+     ... 243s elapsed, 516 checked, 0 skipped, 9 pairs
+     ... 254s elapsed, 540 checked, 0 skipped, 13 pairs
+     ... 265s elapsed, 564 checked, 0 skipped, 13 pairs
+     ... 276s elapsed, 588 checked, 0 skipped, 15 pairs
+episodes read           : 609  (skipped 0)
+matched-opening pairs   : 15
+
+late-game quantity           winner>  median gap  n differ
+----------------------------------------------------------
+firstsell_MELON                  87%         +93        15
+sell_WOOL                        13%         -11        15
+market_orders                    80%         +89        15
+sell_STRAWBERRY                  27%         -25        15
+sell_EGG                         69%         +22        13
+sell_units_total                 67%         +76        15
+firstsell_TOMATO                 67%         +48        15
+firstsell_WHEAT                  36%          -4        14
+firstsell_EGG                    64%          +0        11
+firstsell_MILK                   36%          +0        11
+sell_WHEAT                       60%         +74        15
+sell_MILK                        60%         +15        15
+sell_TOMATO                      40%         -16        15
+sell_MELON                       40%          -6        15
+firstsell_WOOL                   57%          +1        14
+firstsell_STRAWBERRY             43%          -3        14
+firstsell_FERTILIZER             46%          +0        13
+sell_FERTILIZER                  53%          +4        15
+sell_CARROT                      47%          -2        15
+firstsell_CARROT                 47%          -1        15
+
+`winner>` is the share of pairs, among those where the two sides differ at all,
+in which the WINNER has the larger value. 50% is no signal; the list is sorted by
+distance from 50%. A quantity near 50% is not a separator no matter how large its
+median gap, and a small median gap at 80% is worth more than a big one at 52%.

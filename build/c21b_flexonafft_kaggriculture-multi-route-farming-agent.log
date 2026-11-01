@@ -1,0 +1,5 @@
+building data/external/notebooks/scan0921b/flexonafft_kaggriculture-multi-route-farming-agent/kaggriculture-multi-route-farming-agent.ipynb
+   payload cell skipped (NameError: name 'WORKDIR' is not defined)
+   wrote 0 writefile targets, ran 1 payload cells
+   files: []
+   (notebook declares no hashes for its own files)

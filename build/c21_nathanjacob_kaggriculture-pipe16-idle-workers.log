@@ -1,0 +1,5 @@
+building data/external/notebooks/scan0921/nathanjacob_kaggriculture-pipe16-idle-workers/kaggriculture-pipe16-idle-workers.ipynb
+   payload cell skipped (NameError: name 'WORKDIR' is not defined)
+   wrote 0 writefile targets, ran 1 payload cells
+   files: []
+   (notebook declares no hashes for its own files)

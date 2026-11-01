@@ -1,0 +1,26 @@
+Source code downloaded to data/external/notebooks/ahmedberatozer_kaggriculture-v42-production-that-fits-the-marke\kaggriculture-v42-production-that-fits-the-marke.ipynb
+Source code downloaded to data/external/notebooks/ahmedberatozer_kaggriculture-v41-review-candidate\kaggriculture-v41-review-candidate.ipynb
+Source code downloaded to data/external/notebooks/prvsiyan_kaggriculture-frontier-the-moon-counts-melons\kaggriculture-frontier-the-moon-counts-melons.ipynb
+Source code downloaded to data/external/notebooks/aurax7_kaggriculture-shop-router-reactive-v5\kaggriculture-shop-router-reactive-v5.ipynb
+PULLED
+=== ahmedberatozer_kaggriculture-v42-production-that-fits-the-marke -> build/n_ahmedberatozer_kag
+building data/external/notebooks/ahmedberatozer_kaggriculture-v42-production-that-fits-the-marke/kaggriculture-v42-production-that-fits-the-marke.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== ahmedberatozer_kaggriculture-v41-review-candidate -> build/n_ahmedberatozer_kag
+building data/external/notebooks/ahmedberatozer_kaggriculture-v41-review-candidate/kaggriculture-v41-review-candidate.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== prvsiyan_kaggriculture-frontier-the-moon-counts-melons -> build/n_prvsiyan_kaggricul
+   payload cell skipped (NameError: name 'json' is not defined)
+   wrote 1 writefile targets, ran 2 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== aurax7_kaggriculture-shop-router-reactive-v5 -> build/n_aurax7_kaggricultu
+building data/external/notebooks/aurax7_kaggriculture-shop-router-reactive-v5/kaggriculture-shop-router-reactive-v5.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+BUILDS_DONE

@@ -1,0 +1,11 @@
+{
+  "title": "Kaggriculture Daily Top-10 Replay Archive",
+  "id": "ashok205/kaggriculture-top10-replay-archive",
+  "licenses": [
+    {
+      "name": "CC0-1.0"
+    }
+  ],
+  "subtitle": "Compact daily Kaggriculture top-10 replay corpus with deterministic provenance",
+  "description": "Maintained from the official Kaggriculture Episodes Index and daily replay datasets. Player selection is derived from replay TeamNames plus official daily score evidence; daily file order is never used as a player ranking."
+}

@@ -1,0 +1,25 @@
+    c21_ahmedberatozer_kaggriculture-v53-opening-signature vs n_v42 seat0 FAILED: MemoryError
+panel      : n_v45, n_v42, n_aurax7_kaggricultu
+candidates : c21_ahmedberatozer_kaggriculture-v53-opening-signature, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21_guruprasaathas111_kaggriculture-master-engine-v3, c21_tetsutani_demand-preserving-turn-sale-timing, n_v45
+seeds      : [4000, 4001, 4002, 4003, 4004, 4005]  (both seats -> 180 episodes)
+
+
+====================================================================================================
+WIN RATE vs panel  (ties count half)
+====================================================================================================
+candidate                                    n_v45             n_v42 n_aurax7_kaggricu       OVERALL
+----------------------------------------------------------------------------------------------------
+ahmedberatozer_kaggriculture-v       12-0-0   100%      6-0-0   100%     12-0-0   100%          100%
+guruprasaathas111_kaggricultur       12-0-0   100%     12-0-0   100%     12-0-0   100%          100%
+guruprasaathas111_kaggricultur       12-0-0   100%     12-0-0   100%     12-0-0   100%          100%
+tetsutani_demand-preserving-tu       12-0-0   100%     12-0-0   100%     12-0-0   100%          100%
+n_v45                                            -     12-0-0   100%     12-0-0   100%          100%
+
+====================================================
+RANKING  (win rate against the panel, ties half)
+====================================================
+ 1. tetsutani_demand-preserving-tu   100.0%  (36-0-0, n=36)  margin med +5,470
+ 2. guruprasaathas111_kaggricultur   100.0%  (36-0-0, n=36)  margin med +5,470
+ 3. guruprasaathas111_kaggricultur   100.0%  (36-0-0, n=36)  margin med +5,410
+ 4. ahmedberatozer_kaggriculture-v   100.0%  (30-0-0, n=30)  margin med +5,206
+ 5. n_v45                            100.0%  (24-0-0, n=24)  margin med +3,350

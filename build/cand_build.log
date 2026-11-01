@@ -1,0 +1,26 @@
+=== foysalemonshanto_last-day-lb-2727-2 -> build/cand_foysalemonshan
+building data/external/notebooks/foysalemonshanto_last-day-lb-2727-2/last-day-lb-2727-2.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== nusrati_2650-score -> build/cand_nusrati_2650-s
+building data/external/notebooks/nusrati_2650-score/2650-score.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== ahmedberatozer_kaggriculture-v38-smarter-feed-stronger-margins -> build/cand_ahmedberatozer
+building data/external/notebooks/ahmedberatozer_kaggriculture-v38-smarter-feed-stronger-margins/kaggriculture-v38-smarter-feed-stronger-margins.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== municef1_lb-2448-single-file-kaggriculture-agent -> build/cand_municef1_lb-24
+building data/external/notebooks/municef1_lb-2448-single-file-kaggriculture-agent/lb-2448-single-file-kaggriculture-agent.ipynb
+   wrote 1 writefile targets, ran 0 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)
+=== stevenleehans_kaggriculture-rank-580-lord-momo-returns -> build/cand_stevenleehans_
+building data/external/notebooks/stevenleehans_kaggriculture-rank-580-lord-momo-returns/kaggriculture-rank-580-lord-momo-returns.ipynb
+   wrote 0 writefile targets, ran 0 payload cells
+   files: []
+   (notebook declares no hashes for its own files)
+BUILDS_DONE

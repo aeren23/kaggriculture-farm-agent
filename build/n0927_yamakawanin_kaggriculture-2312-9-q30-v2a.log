@@ -1,0 +1,5 @@
+building C:/Users/alihe/kagg_data/pub_0927/nb/yamakawanin_kaggriculture-2312-9-q30-v2a/kaggriculture-2312-9-q30-v2a.ipynb
+   payload cell skipped (SyntaxError: invalid syntax (payload, line 1))
+   wrote 1 writefile targets, ran 1 payload cells
+   files: ['main.py']
+   (notebook declares no hashes for its own files)

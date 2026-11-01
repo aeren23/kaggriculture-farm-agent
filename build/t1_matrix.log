@@ -1,0 +1,394 @@
+OpenSpiel exception: Unknown game 'universal_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+OpenSpiel exception: Unknown game 'repeated_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+   BASE                         16/16 seeds
+   build/plan0/main.py          16/16 seeds
+   build/plan1/main.py          16/16 seeds
+   build/plan5/main.py          16/16 seeds
+   build/plan9/main.py          16/16 seeds
+   build/plan10/main.py         16/16 seeds
+   build/plan12/main.py         16/16 seeds
+base    : build/cand_ahmedberatozer/main.py
+variant : build/plan0/main.py
+variant : build/plan1/main.py
+variant : build/plan5/main.py
+variant : build/plan9/main.py
+variant : build/plan10/main.py
+variant : build/plan12/main.py
+seeds   : 16, paired; opponent is the unguarded base in every arm
+
+arm                                      n         p10      median     vs base     W-L-T
+----------------------------------------------------------------------------------------
+BASE (self-play)                        16      73,156      98,872          --    0-0-16
+plan0                                   16      66,200      95,186      -4,340    0-16-0
+plan1                                   16      59,740      91,352     -10,846    1-15-0
+plan5                                   16      59,495      91,123     -11,210    1-15-0
+plan9                                   16      58,757      91,970     -12,334    1-15-0
+plan10                                  16      55,328      94,314     -12,104    1-15-0
+plan12                                  16      60,467      90,023     -14,479    2-14-0
+
+
+split by the YARN_STORE draw (wool's only buyer) (paired deltas against BASE)
+
+arm                               draw                          nmedian delta   p10 delta
+-----------------------------------------------------------------------------------------
+plan0                             YARN_STORE x1                 3      -6,956     -30,013
+plan0                             YARN_STORE x2                 4      -4,000      -4,571
+plan0                             YARN_STORE x3                 1      -2,044      -2,044
+plan0                             no YARN_STORE                 8      -4,120      -7,463
+plan1                             YARN_STORE x1                 3     -13,416     -18,442
+plan1                             YARN_STORE x2                 4        -373     -10,808
+plan1                             YARN_STORE x3                 1      +9,268      +9,268
+plan1                             no YARN_STORE                 8     -11,458     -24,539
+plan5                             YARN_STORE x1                 3     -13,661     -17,891
+plan5                             YARN_STORE x2                 4        -317     -11,562
+plan5                             YARN_STORE x3                 1      +8,895      +8,895
+plan5                             no YARN_STORE                 8     -11,193     -23,143
+plan9                             YARN_STORE x1                 3     -14,399     -17,501
+plan9                             YARN_STORE x2                 4      +1,579     -15,510
+plan9                             YARN_STORE x3                 1      +7,110      +7,110
+plan9                             no YARN_STORE                 8     -12,545     -24,267
+plan10                            YARN_STORE x1                 3     -19,030     -38,800
+plan10                            YARN_STORE x2                 4      -1,248     -18,480
+plan10                            YARN_STORE x3                 2      +7,346      +6,507
+plan10                            no YARN_STORE                 7     -12,534     -43,288
+plan12                            YARN_STORE x1                 3     -19,032     -54,475
+plan12                            YARN_STORE x2                 4      +8,254     -24,366
+plan12                            YARN_STORE x3                 1      +6,633      +6,633
+plan12                            no YARN_STORE                 8     -14,616     -52,145
+
+A variant that helps only in the rich-draw bucket is worthless -- those are the
+games we already win. The bucket to read is the poor draw.

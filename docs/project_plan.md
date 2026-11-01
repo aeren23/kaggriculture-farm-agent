@@ -32,6 +32,10 @@
 | 5 | First live submission + hardware canary | **Done — closed out 2026-08-13. Derate measured (§6.1), rollout budget recomputed (§2.3), sandbox import confirmed, three submissions on the ladder** |
 | 4b | Cow/milk portfolio reversal (Layer A amendment, found via Phase 5 ladder data) | **Done — deep review passed 2026-08-12, approved and merged** |
 | 4c | Feed-gate wheat top-up (Layer B amendment; resolves Known Risk R1) | **Done — deep review passed 2026-08-13, approved and merged to `master`** |
+| 6 | Planning / search layer (Layer C) | **Not built — superseded.** The single-agent rollout planner in `agent2/planner.py` stayed a stub; the final submission is public-derived (user decision 2026-09-27). |
+| 7 | Second submission and monitoring | **Done — closed 2026-09-30, deadline day.** The submission slot was used for the strongest public agents measured, not for v2. Decision recorded: top-10 **not** reached; blocking measurement in `docs/state.md` §3. |
+| 8 | Conditional v3 (learned value function) | **Never reached — trigger not met, and moot.** Its condition was "v2 holding a stable top-10 rating", which is false. |
+| — | Own-agent line (`agent2/`, TOPRAK) | **Parked 2026-09-27, measured 2026-09-30.** Live 725.8, and 5-12 (29.4%) in the real top band — below every public agent tested there. Nine interventions in one day all failed on the objective; kept as the instrument that verifies top-band claims. |
 | 6 | Planning/search layer (Layer C, v2) | **Implemented + DEEP REVIEW PASSED 2026-08-14; merged-eligible, SHIPPED DISABLED, and now DORMANT by strategic ruling.** Watchdog validated on shipped code (worst 360.7 ms, 0 `actTimeout` violations); 14.4 candidates/decision; all guards proven discriminating. **But v2 loses to v1 6W–44L–0T (12.0%) over 50 head-to-head episodes**, so `main._PLANNER_ENABLED = False`. Cause is the objective's horizon, not the search. Branch `phase-6-planner`, **not merged — review required**. |
 | 7 | Second submission and monitoring | Not started |
 | 8 | Conditional v3 | Conditional — not scheduled |
@@ -1978,7 +1982,8 @@ reviewer's own runs:
 
 ---
 
-## - [ ] Phase 6 — Planning / Search Layer (Layer C, v2)
+## - [~] Phase 6 — Planning / Search Layer (Layer C, v2) — NOT BUILT, superseded by the
+public-derived submission decision (2026-09-27). `agent2/planner.py` remains a stub.
 
 **Goal:** the intended competitive submission. Phase 5's canary result **is** in hand
 (§6.1), and a **design pass completed 2026-08-13** has measured the real rollout budget and
@@ -2280,7 +2285,7 @@ hardware with the watchdog active** — the design pass validated it on the dev 
 
 ---
 
-## - [ ] Phase 7 — Second Submission and Monitoring
+## - [x] Phase 7 — Second Submission and Monitoring (closed 2026-09-30)
 
 **Goal:** v2 on the ladder, and a lightweight routine for watching it.
 
@@ -2317,7 +2322,16 @@ hardware with the watchdog active** — the design pass validated it on the dev 
       `docs/project_log.md`.
 - [ ] At least three loss replays pulled and analysed through the board inspector, with
       findings recorded.
-- [ ] A decision recorded: is v2 holding a **stable top-10 rating**?
+- [x] A decision recorded: is v2 holding a **stable top-10 rating**? **No** — recorded
+      2026-09-30. The final evaluated pair was (56672643 `kunaldesale2408_ttv1`,
+      56627705 `evgendvorkin_kaggriculture`) at 1647.8 and 1542.4, against a top-10 cutoff of
+      **2837.1**. Both are the two strongest public agents measured; the team finished **rank 1821 of
+      10,198 (top 17.9%)**. The blocking finding is in
+      `docs/state.md` §3: eleven public agents from seven families all score **6-11** in the
+      real recorded top-band games, including the strongest (40-0 over the field in the
+      public world) and the weakest serious one — strength acquired in the public world does
+      not transfer, so rank 10 is not reachable from the public pool. **Phase 8 was therefore
+      never reached and its trigger is moot**: the competition ends today.
       - **Yes → stop.** All top-10 places pay $5,000 identically (`docs/spec.md` §2) and
         the rating is indifferent to coin margin. There is no economic return on 1st over
         10th, and further changes only add regression risk to a working submission.
@@ -2330,7 +2344,8 @@ episodes yet. These look identical early and lead to opposite decisions.
 
 ---
 
-## - [ ] Phase 8 — Conditional v3 (Learned Value Function)
+## - [~] Phase 8 — Conditional v3 (Learned Value Function) — NEVER REACHED, trigger not met
+and moot (the competition ends 2026-09-30).
 
 **Not scheduled. Triggered only by Phase 7 results.** No dates apply — if the conditions
 are not met, this phase never happens, which is the expected outcome.

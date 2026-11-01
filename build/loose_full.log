@@ -1,0 +1,118 @@
+archive : C:/Users/alihe/AppData/Local/Temp/claude/c--Users-alihe-OneDrive-Masa-st--kaggriculture-farm-agent/99a5f74b-2da6-4c5b-b352-b9bdb6107a23/scratchpad/top10_archive/kaggriculture_top10_replay_archive
+files   : replays_2026-09-17.parquet, replays_2026-09-18.parquet, replays_2026-09-19.parquet
+opening : first 24 turns hashed (loose: verb-set only)     late split: turn 400
+
+  -- replays_2026-09-17.parquet  (0s elapsed, 0 checked, 0 pairs)
+     ... 11s elapsed, 20 checked, 0 skipped, 0 pairs
+     ... 22s elapsed, 40 checked, 0 skipped, 0 pairs
+     ... 33s elapsed, 64 checked, 0 skipped, 0 pairs
+     ... 43s elapsed, 84 checked, 0 skipped, 0 pairs
+     ... 55s elapsed, 108 checked, 0 skipped, 0 pairs
+     ... 66s elapsed, 132 checked, 0 skipped, 0 pairs
+     ... 77s elapsed, 156 checked, 0 skipped, 0 pairs
+     ... 88s elapsed, 180 checked, 0 skipped, 0 pairs
+     ... 100s elapsed, 204 checked, 0 skipped, 0 pairs
+     ... 110s elapsed, 224 checked, 0 skipped, 1 pairs
+     ... 120s elapsed, 244 checked, 0 skipped, 1 pairs
+     ... 132s elapsed, 268 checked, 0 skipped, 1 pairs
+     ... 142s elapsed, 292 checked, 0 skipped, 1 pairs
+     ... 152s elapsed, 316 checked, 0 skipped, 1 pairs
+     ... 164s elapsed, 340 checked, 0 skipped, 1 pairs
+     ... 174s elapsed, 364 checked, 0 skipped, 1 pairs
+     ... 184s elapsed, 388 checked, 0 skipped, 2 pairs
+     ... 196s elapsed, 416 checked, 0 skipped, 2 pairs
+     ... 208s elapsed, 432 checked, 0 skipped, 2 pairs
+     ... 218s elapsed, 444 checked, 0 skipped, 2 pairs
+     ... 229s elapsed, 460 checked, 0 skipped, 2 pairs
+     ... 240s elapsed, 480 checked, 0 skipped, 3 pairs
+     ... 251s elapsed, 504 checked, 0 skipped, 4 pairs
+     ... 262s elapsed, 528 checked, 0 skipped, 4 pairs
+     ... 272s elapsed, 552 checked, 0 skipped, 5 pairs
+     ... 283s elapsed, 576 checked, 0 skipped, 5 pairs
+     ... 293s elapsed, 600 checked, 0 skipped, 5 pairs
+     ... 303s elapsed, 624 checked, 0 skipped, 6 pairs
+  -- replays_2026-09-18.parquet  (314s elapsed, 647 checked, 6 pairs)
+     ... 314s elapsed, 647 checked, 0 skipped, 6 pairs
+     ... 325s elapsed, 671 checked, 0 skipped, 6 pairs
+     ... 336s elapsed, 695 checked, 0 skipped, 6 pairs
+     ... 346s elapsed, 719 checked, 0 skipped, 7 pairs
+     ... 358s elapsed, 743 checked, 0 skipped, 8 pairs
+     ... 369s elapsed, 767 checked, 0 skipped, 8 pairs
+     ... 380s elapsed, 791 checked, 0 skipped, 8 pairs
+     ... 391s elapsed, 815 checked, 0 skipped, 8 pairs
+     ... 402s elapsed, 839 checked, 0 skipped, 9 pairs
+     ... 412s elapsed, 863 checked, 0 skipped, 9 pairs
+     ... 423s elapsed, 887 checked, 0 skipped, 9 pairs
+     ... 433s elapsed, 911 checked, 0 skipped, 10 pairs
+     ... 445s elapsed, 935 checked, 0 skipped, 10 pairs
+     ... 456s elapsed, 959 checked, 0 skipped, 10 pairs
+     ... 466s elapsed, 983 checked, 0 skipped, 11 pairs
+     ... 477s elapsed, 1007 checked, 0 skipped, 12 pairs
+     ... 488s elapsed, 1031 checked, 0 skipped, 12 pairs
+     ... 499s elapsed, 1055 checked, 0 skipped, 12 pairs
+     ... 510s elapsed, 1079 checked, 0 skipped, 14 pairs
+     ... 521s elapsed, 1103 checked, 0 skipped, 15 pairs
+     ... 532s elapsed, 1127 checked, 0 skipped, 15 pairs
+     ... 543s elapsed, 1151 checked, 0 skipped, 15 pairs
+     ... 553s elapsed, 1175 checked, 0 skipped, 15 pairs
+     ... 565s elapsed, 1199 checked, 0 skipped, 15 pairs
+     ... 576s elapsed, 1223 checked, 0 skipped, 15 pairs
+     ... 587s elapsed, 1247 checked, 0 skipped, 15 pairs
+     ... 597s elapsed, 1271 checked, 0 skipped, 16 pairs
+     ... 608s elapsed, 1295 checked, 0 skipped, 16 pairs
+  -- replays_2026-09-19.parquet  (608s elapsed, 1296 checked, 17 pairs)
+     ... 620s elapsed, 1320 checked, 0 skipped, 18 pairs
+     ... 631s elapsed, 1344 checked, 0 skipped, 18 pairs
+     ... 642s elapsed, 1368 checked, 0 skipped, 18 pairs
+     ... 653s elapsed, 1392 checked, 0 skipped, 18 pairs
+     ... 663s elapsed, 1416 checked, 0 skipped, 19 pairs
+     ... 674s elapsed, 1440 checked, 0 skipped, 19 pairs
+     ... 685s elapsed, 1464 checked, 0 skipped, 19 pairs
+     ... 696s elapsed, 1488 checked, 0 skipped, 20 pairs
+     ... 707s elapsed, 1512 checked, 0 skipped, 20 pairs
+     ... 718s elapsed, 1536 checked, 0 skipped, 20 pairs
+     ... 729s elapsed, 1560 checked, 0 skipped, 20 pairs
+     ... 739s elapsed, 1584 checked, 0 skipped, 21 pairs
+     ... 750s elapsed, 1608 checked, 0 skipped, 22 pairs
+     ... 761s elapsed, 1632 checked, 0 skipped, 23 pairs
+     ... 773s elapsed, 1656 checked, 0 skipped, 24 pairs
+     ... 783s elapsed, 1680 checked, 0 skipped, 24 pairs
+     ... 794s elapsed, 1704 checked, 0 skipped, 24 pairs
+     ... 805s elapsed, 1728 checked, 0 skipped, 24 pairs
+     ... 816s elapsed, 1752 checked, 0 skipped, 24 pairs
+     ... 827s elapsed, 1776 checked, 0 skipped, 25 pairs
+     ... 839s elapsed, 1800 checked, 0 skipped, 25 pairs
+     ... 849s elapsed, 1824 checked, 0 skipped, 27 pairs
+     ... 860s elapsed, 1848 checked, 0 skipped, 30 pairs
+     ... 871s elapsed, 1872 checked, 0 skipped, 32 pairs
+     ... 882s elapsed, 1896 checked, 0 skipped, 32 pairs
+episodes read           : 1905  (skipped 0)
+matched-opening pairs   : 32
+
+late-game quantity           winner>  median gap  n differ
+----------------------------------------------------------
+market_orders                    75%         +54        32
+firstsell_EGG                    73%          +2        26
+sell_WOOL                        28%          -8        32
+sell_EGG                         70%         +17        30
+firstsell_MELON                  70%          +0        20
+sell_MELON                       30%          +0        20
+sell_units_total                 66%        +122        32
+sell_MILK                        66%         +16        32
+sell_STRAWBERRY                  34%          -4        32
+firstsell_MILK                   35%          -1        26
+firstsell_STRAWBERRY             41%          -1        29
+firstsell_WOOL                   58%          +0        26
+sell_WHEAT                       56%         +17        32
+sell_TOMATO                      56%         +16        32
+sell_CARROT                      56%         +14        32
+firstsell_FERTILIZER             56%          +0        27
+sell_FERTILIZER                  55%          +2        31
+firstsell_CARROT                 45%          -8        31
+firstsell_WHEAT                  50%          +0        24
+firstsell_TOMATO                 50%         -12        32
+
+`winner>` is the share of pairs, among those where the two sides differ at all,
+in which the WINNER has the larger value. 50% is no signal; the list is sorted by
+distance from 50%. A quantity near 50% is not a separator no matter how large its
+median gap, and a small median gap at 80% is worth more than a big one at 52%.

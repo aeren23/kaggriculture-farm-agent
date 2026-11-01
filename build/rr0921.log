@@ -1,0 +1,24 @@
+    c21_guruprasaathas111_kaggriculture-master-engine-v3 vs c21_tetsutani_demand-preserving-turn-sale-timing seat0 TIMED OUT -- arm dropped
+    c21_guruprasaathas111_kaggriculture-master-engine-v3 vs c21_tetsutani_demand-preserving-turn-sale-timing seat1 FAILED: kaggle_environments.errors.DeadlineExceeded: runtime of 9287
+panel      : c21_ahmedberatozer_kaggriculture-v53-opening-signature, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21_guruprasaathas111_kaggriculture-master-engine-v3, c21_tetsutani_demand-preserving-turn-sale-timing
+candidates : c21_ahmedberatozer_kaggriculture-v53-opening-signature, c21_guruprasaathas111_kaggriculture-master-engine-v4, c21_guruprasaathas111_kaggriculture-master-engine-v3, c21_tetsutani_demand-preserving-turn-sale-timing
+seeds      : [4000, 4001, 4002, 4003, 4004, 4005]  (both seats -> 192 episodes)
+
+
+======================================================================================================================
+WIN RATE vs panel  (ties count half)
+======================================================================================================================
+candidate                        ahmedberatozer_ka guruprasaathas111 guruprasaathas111 tetsutani_demand-       OVERALL
+----------------------------------------------------------------------------------------------------------------------
+ahmedberatozer_kaggriculture-v                   -     0-12-0     0%     0-12-0     0%     0-12-0     0%            0%
+guruprasaathas111_kaggricultur       12-0-0   100%                 -     12-0-0   100%     0-0-12    50%           83%
+guruprasaathas111_kaggricultur       12-0-0   100%     0-12-0     0%                 -                 -           50%
+tetsutani_demand-preserving-tu       12-0-0   100%     0-0-12    50%     12-0-0   100%                 -           83%
+
+====================================================
+RANKING  (win rate against the panel, ties half)
+====================================================
+ 1. tetsutani_demand-preserving-tu    83.3%  (24-0-12, n=36)  margin med +50
+ 2. guruprasaathas111_kaggricultur    83.3%  (24-0-12, n=36)  margin med +50
+ 3. guruprasaathas111_kaggricultur    50.0%  (12-12-0, n=24)  margin med +34
+ 4. ahmedberatozer_kaggriculture-v     0.0%  (0-36-0, n=36)  margin med -462

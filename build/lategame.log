@@ -1,0 +1,4 @@
+archive : build/top10_archive/kaggriculture_top10_replay_archive
+files   : replays_2026-09-17.parquet, replays_2026-09-18.parquet, replays_2026-09-19.parquet
+opening : first 100 turns hashed     late split: turn 400
+

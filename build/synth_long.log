@@ -1,0 +1,404 @@
+OpenSpiel exception: Unknown game 'universal_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+OpenSpiel exception: Unknown game 'repeated_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+package : build/tcverify  (tape 0 of 13)
+seeds   : 8   iterations: 300
+sells in the mutable window (144, 648): 238
+
+seat asymmetry (tape against itself): 1W-0L  median delta +0
+a mutation has to beat THAT, not a tie -- the two seats draw different weeds
+from one shared RNG, so the mirror is not symmetric.
+
+  [  0] ----  shift WOOL x14 from t397 by +1                 1W-7L  median -14
+  [  1] KEEP  shift STRAWBERRY x4 from t562 by -3            8W-0L  median +45
+  [  6] KEEP  shift WOOL x2 from t451 by -2                  8W-0L  median +48
+  [ 18] KEEP  shift FERTILIZER x1 from t555 by -1            8W-0L  median +48
+  [ 20] KEEP  resize MILK at t196 12 -> 9                    8W-0L  median +92
+  [ 25] ----  shift MILK x6 from t373 by -2                  5W-3L  median +32
+  [ 31] KEEP  shift STRAWBERRY x2 from t451 by -1            8W-0L  median +94
+  [ 34] KEEP  resize FERTILIZER at t600 9 -> 11              8W-0L  median +98
+  [ 35] KEEP  shift MILK x1 from t607 by -1                  8W-0L  median +100
+  [ 36] KEEP  shift FERTILIZER x9 from t577 by +2            8W-0L  median +103
+  [ 37] KEEP  resize FERTILIZER at t482 3 -> 4               8W-0L  median +115
+  [ 39] KEEP  resize STRAWBERRY at t473 8 -> 11              8W-0L  median +137
+  [ 47] KEEP  shift WOOL x8 from t481 by -2                  8W-0L  median +140
+  [ 50] ----  shift MILK x9 from t432 by -3                  5W-3L  median +92
+  [ 53] KEEP  shift STRAWBERRY x1 from t615 by +2            8W-0L  median +141
+  [ 58] KEEP  shift WHEAT x3 from t566 by -3                 8W-0L  median +142
+  [ 60] KEEP  shift WOOL x3 from t359 by -3                  8W-0L  median +152
+  [ 65] KEEP  resize WHEAT at t563 3 -> 6                    8W-0L  median +164
+  [ 67] KEEP  resize STRAWBERRY at t611 1 -> 2               8W-0L  median +173
+  [ 75] KEEP  shift WHEAT x7 from t509 by -1                 8W-0L  median +174
+  [ 77] KEEP  shift FERTILIZER x1 from t625 by +2            8W-0L  median +174
+  [ 80] KEEP  shift WOOL x4 from t409 by -3                  8W-0L  median +180
+  [ 84] KEEP  shift STRAWBERRY x1 from t599 by +3            8W-0L  median +190
+  [ 96] KEEP  shift WHEAT x10 from t614 by -2                8W-0L  median +191
+  [ 98] KEEP  shift WHEAT x5 from t612 by -2                 8W-0L  median +193
+  [ 99] KEEP  shift MILK x8 from t501 by -1                  8W-0L  median +300
+  [100] ----  shift WOOL x4 from t597 by -3                  8W-0L  median +300
+  [110] KEEP  resize WHEAT at t634 9 -> 8                    8W-0L  median +301
+  [125] ----  resize STRAWBERRY at t517 8 -> 6               8W-0L  median +299
+  [130] KEEP  shift WHEAT x9 from t164 by -2                 8W-0L  median +308
+  [132] KEEP  resize EGG at t601 4 -> 3                      8W-0L  median +310
+  [134] KEEP  shift STRAWBERRY x7 from t619 by -3            8W-0L  median +326
+  [150] ----  shift STRAWBERRY x8 from t493 by +2            8W-0L  median +289
+  [152] KEEP  resize FERTILIZER at t398 2 -> 4               8W-0L  median +330
+  [163] KEEP  shift MILK x6 from t569 by -3                  8W-0L  median +340
+  [172] KEEP  shift MILK x6 from t451 by -1                  8W-0L  median +420
+  [175] ----  shift STRAWBERRY x2 from t518 by +1            8W-0L  median +420
+  [192] KEEP  shift STRAWBERRY x3 from t545 by -3            8W-0L  median +450
+  [197] KEEP  shift WHEAT x8 from t584 by -3                 8W-0L  median +452
+  [200] ----  shift FERTILIZER x15 from t552 by +2           8W-0L  median +408
+  [204] KEEP  shift STRAWBERRY x2 from t611 by -1            8W-0L  median +458
+  [205] KEEP  shift WOOL x2 from t169 by -3                  8W-0L  median +458
+  [213] KEEP  shift WHEAT x9 from t332 by -2                 8W-0L  median +459
+  [216] KEEP  shift STRAWBERRY x6 from t403 by -2            8W-0L  median +476
+  [226] KEEP  resize WOOL at t399 6 -> 5                     8W-0L  median +476
+  [238] KEEP  shift MILK x2 from t504 by +3                  8W-0L  median +486
+  [250] KEEP  resize EGG at t577 6 -> 4                      8W-0L  median +490
+  [264] KEEP  resize FERTILIZER at t337 7 -> 10              8W-0L  median +513
+  [274] KEEP  shift MILK x1 from t480 by +3                  8W-0L  median +518
+  [281] KEEP  shift STRAWBERRY x11 from t473 by -1           8W-0L  median +523
+  [285] KEEP  shift MILK x1 from t529 by -2                  8W-0L  median +533
+  [287] KEEP  shift EGG x6 from t409 by +2                   8W-0L  median +534
+  [288] KEEP  resize STRAWBERRY at t615 0 -> 2               8W-0L  median +542
+  [293] KEEP  resize FERTILIZER at t481 6 -> 7               8W-0L  median +542
+
+46 mutations kept in 300 iterations, 456 s (1.52 s per candidate)
+best: net +8 wins (asymmetry floor +1), median +542
+wrote build/synth_long\actions.json
+Measure it in the real package with paired_measure.py before believing it: this
+search ran the raw tape with none of the package's repair layer.

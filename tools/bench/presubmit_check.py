@@ -24,11 +24,12 @@ import time
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO)
 
-from kaggle_environments import make                      # noqa: E402
+from kaggle_environments import make  # noqa: E402
 from kaggle_environments.envs.kaggriculture import kaggriculture as kg  # noqa: E402
 
 if not hasattr(kg, "HINGE_GAIN"):
     raise SystemExit("engine is NOT 1.32.7 -- run with .venv/Scripts/python.exe")
+
 
 def resolve(target):
     """Accept either a build directory or its main.py, and return (main.py, package bytes)."""
@@ -37,25 +38,30 @@ def resolve(target):
     agent = target if os.path.isfile(target) else os.path.join(build, "main.py")
     if not os.path.isfile(agent):
         raise SystemExit("no main.py at %s" % agent)
-    total = 0
-    for root, _dirs, files in os.walk(build):
-        if "__pycache__" in root:
-            continue
-        for name in files:
-            total += os.path.getsize(os.path.join(root, name))
+    # A build directory is the unit of packaging, so walking it is right. Handed a bare main.py
+    # in a shared tree (`build/`, which holds 100+ candidate agents) walking its parent summed
+    # every sibling build: dmitrii's 1 MiB single-file package measured 3315 MiB and failed the
+    # 100 MiB gate. When the target is a file there is no package to size but the file itself.
+    roots = [build] if os.path.isdir(target) else []
+    total = os.path.getsize(agent) if not roots else 0
+    for root in roots:
+        for dirpath, _dirs, files in os.walk(root):
+            if "__pycache__" in dirpath:
+                continue
+            for name in files:
+                total += os.path.getsize(os.path.join(dirpath, name))
     return agent, total
 
 
 AGENT = None
 MONEY_GATE = 25_000
-ACT_TIMEOUT = 1.0        # seconds per action, the live limit
+ACT_TIMEOUT = 1.0  # seconds per action, the live limit
 SEEDS = (11, 16, 7000, 7003, 21)
 
 
 def play(opponent, seed):
     """One full episode; returns (our bank, their bank, slowest single action)."""
-    env = make("kaggriculture",
-               configuration={"episodeSteps": 720, "seed": int(seed)})
+    env = make("kaggriculture", configuration={"episodeSteps": 720, "seed": int(seed)})
     t0 = time.perf_counter()
     env.run([AGENT, opponent])
     wall = time.perf_counter() - t0
@@ -84,9 +90,17 @@ def main():
                 rows.append(None)
                 continue
             rows.append((ours, theirs, per_step, steps))
-            print("  vs %-8s seed %-5s ours %10s  opp %10s  %6.2f ms/step  %d steps"
-                  % (opponent, seed, format(ours, ",.0f"), format(theirs, ",.0f"),
-                     per_step * 1000, steps))
+            print(
+                "  vs %-8s seed %-5s ours %10s  opp %10s  %6.2f ms/step  %d steps"
+                % (
+                    opponent,
+                    seed,
+                    format(ours, ",.0f"),
+                    format(theirs, ",.0f"),
+                    per_step * 1000,
+                    steps,
+                )
+            )
         results[opponent] = [r for r in rows if r]
         print()
 
@@ -99,32 +113,49 @@ def main():
         print("  [%s] %-46s %s" % ("x" if passed else " ", label, detail))
 
     r = results.get("random") or []
-    check("env.run([main.py, random]) runs clean",
-          len(r) == len(SEEDS), "%d/%d seeds completed" % (len(r), len(SEEDS)))
+    check(
+        "env.run([main.py, random]) runs clean",
+        len(r) == len(SEEDS),
+        "%d/%d seeds completed" % (len(r), len(SEEDS)),
+    )
 
     s = results.get("starter") or []
     beat = sum(1 for o, t, _, _ in s if o > t)
     check("beats starter", beat == len(s), "%d/%d seeds" % (beat, len(s)))
 
     med = st.median([o for o, _, _, _ in s]) if s else 0
-    check("median bank vs starter >= $25,000",
-          med >= MONEY_GATE, "$%s" % format(med, ",.0f"))
+    check(
+        "median bank vs starter >= $25,000",
+        med >= MONEY_GATE,
+        "$%s" % format(med, ",.0f"),
+    )
 
     allrows = r + s
     slowest = max((p for _, _, p, _ in allrows), default=0)
-    check("no actTimeout violation (mean/step < 1.0s)",
-          slowest < ACT_TIMEOUT, "worst episode mean %.1f ms/step" % (slowest * 1000))
+    check(
+        "no actTimeout violation (mean/step < 1.0s)",
+        slowest < ACT_TIMEOUT,
+        "worst episode mean %.1f ms/step" % (slowest * 1000),
+    )
 
     full = all(n >= 719 for _, _, _, n in allrows)
-    check("every episode ran the full 719 turns",
-          full, "min %d steps" % min((n for _, _, _, n in allrows), default=0))
+    check(
+        "every episode ran the full 719 turns",
+        full,
+        "min %d steps" % min((n for _, _, _, n in allrows), default=0),
+    )
 
-    check("under the 100 MiB submission limit",
-          size_mib < 100, "%.3f MiB" % size_mib)
+    check("under the 100 MiB submission limit", size_mib < 100, "%.3f MiB" % size_mib)
 
     print("=" * 72)
-    print("\n%s" % ("ALL CHECKS PASS -- ready to bundle" if ok
-                    else "*** A CHECK FAILED -- do not submit ***"))
+    print(
+        "\n%s"
+        % (
+            "ALL CHECKS PASS -- ready to bundle"
+            if ok
+            else "*** A CHECK FAILED -- do not submit ***"
+        )
+    )
     return 0 if ok else 1
 
 

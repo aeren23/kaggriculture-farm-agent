@@ -1,0 +1,13 @@
+archive : build/top10_archive/kaggriculture_top10_replay_archive
+files   : replays_2026-09-19.parquet
+opening : first 100 turns hashed     late split: turn 400
+
+  -- replays_2026-09-19.parquet  (0s elapsed, 0 checked, 0 pairs)
+     ... 12s elapsed, 20 checked, 0 skipped, 0 pairs
+     ... 23s elapsed, 40 checked, 0 skipped, 0 pairs
+     ... 34s elapsed, 60 checked, 0 skipped, 0 pairs
+     ... 44s elapsed, 80 checked, 0 skipped, 0 pairs
+     ... 55s elapsed, 100 checked, 0 skipped, 0 pairs
+     ... 66s elapsed, 124 checked, 0 skipped, 0 pairs
+     ... 78s elapsed, 148 checked, 0 skipped, 0 pairs
+     ... 89s elapsed, 172 checked, 0 skipped, 0 pairs

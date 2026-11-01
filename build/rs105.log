@@ -1,0 +1,403 @@
+OpenSpiel exception: Unknown game 'universal_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+OpenSpiel exception: Unknown game 'repeated_poker'. Available games are:
+2048
+add_noise
+amazons
+amazons_proxy
+ant_foraging_arena
+antichess
+backgammon
+backgammon_proxy
+banqi
+bargaining
+bargaining_proxy
+battleship
+blackjack
+blotto
+breakthrough
+breakthrough_proxy
+bridge
+bridge_arena
+bridge_uncontested_bidding
+cached_tree
+capture_the_flag
+capture_the_flag_proxy
+catch
+chat_game
+checkers
+checkers_proxy
+chess
+chinese_checkers
+cliff_walking
+clobber
+clobber_proxy
+coin_game
+coin_game_arena
+coin_game_proxy
+colored_trails
+connect_four
+connect_four_proxy
+coop_box_pushing
+coop_to_1p
+coordinated_mp
+crazy_eights
+crazyhouse
+cribbage
+crossword
+cursor_go
+dark_chess
+dark_hex
+dark_hex_ir
+dark_hex_proxy
+deep_sea
+dots_and_boxes
+dots_and_boxes_proxy
+dou_dizhu
+efg_game
+einstein_wurfelt_nicht
+euchre
+first_sealed_auction
+gin_rummy
+gin_rummy_proxy
+go
+go_fish
+go_fish_proxy
+go_proxy
+gomoku
+goofspiel
+havannah
+havannah_proxy
+hearts
+hex
+hive
+hive_proxy
+kriegspiel
+kuhn_poker
+laser_tag
+latent_ttt
+leduc_poker
+lewis_signaling
+liars_dice
+liars_dice_ir
+lines_of_action
+lines_of_action_proxy
+maedn
+mancala
+mancala_proxy
+markov_soccer
+markov_soccer_proxy
+matching_pennies_3p
+matrix_bos
+matrix_brps
+matrix_cd
+matrix_coordination
+matrix_mp
+matrix_pd
+matrix_rps
+matrix_rpsw
+matrix_sh
+matrix_shapleys_game
+mfg_crowd_modelling
+mfg_crowd_modelling_2d
+mfg_dynamic_routing
+mfg_garnet
+misere
+mnk
+morpion_solitaire
+negotiation
+negotiation_proxy
+nfg_game
+nim
+nine_mens_morris
+nine_mens_morris_proxy
+normal_form_extensive_game
+oh_hell
+oshi_zumo
+oshi_zumo_proxy
+othello
+othello_proxy
+oware
+pathfinding
+pentago
+phantom_go
+phantom_ttt
+phantom_ttt_ir
+pig
+python_ant_foraging
+python_ant_foraging_proxy
+python_block_dominoes
+python_dynamic_routing
+python_hangman
+python_iterated_prisoners_dilemma
+python_kuhn_poker
+python_liars_poker
+python_pokerkit_wrapper
+python_pokerkit_wrapper_acpc_style
+python_repeated_pokerkit
+python_team_dominoes
+python_tic_tac_toe
+quoridor
+rbc
+repeated_game
+repeated_leduc_poker
+restricted_nash_response
+sheriff
+shogi
+shogi_proxy
+skat
+snake
+snake_proxy
+social_deduction
+solitaire
+spades
+start_at
+stones_and_gems
+tarok
+tic_tac_toe
+tiny_bridge_2p
+tiny_bridge_4p
+tiny_hanabi
+trade_comm
+turn_based_simultaneous_game
+twixt
+ultimate_tic_tac_toe
+ultimate_tic_tac_toe_proxy
+xiangqi
+y
+y_proxy
+yacht
+zerosum
+package : build/n_v42/main.py  (41 routes)
+route   : 105, played over steps 144-647
+seeds   : 8   iterations: 250
+sells in the played window: 277
+
+seat asymmetry (route against itself): 0W-1L  median +0
+
+  [  0] ----  resize WHEAT t596 3->4             0W-3L  median +0
+  [  8] KEEP  shift FERTILIZER x7 t361 +2        7W-1L  median +5
+  [ 11] KEEP  shift WOOL x8 t515 -2              7W-1L  median +9
+  [ 25] KEEP  resize WHEAT t164 9->6             7W-1L  median +32
+  [ 34] KEEP  shift EGG x6 t409 +2               7W-1L  median +43
+  [ 35] KEEP  shift FERTILIZER x1 t266 -2        7W-1L  median +45
+  [ 36] KEEP  shift FERTILIZER x5 t409 -3        7W-1L  median +53
+  [ 42] KEEP  shift FERTILIZER x1 t555 -2        7W-1L  median +55
+  [ 50] KEEP  shift STRAWBERRY x1 t615 -2        8W-0L  median +189
+  [ 51] KEEP  shift FERTILIZER x1 t240 +1        8W-0L  median +190
+  [ 54] KEEP  shift STRAWBERRY x1 t589 -3        8W-0L  median +229
+  [ 58] KEEP  shift WHEAT x10 t632 -2            8W-0L  median +233
+  [ 61] KEEP  shift WOOL x2 t169 -3              8W-0L  median +240
+  [ 62] KEEP  shift STRAWBERRY x1 t613 -1        8W-0L  median +246
+  [ 72] KEEP  shift FERTILIZER x3 t242 +3        8W-0L  median +248
+  [ 73] KEEP  resize FERTILIZER t312 16->17      8W-0L  median +250
+  [ 75] ----  shift WHEAT x1 t599 +2             8W-0L  median +250
+  [ 83] KEEP  shift STRAWBERRY x9 t587 -2        8W-0L  median +410
+  [ 85] KEEP  shift WHEAT x6 t401 -2             8W-0L  median +412
+  [ 87] KEEP  shift EGG x6 t505 -2               8W-0L  median +414
+  [ 88] KEEP  shift FERTILIZER x1 t617 -3        8W-0L  median +420
+  [ 94] KEEP  shift WHEAT x3 t596 -3             8W-0L  median +420
+  [ 99] KEEP  resize MILK t447 6->3              8W-0L  median +432
+  [100] ----  shift FERTILIZER x17 t312 +3       8W-0L  median +373
+  [101] KEEP  shift STRAWBERRY x2 t646 -1        8W-0L  median +436
+  [106] KEEP  shift EGG x2 t529 +2               8W-0L  median +451
+  [108] KEEP  resize MILK t560 3->6              8W-0L  median +466
+  [124] KEEP  shift MILK x2 t640 -2              8W-0L  median +472
+  [125] ----  shift WOOL x8 t602 +2              8W-0L  median +440
+  [126] KEEP  resize FERTILIZER t628 1->4        8W-0L  median +480
+  [127] KEEP  resize STRAWBERRY t585 9->10       8W-0L  median +492
+  [129] KEEP  shift WHEAT x9 t634 +3             8W-0L  median +500
+  [131] KEEP  shift EGG x4 t457 +1               8W-0L  median +508
+  [135] KEEP  shift WOOL x4 t624 +1              8W-0L  median +512
+  [141] KEEP  shift WOOL x1 t469 +1              8W-0L  median +532
+  [150] ----  resize MILK t313 0->2              8W-0L  median +532
+  [151] KEEP  resize MILK t455 0->3              8W-0L  median +565
+  [172] KEEP  shift FERTILIZER x7 t359 -3        8W-0L  median +574
+  [173] KEEP  shift STRAWBERRY x6 t403 -2        8W-0L  median +585
+  [175] ----  shift FERTILIZER x1 t226 +3        8W-0L  median +585
+  [178] KEEP  shift FERTILIZER x1 t627 -2        8W-0L  median +594
+  [182] KEEP  shift WHEAT x9 t551 -2             8W-0L  median +594
+  [187] KEEP  shift FERTILIZER x3 t457 -3        8W-0L  median +596
+  [188] KEEP  resize FERTILIZER t363 7->8        8W-0L  median +598
+  [189] KEEP  resize FERTILIZER t337 1->3        8W-0L  median +612
+  [195] KEEP  shift STRAWBERRY x8 t493 +3        8W-0L  median +616
+  [200] ----  shift MILK x3 t447 +1              8W-0L  median +560
+  [201] KEEP  shift FERTILIZER x1 t625 -2        8W-0L  median +617
+  [212] KEEP  shift WOOL x8 t502 -1              8W-0L  median +625
+  [217] KEEP  shift FERTILIZER x1 t558 -1        8W-0L  median +627
+  [219] KEEP  shift STRAWBERRY x6 t507 -2        8W-0L  median +652
+  [222] KEEP  shift FERTILIZER x2 t602 -2        8W-0L  median +652
+  [225] KEEP  shift WOOL x8 t537 -3              8W-0L  median +660
+  [233] KEEP  shift WOOL x1 t473 +3              8W-0L  median +662
+
+47 kept in 250 iterations, 315 s (1.26 s/candidate)
+best: net +8 wins (floor -1), median +662
+wrote build/v42_rs105\main.py  (76 steps replaced)
+Now gate it with paired_measure.py: this search ran raw tapes with none of the
+chassis's reactive layers, and only on the seeds where route 105 fires.

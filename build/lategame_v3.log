@@ -1,0 +1,98 @@
+archive : C:/Users/alihe/AppData/Local/Temp/claude/c--Users-alihe-OneDrive-Masa-st--kaggriculture-farm-agent/99a5f74b-2da6-4c5b-b352-b9bdb6107a23/scratchpad/top10_archive/kaggriculture_top10_replay_archive
+files   : replays_2026-09-17.parquet, replays_2026-09-18.parquet, replays_2026-09-19.parquet
+opening : first 100 turns hashed     late split: turn 400
+
+  -- replays_2026-09-17.parquet  (0s elapsed, 0 checked, 0 pairs)
+     ... 12s elapsed, 16 checked, 0 skipped, 0 pairs
+     ... 22s elapsed, 32 checked, 0 skipped, 0 pairs
+     ... 32s elapsed, 48 checked, 0 skipped, 0 pairs
+     ... 44s elapsed, 68 checked, 0 skipped, 0 pairs
+     ... 56s elapsed, 88 checked, 0 skipped, 0 pairs
+     ... 67s elapsed, 108 checked, 0 skipped, 0 pairs
+     ... 78s elapsed, 128 checked, 0 skipped, 0 pairs
+     ... 89s elapsed, 148 checked, 0 skipped, 0 pairs
+     ... 100s elapsed, 168 checked, 0 skipped, 0 pairs
+     ... 112s elapsed, 192 checked, 0 skipped, 0 pairs
+     ... 123s elapsed, 216 checked, 0 skipped, 0 pairs
+     ... 134s elapsed, 236 checked, 0 skipped, 0 pairs
+     ... 144s elapsed, 256 checked, 0 skipped, 0 pairs
+     ... 155s elapsed, 280 checked, 0 skipped, 0 pairs
+     ... 166s elapsed, 304 checked, 0 skipped, 0 pairs
+     ... 176s elapsed, 328 checked, 0 skipped, 0 pairs
+     ... 186s elapsed, 352 checked, 0 skipped, 0 pairs
+     ... 196s elapsed, 376 checked, 0 skipped, 0 pairs
+     ... 206s elapsed, 400 checked, 0 skipped, 0 pairs
+     ... 218s elapsed, 428 checked, 0 skipped, 0 pairs
+     ... 229s elapsed, 452 checked, 0 skipped, 0 pairs
+     ... 239s elapsed, 476 checked, 0 skipped, 0 pairs
+     ... 251s elapsed, 504 checked, 0 skipped, 0 pairs
+     ... 262s elapsed, 528 checked, 0 skipped, 0 pairs
+     ... 273s elapsed, 552 checked, 0 skipped, 0 pairs
+     ... 284s elapsed, 576 checked, 0 skipped, 0 pairs
+     ... 296s elapsed, 600 checked, 0 skipped, 0 pairs
+     ... 307s elapsed, 624 checked, 0 skipped, 0 pairs
+  -- replays_2026-09-18.parquet  (318s elapsed, 647 checked, 0 pairs)
+     ... 318s elapsed, 647 checked, 0 skipped, 0 pairs
+     ... 329s elapsed, 667 checked, 0 skipped, 0 pairs
+     ... 341s elapsed, 691 checked, 0 skipped, 0 pairs
+     ... 352s elapsed, 715 checked, 0 skipped, 0 pairs
+     ... 363s elapsed, 735 checked, 0 skipped, 0 pairs
+     ... 374s elapsed, 759 checked, 0 skipped, 0 pairs
+     ... 385s elapsed, 783 checked, 0 skipped, 0 pairs
+     ... 396s elapsed, 807 checked, 0 skipped, 0 pairs
+     ... 408s elapsed, 831 checked, 0 skipped, 0 pairs
+     ... 419s elapsed, 855 checked, 0 skipped, 0 pairs
+     ... 429s elapsed, 875 checked, 0 skipped, 0 pairs
+     ... 440s elapsed, 899 checked, 0 skipped, 0 pairs
+     ... 452s elapsed, 923 checked, 0 skipped, 0 pairs
+     ... 463s elapsed, 947 checked, 0 skipped, 0 pairs
+     ... 474s elapsed, 971 checked, 0 skipped, 0 pairs
+     ... 486s elapsed, 995 checked, 0 skipped, 0 pairs
+     ... 497s elapsed, 1015 checked, 0 skipped, 0 pairs
+     ... 509s elapsed, 1039 checked, 0 skipped, 0 pairs
+     ... 520s elapsed, 1063 checked, 0 skipped, 0 pairs
+     ... 532s elapsed, 1087 checked, 0 skipped, 0 pairs
+     ... 544s elapsed, 1111 checked, 0 skipped, 0 pairs
+     ... 554s elapsed, 1131 checked, 0 skipped, 0 pairs
+     ... 565s elapsed, 1151 checked, 0 skipped, 0 pairs
+     ... 576s elapsed, 1175 checked, 0 skipped, 0 pairs
+     ... 587s elapsed, 1195 checked, 0 skipped, 0 pairs
+     ... 597s elapsed, 1215 checked, 0 skipped, 0 pairs
+     ... 607s elapsed, 1235 checked, 0 skipped, 0 pairs
+     ... 618s elapsed, 1255 checked, 0 skipped, 0 pairs
+     ... 629s elapsed, 1275 checked, 0 skipped, 0 pairs
+  -- replays_2026-09-19.parquet  (639s elapsed, 1296 checked, 0 pairs)
+     ... 641s elapsed, 1300 checked, 0 skipped, 0 pairs
+     ... 651s elapsed, 1320 checked, 0 skipped, 0 pairs
+     ... 663s elapsed, 1344 checked, 0 skipped, 0 pairs
+     ... 673s elapsed, 1364 checked, 0 skipped, 0 pairs
+     ... 683s elapsed, 1384 checked, 0 skipped, 0 pairs
+     ... 693s elapsed, 1404 checked, 0 skipped, 0 pairs
+     ... 705s elapsed, 1428 checked, 0 skipped, 0 pairs
+     ... 716s elapsed, 1452 checked, 0 skipped, 0 pairs
+     ... 728s elapsed, 1476 checked, 0 skipped, 0 pairs
+     ... 738s elapsed, 1496 checked, 0 skipped, 0 pairs
+     ... 749s elapsed, 1520 checked, 0 skipped, 0 pairs
+     ... 759s elapsed, 1540 checked, 0 skipped, 0 pairs
+     ... 770s elapsed, 1560 checked, 0 skipped, 0 pairs
+     ... 781s elapsed, 1580 checked, 0 skipped, 0 pairs
+     ... 791s elapsed, 1600 checked, 0 skipped, 0 pairs
+     ... 801s elapsed, 1620 checked, 0 skipped, 0 pairs
+     ... 813s elapsed, 1644 checked, 0 skipped, 0 pairs
+     ... 823s elapsed, 1664 checked, 0 skipped, 0 pairs
+     ... 835s elapsed, 1688 checked, 0 skipped, 0 pairs
+     ... 846s elapsed, 1712 checked, 0 skipped, 0 pairs
+     ... 858s elapsed, 1736 checked, 0 skipped, 0 pairs
+     ... 868s elapsed, 1756 checked, 0 skipped, 0 pairs
+     ... 878s elapsed, 1776 checked, 0 skipped, 0 pairs
+     ... 888s elapsed, 1796 checked, 0 skipped, 0 pairs
+     ... 899s elapsed, 1816 checked, 0 skipped, 0 pairs
+     ... 911s elapsed, 1840 checked, 0 skipped, 0 pairs
+     ... 921s elapsed, 1860 checked, 0 skipped, 0 pairs
+     ... 932s elapsed, 1880 checked, 0 skipped, 0 pairs
+     ... 944s elapsed, 1904 checked, 0 skipped, 0 pairs
+episodes read           : 1905  (skipped 0)
+matched-opening pairs   : 0
+
+Too few matched-opening pairs to report. Either the archive's episodes are
+cross-package (different openings), or --open is too strict.

@@ -1,0 +1,53 @@
+########## PRESUBMIT v54
+size : 0.967 MiB (limit 100)
+  vs random   seed 11    ours    186,496  opp          0    8.52 ms/step  720 steps
+  vs random   seed 16    ours    194,136  opp          0    8.34 ms/step  720 steps
+  vs random   seed 7000  ours    159,299  opp          0    7.57 ms/step  720 steps
+  vs random   seed 7003  ours    160,153  opp          0    7.69 ms/step  720 steps
+  vs random   seed 21    ours    180,002  opp          0    7.28 ms/step  720 steps
+  vs starter  seed 11    ours    195,291  opp      3,421    7.33 ms/step  720 steps
+  vs starter  seed 16    ours    139,562  opp      3,649    7.24 ms/step  720 steps
+  vs starter  seed 7000  ours    187,453  opp      3,629    7.10 ms/step  720 steps
+  vs starter  seed 7003  ours    183,248  opp      3,580    7.19 ms/step  720 steps
+  vs starter  seed 21    ours    180,545  opp      3,601    8.23 ms/step  720 steps
+  [x] env.run([main.py, random]) runs clean          5/5 seeds completed
+  [x] beats starter                                  5/5 seeds
+  [x] median bank vs starter >= $25,000              $183,248
+  [x] no actTimeout violation (mean/step < 1.0s)     worst episode mean 8.5 ms/step
+  [x] every episode ran the full 719 turns           min 720 steps
+  [x] under the 100 MiB submission limit             0.967 MiB
+ALL CHECKS PASS -- ready to bundle
+
+########## PRESUBMIT tetsu-new
+size : 0.975 MiB (limit 100)
+  vs random   seed 11    ours    138,455  opp          0    7.41 ms/step  720 steps
+  vs random   seed 16    ours    190,338  opp          0    7.15 ms/step  720 steps
+  vs random   seed 7000  ours    162,117  opp          0    7.49 ms/step  720 steps
+  vs random   seed 7003  ours    162,129  opp          0    8.04 ms/step  720 steps
+  vs random   seed 21    ours    150,691  opp          0    7.75 ms/step  720 steps
+  vs starter  seed 11    ours    195,276  opp      3,421    7.21 ms/step  720 steps
+  vs starter  seed 16    ours    139,597  opp      3,653    7.09 ms/step  720 steps
+  vs starter  seed 7000  ours    187,484  opp      3,629    7.21 ms/step  720 steps
+  vs starter  seed 7003  ours    183,288  opp      3,580    6.96 ms/step  720 steps
+  vs starter  seed 21    ours    180,530  opp      3,601    7.13 ms/step  720 steps
+  [x] env.run([main.py, random]) runs clean          5/5 seeds completed
+  [x] beats starter                                  5/5 seeds
+  [x] median bank vs starter >= $25,000              $183,288
+  [x] no actTimeout violation (mean/step < 1.0s)     worst episode mean 8.0 ms/step
+  [x] every episode ran the full 719 turns           min 720 steps
+  [x] under the 100 MiB submission limit             0.975 MiB
+ALL CHECKS PASS -- ready to bundle
+
+########## TIEBREAK v54 vs tetsu-new, 16 seeds
+
+================================================================
+WIN RATE vs panel  (ties count half)
+================================================================
+candidate                           c21b_tetsu_new       OVERALL
+----------------------------------------------------------------
+c21b_ahmedberatozer_kaggricult      15-17-0    47%           47%
+
+====================================================
+RANKING  (win rate against the panel, ties half)
+====================================================
+ 1. c21b_ahmedberatozer_kaggricult    46.9%  (15-17-0, n=32)  margin med -10

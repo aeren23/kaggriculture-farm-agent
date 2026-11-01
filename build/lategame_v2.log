@@ -1,0 +1,42 @@
+archive : build/top10_archive/kaggriculture_top10_replay_archive
+files   : replays_2026-09-17.parquet, replays_2026-09-18.parquet, replays_2026-09-19.parquet
+opening : first 100 turns hashed     late split: turn 400
+
+  -- replays_2026-09-17.parquet  (0s elapsed, 0 checked, 0 pairs)
+     ... 12s elapsed, 20 checked, 0 skipped, 0 pairs
+     ... 23s elapsed, 40 checked, 0 skipped, 0 pairs
+     ... 34s elapsed, 60 checked, 0 skipped, 0 pairs
+     ... 44s elapsed, 80 checked, 0 skipped, 0 pairs
+     ... 54s elapsed, 100 checked, 0 skipped, 0 pairs
+     ... 65s elapsed, 120 checked, 0 skipped, 0 pairs
+     ... 75s elapsed, 144 checked, 0 skipped, 0 pairs
+     ... 86s elapsed, 172 checked, 0 skipped, 0 pairs
+     ... 97s elapsed, 196 checked, 0 skipped, 0 pairs
+     ... 108s elapsed, 224 checked, 0 skipped, 0 pairs
+     ... 119s elapsed, 248 checked, 0 skipped, 0 pairs
+     ... 130s elapsed, 272 checked, 0 skipped, 0 pairs
+     ... 140s elapsed, 296 checked, 0 skipped, 0 pairs
+     ... 151s elapsed, 320 checked, 0 skipped, 0 pairs
+     ... 161s elapsed, 344 checked, 0 skipped, 0 pairs
+     ... 172s elapsed, 368 checked, 0 skipped, 0 pairs
+     ... 184s elapsed, 392 checked, 0 skipped, 0 pairs
+     ... 194s elapsed, 412 checked, 0 skipped, 0 pairs
+     ... 205s elapsed, 436 checked, 0 skipped, 0 pairs
+     ... 217s elapsed, 460 checked, 0 skipped, 0 pairs
+     ... 228s elapsed, 484 checked, 0 skipped, 0 pairs
+     ... 239s elapsed, 508 checked, 0 skipped, 0 pairs
+     ... 251s elapsed, 532 checked, 0 skipped, 0 pairs
+     ... 261s elapsed, 552 checked, 0 skipped, 0 pairs
+     ... 272s elapsed, 576 checked, 0 skipped, 0 pairs
+     ... 283s elapsed, 600 checked, 0 skipped, 0 pairs
+     ... 294s elapsed, 624 checked, 0 skipped, 0 pairs
+     ... 551s elapsed, 636 checked, 0 skipped, 0 pairs
+     ... 11358s elapsed, 640 checked, 0 skipped, 0 pairs
+  -- replays_2026-09-18.parquet  (11364s elapsed, 647 checked, 0 pairs)
+     ... 11369s elapsed, 651 checked, 0 skipped, 0 pairs
+     ... 16540s elapsed, 659 checked, 0 skipped, 0 pairs
+     ... 16552s elapsed, 671 checked, 0 skipped, 0 pairs
+     ... 16563s elapsed, 683 checked, 0 skipped, 0 pairs
+     ... 16575s elapsed, 699 checked, 0 skipped, 0 pairs
+     ... 16587s elapsed, 715 checked, 0 skipped, 0 pairs
+     ... 16599s elapsed, 731 checked, 0 skipped, 0 pairs

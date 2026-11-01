@@ -1,0 +1,61 @@
+  [ 1/48] 109386687    opp   2751  margin      -759
+  [ 2/48] 109495760    opp   2755  margin     -1305
+  [ 3/48] 109020181    opp   2753  margin        +0
+  [ 4/48] 109021244    opp   2782  margin      -304
+  [ 5/48] 109024293    opp   2864  margin     -1180
+  [ 6/48] 109025598    opp   2754  margin     +1711
+  [ 7/48] 109026410    opp   2761  margin        +0
+  [ 8/48] 109027669    opp   2768  margin      +272
+  [ 9/48] 109027441    opp   2832  margin     -1425
+  [10/48] 109028483    opp   2785  margin        +0
+  [11/48] 109029518    opp   2775  margin      -901
+  [12/48] 109030543    opp   2761  margin        +0
+  [13/48] 109031564    opp   2760  margin      -162
+  [14/48] 109033228    opp   2762  margin        +0
+  [15/48] 109034676    opp   2764  margin     -3808
+  [16/48] 109035718    opp   2810  margin      -640
+  [17/48] 109036748    opp   2829  margin      -353
+  [18/48] 109037769    opp   2799  margin       -22
+  [19/48] 109038805    opp   2780  margin      -985
+  [20/48] 109041904    opp   2765  margin     -2326
+  [21/48] 109042935    opp   2755  margin      +146
+  [22/48] 109044988    opp   2784  margin       -39
+  [23/48] 109045000    opp   2751  margin        +0
+  [24/48] 109047067    opp   2768  margin      -619
+  [25/48] 109049152    opp   2769  margin      -352
+  [26/48] 109051225    opp   2763  margin        +0
+  [27/48] 109052266    opp   2831  margin     -1174
+  [28/48] 109053297    opp   2755  margin     -1826
+  [29/48] 109054320    opp   2778  margin     -1733
+  [30/48] 109058485    opp   2771  margin      -774
+  [31/48] 109059524    opp   2816  margin     -1363
+  [32/48] 109078024    opp   2764  margin        +0
+  [33/48] 109083643    opp   2765  margin       -23
+  [34/48] 109089467    opp   2768  margin      -354
+  [35/48] 109094992    opp   2767  margin     +2613
+  [36/48] 109105707    opp   2786  margin       -13
+  [37/48] 109119700    opp   2772  margin       +31
+  [38/48] 109131816    opp   2815  margin      -242
+  [39/48] 109143823    opp   2787  margin     -1401
+  [40/48] 109151502    opp   2795  margin      -290
+  [41/48] 109166283    opp   2766  margin      -277
+  [42/48] 109166854    opp   2753  margin     +2837
+  [43/48] 109171631    opp   2783  margin      -419
+  [44/48] 109200678    opp   2756  margin      -280
+  [45/48] 109204636    opp   2820  margin     -3717
+  [46/48] 109216161    opp   2766  margin        +0
+  [47/48] 109230725    opp   2761  margin     +4486
+  [48/48] 109235163    opp   2753  margin     -1057
+
+48 episodes summarised  (wrote C:\Users\alihe\OneDrive\Masaüstü\kaggriculture-farm-agent\build\band_summary.json)
+
+Traceback (most recent call last):
+  File "C:\Users\alihe\OneDrive\Masaüstü\kaggriculture-farm-agent\tools\replay\band_autopsy.py", line 167, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "C:\Users\alihe\OneDrive\Masaüstü\kaggriculture-farm-agent\tools\replay\band_autopsy.py", line 121, in main
+    print("margin      median %+,.0f   mean %+,.0f" % (st.median(margins),
+          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+                                                       sum(margins) / len(margins)))
+                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ValueError: unsupported format character ',' (0x2c) at index 21
